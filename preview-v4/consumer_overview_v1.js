@@ -80,8 +80,12 @@ function renderWeatherBrief(root,status,full){
   const L=Math.max(0,['uk','en','es','fr'].indexOf(window.NRLocale?.language||'uk'));
   const strongest=status.forecasts.reduce((a,b)=>!a||b.g>a.g?b:a,null);
   const observed=status.current;
-  const local=NRPresentation.dateFormatter(window.NRLocale?.locale||'uk-UA',
-   {timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(status.stamp));
+  const locale=window.NRLocale?.locale||'uk-UA';
+  const local=NRPresentation.dateFormatter(locale,{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(status.stamp));
+  const dateUTC=NRPresentation.dateFormatter(locale,{timeZone:'UTC',day:'numeric',month:'short'});
+  const dates=[...new Set(status.forecasts.map(item=>item.date))].sort().map(day=>new Date(day+'T12:00:00Z'));
+  const continuous=dates.every((day,i)=>!i||day-dates[i-1]===86400000);
+  const period=dates.length>1&&continuous?dateUTC.formatRange(dates[0],dates.at(-1)):dates.map(day=>dateUTC.format(day)).join(', ');
   const now=observed.G>0
    ?['Спостерігається геомагнітна буря','Geomagnetic storm observed','Tormenta geomagnética observada','Orage géomagnétique observé'][L]+' G'+observed.G+'.'
    :['Геомагнітної бурі не спостерігається.','No geomagnetic storm observed.','No se observa una tormenta geomagnética.','Aucun orage géomagnétique observé.'][L];
@@ -96,7 +100,8 @@ function renderWeatherBrief(root,status,full){
   const forecastInBody=forecastSummary&&(observed.G>0||extra.length>0);
   body='<span>'+esc(now)+'</span>'+(forecastInBody?'<span>'+esc(forecastSummary)+'</span>':'')+
    extra.map(x=>'<span>'+esc(x)+'</span>').join('')+'<small>'+
-   esc(['NOAA · оновлено','NOAA · updated','NOAA · actualizado','NOAA · mis à jour'][L]+' '+local+' · '+['Київ','Kyiv','Kyiv','Kyiv'][L])+'</small>';
+   esc(['NOAA · стан на','NOAA · conditions at','NOAA · estado a','NOAA · situation au'][L]+' '+local+' · '+['Київ','Kyiv','Kyiv','Kyiv'][L])+
+   (period?'<br>'+esc(['Дати прогнозу','Forecast dates','Fechas del pronóstico','Dates de prévision'][L]+' · '+period+' UTC'):'')+'</small>';
  }
  brief.dataset.g=status.state==='available'&&Number.isInteger(status.current?.G)?String(status.current.G):'';
  brief.dataset.active=String(status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0)));
