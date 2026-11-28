@@ -52,8 +52,8 @@
  }
 
  let pending=null, reading=null, lastAttempt=-Infinity, problem=false, restored=false, skewed=false;
- async function request(url,signal){
-  const response=await fetch(url,{cache:'no-store',credentials:'omit',signal});
+ async function request(url,signal,priority='auto'){
+  const response=await fetch(url,{cache:'no-store',credentials:'omit',signal,priority});
   if(!response.ok)throw Error('NOAA HTTP '+response.status);
   return response;
  }
@@ -106,11 +106,18 @@
   skewed=Number.isFinite(modified)&&modified>Date.now()+5*60000;
   return snapshot(slots,Number.isFinite(modified)?modified:Date.now(),'live');
  }
- async function archived(){
-  const signal=AbortSignal.timeout(4500), path='consumer_cloud/noaa/';
-  const receipt=await (await request(path+'receipts/cloud.json',signal)).json();
+ let archiveRequest=null;
+ function archived(){
+  if(!archiveRequest)archiveRequest=readArchive().finally(()=>{archiveRequest=null;});
+  return archiveRequest;
+ }
+ async function readArchive(){
+  const path='consumer_cloud/noaa/';
+  // Keep these two foreground transfers ahead of cold offline-shell downloads.
+  const get=url=>request(path+url,AbortSignal.timeout(20000),'high');
+  const receipt=await (await get('receipts/cloud.json')).json();
   if(receipt?.url!==NOAA||!/^[a-f0-9]{64}$/.test(receipt?.sha256)||receipt.body!=='bodies/'+receipt.sha256+'.json')throw Error('Invalid NOAA receipt');
-  const bytes=await (await request(path+receipt.body,signal)).arrayBuffer();
+  const bytes=await (await get(receipt.body)).arrayBuffer();
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==receipt.sha256)throw Error('Invalid NOAA body digest');
   return snapshot(parse(JSON.parse(new TextDecoder().decode(bytes))),Date.parse(receipt.retrieved_at),'cached');
