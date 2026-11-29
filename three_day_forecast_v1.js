@@ -187,6 +187,8 @@
    const link=document.createElement('a');link.href='personal_dayline.html';
    const dayButton=document.createElement('button');dayButton.type='button';dayButton.dataset.hourlyDayStrip='';dayButton.className='sr-ds-shortcut';
    dayButton.addEventListener('click',()=>{
+    const forecast=document.querySelector('#nrRoute-forecast [data-overview="forecast"]');
+    if(forecast)forecast.dataset.forecastCount='1';
     root.fp434Go?.('forecast',true);
     const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
      const strip=document.querySelector('#nrRoute-forecast [data-day-strip]');if(!strip)return;strip.tabIndex=-1;strip.focus({preventScroll:true});
@@ -205,6 +207,9 @@
     button.setAttribute('aria-expanded',String(!panel.hidden));
     if(!panel.hidden){
      update();
+     // Reuse the same city/date worker result if the day shortcut is opened next.
+     const selectedDay=document.querySelector('#nrRoute-forecast [data-overview="forecast"] select')?.value;
+     if(/^\d{4}-\d{2}-\d{2}$/.test(selectedDay||''))stripPanchanga(selectedDay,stripPlace()).catch(()=>{});
      panel.focus({preventScroll:true});
      panel.scrollIntoView({block:'center',behavior:'instant'});
     }
@@ -738,16 +743,18 @@
    }
    summary.replaceChildren(...parts);
   };
+  const kpPromise=stripKp();
+  const panchPromise=stripPanchanga(ds,loc);
   const sky=skyEvents(loc,start,end,w);
   let kp=null,panch=null;
   draw(kp,panch,sky);
   const done=()=>{if(host.stripRequest===request&&kp!==null&&panch!==null)host.dataset.stripState='ready';};
-  stripKp().then(v=>{kp=v;},()=>{kp={error:true};}).then(()=>{draw(kp,panch,sky);done();});
+  kpPromise.then(v=>{kp=v;},()=>{kp={error:true};}).then(()=>{draw(kp,panch,sky);done();});
   // D6: move the «зараз» mark and refresh the receipt state at the next block edge while the strip stays open.
   clearTimeout(host.stripTimer);
   const edge=blocks.find(b=>b.to>Date.now());
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
-  stripPanchanga(ds,loc).then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
+  panchPromise.then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
  }
  const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
