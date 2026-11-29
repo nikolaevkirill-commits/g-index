@@ -93,10 +93,11 @@ const DC_STRINGS=([
 // What the user actually saw: first and last available display per date, on this device only.
 function rememberShown(root,ds){
  const s=window.NRConsumerOverview?.snapshot?.(ds);
- if(!isDay(ds)||s?.date!==ds||!s?.display?.available||!scoreOK(s.display.score)||!visibleScore(root,s.display.score))return;
+ if(!isDay(ds)||s?.date!==ds||!s?.display?.available||!scoreOK(s.display.score))return;
  const storage=store(SHOWN,'shown');if(!storage.writable)return;const all=storage.value;
  const snap=clone(s);delete snap.saved_at;const fingerprint=JSON.stringify(snap);
  if(all[ds]?.last?.origin==='visible_overview_v2'&&all[ds].last.fingerprint===fingerprint)return;
+ if(!visibleScore(root,s.display.score))return;
  const now={origin:'visible_overview_v2',date:ds,score:s.display.score,authority:s.display.authority??null,state:s.display.state,generated_at:s.provenance?.generated_at??null,
   kp_source:s.calculation?.kp_source??null,expert_pdf:s.expert?.source_pdf??null,seen_at:new Date().toISOString(),snapshot:snap,fingerprint};
  const rec=all[ds]||{first:now};rec.last=now;all[ds]=rec;
