@@ -14830,6 +14830,8 @@ async function loadAll(){
       kPrev3h:null, kp24hAgo:null, _cached:cached, _synthetic:!cached};
     _setSrcStatus('srcKpObs', cached?'cache':'synthetic');
   }
+  // Notify already mounted consumers after the final observation or fallback is selected.
+  window.dispatchEvent(new Event('nr:kp-observation'));
 
   // Kp прогноз 3 дні
   if(kpFcstR.status === 'fulfilled'){

@@ -376,6 +376,7 @@ function sync(){
 window.NRSkyLive={render,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
+window.addEventListener('nr:kp-observation',render);
 document.addEventListener('nr:moon-gl',e=>{if(e.target!==moonCanvas)return;if(e.detail?.state==='lost'){moonCanvas.hidden=true;const svg=host?.querySelector('.nr-sl-moon');if(svg)svg.style.display='';}else render();});
 document.addEventListener('visibilitychange',sync);window.addEventListener('hashchange',sync);
 window.addEventListener('online',render);window.addEventListener('offline',render);
