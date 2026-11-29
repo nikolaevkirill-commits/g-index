@@ -29,6 +29,7 @@ html.nr-shell-starting[data-nr-theme=light]::after{color:#24221e}
 html.nr-shell-starting body { visibility:hidden; }
 /* The legacy view is moved into its final containers during shell assembly. */
 html.nr-shell-starting body:not(.fp434-app) #mainContent { display:none; }
+html:not(.nr-shell-starting) body:not(.fp434-app) #nrLaunch { display:none; }
 html.nr-shell-starting::after { content:'SkyRhythm'; position:fixed; inset:0; display:grid; place-items:center; color:#ede6d5; font:28px Literata,Georgia,serif; }
 </style>
 <script>
@@ -36,9 +37,11 @@ html.nr-shell-starting::after { content:'SkyRhythm'; position:fixed; inset:0; di
 /* FP569k: main design is dark-only until a designed light palette exists (see consumer_overview theme()). */document.documentElement.dataset.nrTheme='dark';window.SR_MAIN_DESIGN=true;
 document.documentElement.classList.add('nr-shell-starting');
 window.nrFinishShellStartup=function(){document.documentElement.classList.remove('nr-shell-starting');clearTimeout(window.nrShellStartupTimer);};
-// If shell assembly fails, restore the legacy UI after its markup and scripts become available.
+// A stalled deferred script can prevent DOMContentLoaded indefinitely.
+window.nrShellStartupTimer=setTimeout(window.nrFinishShellStartup,15000);
+// If loading finishes but shell assembly fails, shorten the fallback deadline.
 document.addEventListener('DOMContentLoaded',()=>{
- if(document.documentElement.classList.contains('nr-shell-starting'))window.nrShellStartupTimer=setTimeout(window.nrFinishShellStartup,4000);
+ if(document.documentElement.classList.contains('nr-shell-starting'))setTimeout(window.nrFinishShellStartup,4000);
 },{once:true});
 </script>
 <script src="./runtime_diagnostics_v1.js"></script>
