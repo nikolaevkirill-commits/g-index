@@ -357,7 +357,17 @@ function headline(){renderCivil();if(data?.status!=='available'){renderStory();q
  q('[data-explain]').disabled=!event;
  q('[data-now]').disabled=!inDay;q('[data-now]').title=inDay?w(5):w(30);
 }
-function openDialog(title,origin=document.activeElement){mountDialog();const wasOpen=dialog.open;if(!wasOpen)returnFocus=origin;dialog.replaceChildren();const h=create('h2','',title);h.id='sr-dl-dialog-title';dialog.append(button(w(14),()=>dialog.close()),h);if(!wasOpen)dialog.showModal();return dialog;}
+function restoreDialogFocus(){
+ if(dialog.open||!returnFocus)return;
+ const origin=returnFocus;
+ returnFocus=null;
+ if(origin.isConnected)origin.focus({preventScroll:true});
+}
+function closeDialog(){
+ dialog.close();
+ restoreDialogFocus();
+}
+function openDialog(title,origin=document.activeElement){mountDialog();const wasOpen=dialog.open;if(!wasOpen){returnFocus=origin;if(origin?.isConnected)origin.focus({preventScroll:true});}dialog.replaceChildren();const h=create('h2','',title);h.id='sr-dl-dialog-title';dialog.append(button(w(14),closeDialog),h);if(!wasOpen)dialog.showModal();return dialog;}
 const GROUP_COPY={
  uk:{title:'Переходи на позначці',primary:'Головний перехід',back:'← До всіх переходів',detail:'Деталі',meaning:{
   tithi:'Починається новий місячний день.',nakshatra:'Місяць переходить до наступної з 27 ділянок свого шляху.',
@@ -405,7 +415,7 @@ function explain(i,back){const e=data?.events[i];if(!e)return;const d=openDialog
   shareClock();
   const summary=q('[data-moment]'),explore=summary.closest('details');
   if(explore)explore.open=true;
-  returnFocus=summary;dialog.close();
+  returnFocus=summary;closeDialog();
   summary.scrollIntoView({block:'center',behavior:'instant'});
  }));
  const facts=create('section','sr-dl-fact');facts.append(create('h3','',w(8)),create('p','',(defs[lang]||defs.uk)[e.kind]),create('h3','',w(9)),create('p','',tr('pa.conv')));
@@ -486,7 +496,7 @@ function settings(origin){
    if(!window.NRLocalContext?.choose?.({cityId,lat,lon,zone,...identity})){out.textContent=w(28);return;}
    if(changed)window.dispatchEvent(new Event('sr:place-changed'));
   }
-  d.close();
+  closeDialog();
  }
  const geo=button(myPlace,()=>{
   if(locating)return;
@@ -560,8 +570,8 @@ function settings(origin){
  art.append(artSave,artStatus);art.onsubmit=e=>{e.preventDefault();artStatus.textContent=setArt(art.elements.style.value)?w(27):w(28);};
  d.append(manual,appearance,credit);
 }
-function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');dialog.setAttribute('translate','no');dialog.setAttribute('aria-labelledby','sr-dl-dialog-title');document.body.append(dialog);dialog.addEventListener('close',()=>!dialog.open&&returnFocus?.isConnected&&returnFocus.focus({preventScroll:true}));
- document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();dialog.close();}},true);
+function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');dialog.setAttribute('translate','no');dialog.setAttribute('aria-labelledby','sr-dl-dialog-title');document.body.append(dialog);dialog.addEventListener('close',restoreDialogFocus);
+ document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();closeDialog();}},true);
  dialog.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select,textarea,summary')].filter(x=>x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 }
 function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayline');node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2></h2><button type="button" data-settings></button></div><p data-place class="sr-dl-muted"></p><div class="sr-dl-story"><small data-kicker></small><p data-headline></p><p data-transition-name class="sr-dl-muted"></p><button type="button" data-explain></button></div><p data-status role="status"></p><div data-track></div><div data-axis></div><div class="sr-dl-actions"><button type="button" data-now></button><button type="button" data-share></button></div><label><span data-scrub-label></span><input type="range" min="0" max="999" value="0"></label><p data-moment tabindex="-1"></p><figure hidden><img width="720" height="480" decoding="async" loading="lazy" alt=""><figcaption><small></small><strong></strong><span></span></figcaption></figure><details data-events><summary></summary><ol></ol></details><details data-method><summary></summary><p data-artnote></p><p data-source></p><p data-convention></p></details><p data-scope class="sr-dl-muted"></p>';
