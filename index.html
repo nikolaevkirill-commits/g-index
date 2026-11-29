@@ -1697,6 +1697,15 @@ body.fp434-app #headerSub{color:var(--nr-copy2)!important}
 .nr-topnav{position:sticky;top:0;z-index:180;display:flex;gap:7px;overflow-x:auto;padding:9px 2px 11px;margin:0 0 10px;background:linear-gradient(180deg,rgba(5,11,18,.98) 70%,rgba(5,11,18,0));scrollbar-width:none}.nr-topnav::-webkit-scrollbar{display:none}
 .nr-topnav button{flex:0 0 auto;min-height:42px;padding:0 13px;border:1px solid var(--nr-line);border-radius:999px;background:rgba(255,255,255,.025);color:var(--nr-copy2);font-size:11px;font-weight:750;cursor:pointer}.nr-topnav button.active{background:rgba(225,184,95,.13);border-color:rgba(225,184,95,.5);color:var(--nr-gold2)}
 .nr-route{display:none;animation:nrIn .2s var(--nr-ease)}.nr-route.active{display:block}
+/* Preserve the long Sky route's scroll range while the browser lays out distant cards on demand. */
+@media screen {
+ #nrRoute-panch > :is(.sr-mm,.sr-moon-hero,.sr-pulse,.sr-orrery,.sr-space){content-visibility:auto;}
+ #nrRoute-panch > .sr-mm{contain-intrinsic-block-size:auto 44rem;}
+ #nrRoute-panch > .sr-moon-hero{contain-intrinsic-block-size:auto 25rem;}
+ #nrRoute-panch > .sr-pulse{contain-intrinsic-block-size:auto 58rem;}
+ #nrRoute-panch > .sr-orrery{contain-intrinsic-block-size:auto 42rem;}
+ #nrRoute-panch > .sr-space{contain-intrinsic-block-size:auto 47rem;}
+}
 @keyframes nrIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .nr-route-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin:6px 0 18px;padding:0 3px 15px;border-bottom:1px solid var(--nr-line)}
 .nr-eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--nr-gold)}
