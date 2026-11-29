@@ -190,7 +190,7 @@ function updateTrack(t){
   cursor.hidden=followNow;
   if(!followNow){
    const a=Date.parse(data.start),b=Date.parse(data.end);
-   cursor.style.left=(MARKER_INSET+(bar.clientWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
+   cursor.style.left=(MARKER_INSET+(trackWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
   }
  }
  for(const marker of bar.querySelectorAll('button[data-event-times]')){
@@ -265,6 +265,7 @@ function renderStory(){let box=q('[data-dl-today]');if(!box){box=create('div','s
  const rows=lines.map(l=>{const r=create('div','sr-dl-row');const t=create('span','sr-dl-when',l.when);const body=create('div','sr-dl-row-body');body.append(create('b','',l.head),create('span','sr-dl-row-sub',l.sub));r.append(t,body);return r});
  box.replaceChildren(create('strong','sr-dl-today-title',['Місячний календар доби','Lunar calendar for this day'][L]),...rows,create('small','sr-dl-muted',['Традиційні групи за «Бріхат-самхітою». Бал дня розраховується окремо.','Traditional groups from the Brihat Samhita. The day score is calculated separately.'][L]));}
 const MARKER_GAP=120,MARKER_INSET=60;
+let trackWidth=0;
 const dayKey=t=>NRCivilTime.dayKey(t,pref.zone);
 const nextDay=e=>dayKey(Date.parse(e.at))!==dayKey(Date.parse(data.start));
 function markerTime(e){
@@ -288,7 +289,7 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
  const focus=bar.contains(document.activeElement)?document.activeElement.dataset.index:null;
  const dialogOrigin=bar.contains(returnFocus)?returnFocus.dataset.index:null;
  bar.replaceChildren();axis.replaceChildren();bar.style.background='';if(data?.status!=='available'){const l=q('[data-marker-legend]');if(l)l.hidden=true;return;}
- const width=bar.clientWidth;if(width<MARKER_GAP)return;
+ const width=trackWidth;if(width<MARKER_GAP)return;
  const a=Date.parse(data.start),b=Date.parse(data.end),x=p=>MARKER_INSET+(width-2*MARKER_INSET)*p;
  if(sunset){const pct=x((sunset-a)/(b-a))/width*100;bar.style.background=`linear-gradient(90deg,var(--dl-day) ${pct}%,var(--dl-night) ${pct}%)`;}
  function tick(t,label,align){const s=create('span',align,`${label} ${fmt(t)}`);s.style.left=x((t-a)/(b-a))+'px';s.title=stamp(t);axis.append(s);}
@@ -561,7 +562,10 @@ function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayl
  q('[data-place]').after(loadStatus,civilSummary,periods,precise);
  root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();
  q('[data-settings]').onclick=()=>settings(q('[data-settings]'));q('[data-explain]').onclick=()=>explain(currentEvent);q('[data-share]').onclick=share;q('[data-now]').onclick=()=>{followNow=true;previewAt=null;if(!syncing)try{window.SRSkyTime?.live?.()}catch(_){}minute=nowMinute();q('input[type=range]').value=minute;moment();};
- q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(markers).observe(q('[data-track]'));
+ q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(([entry])=>{
+  const width=Math.round(entry.contentRect.width);
+  if(width!==trackWidth){trackWidth=width;markers();}
+ }).observe(q('[data-track]'));
  const closeDay=create('div','sr-dl-close-day');closeDay.setAttribute('translate','no');closeDay.append(create('p','',w(39)),button(w(20),()=>window.NRConsumerOverview.openOutcome()));root.append(closeDay);
 }
 function syncPlace(){
@@ -607,12 +611,22 @@ function solarProfile(){
  return Array.from({length:97},(_,i)=>{const at=start+(end-start)*i/96,t=new Date(at),eq=Astronomy.Equator('Sun',t,observer,true,true),alt=Astronomy.Horizon(t,observer,eq.ra,eq.dec,null).altitude;return {at:new Date(at).toISOString(),altitude:alt};});
 }
 function renderSolar(){
- let fig=q('[data-solar-profile]');if(!fig){fig=create('figure','sr-solar-profile');fig.dataset.solarProfile='';q('[data-events] ol').before(fig);}
- fig.replaceChildren();fig.hidden=true;
- if(data?.status!=='available')return;
- try{const samples=solarProfile();if(samples.some(x=>!Number.isFinite(x.altitude)))return;
+ let fig=q('[data-solar-profile]');
+ if(!fig){
+  fig=create('figure','sr-solar-profile');fig.dataset.solarProfile='';q('[data-events] ol').before(fig);
+  new ResizeObserver(([entry])=>{
+   const width=Math.round(entry.contentRect.width);
+   if(width>0&&width!==fig._solarWidth){fig._solarWidth=width;if(fig.isConnected)renderSolar();}
+  }).observe(fig);
+ }
+ if(data?.status!=='available'){fig.hidden=true;fig._solarKey=null;return;}
+ const available=fig._solarWidth||0,compact=available>0&&available<520;
+ const key=JSON.stringify([data.start,data.end,sunset,pref.lat,pref.lon,pref.zone,lang,window.NRLocale?.locale,compact?available:600]);
+ fig.hidden=false;
+ if(fig._solarKey===key){updateSolarMoment();return;}
+ try{const samples=solarProfile();if(samples.some(x=>!Number.isFinite(x.altitude))){fig.hidden=true;return;}
  const labels={uk:['Шлях Сонця','Висота Сонця над горизонтом від сходу до наступного сходу. Пунктир показує шлях Сонця під горизонтом.','горизонт','Схід','Полудень','Захід','Схід'],en:['Sun path','Height of the Sun above the horizon from sunrise to the next sunrise. The dashed line traces the Sun below the horizon.','horizon','Sunrise','Noon','Sunset','Sunrise'],es:['Trayectoria solar','Altura del Sol sobre el horizonte desde el amanecer hasta el siguiente. La línea discontinua indica el recorrido del Sol bajo el horizonte.','horizonte','Amanecer','Mediodía','Ocaso','Amanecer'],fr:['Trajectoire solaire','Hauteur du Soleil au-dessus de l’horizon, d’un lever au lever suivant. Le pointillé indique la trajectoire du Soleil sous l’horizon.','horizon','Lever','Midi','Coucher','Lever']}[lang];
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');fig.hidden=false;const available=fig.clientWidth-parseFloat(getComputedStyle(fig).paddingLeft||0)-parseFloat(getComputedStyle(fig).paddingRight||0),compact=available>0&&available<520,W=compact?available:600,H=compact?160:120,left=32,span=compact?W-52:536,base=compact?70:52,scale=compact?.65:.42;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);Object.assign(svg.dataset,{left,span,base,scale});if(compact){svg.style.setProperty('height','160px','important');svg.style.setProperty('max-height','none','important');}svg.setAttribute('role','img');svg.setAttribute('aria-label',labels[1]);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');const W=compact?available:600,H=compact?160:120,left=32,span=compact?W-52:536,base=compact?70:52,scale=compact?.65:.42;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);Object.assign(svg.dataset,{left,span,base,scale});if(compact){svg.style.setProperty('height','160px','important');svg.style.setProperty('max-height','none','important');}svg.setAttribute('role','img');svg.setAttribute('aria-label',labels[1]);
  const add=(tag,attrs,text)=>{const e=document.createElementNS(svg.namespaceURI,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);if(text)e.textContent=text;svg.append(e);return e;};
  const x=i=>left+span*i/96,y=a=>base-a*scale;
  add('rect',{x:left,y:y(0),width:span,height:Math.max(0,H-y(0)-36),fill:'#0b1430',opacity:'.55','data-night':''});add('line',{x1:left,x2:left+span,y1:y(0),y2:y(0),stroke:'#a8bbd7',opacity:'.8','stroke-width':1.2,'data-horizon-line':''});add('text',{x:left+span,y:y(0)-5,fill:'#a8bbd7','text-anchor':'end','font-size':11},labels[2]);
@@ -626,7 +640,8 @@ function renderSolar(){
  for(const [at,word] of [[Date.parse(data.start),labels[3]],...(sunset?[[sunset,labels[5]]]:[]),[Date.parse(data.end),labels[6]]]){const f=(at-Date.parse(data.start))/(Date.parse(data.end)-Date.parse(data.start))*96,anchor=f===0?'start':f===96?'end':'middle',tx=f===0?left:f===96?left+span:x(f);add('text',{x:tx,y:compact?136:96,fill:'#a8bbd7','text-anchor':anchor,'font-size':11},(f===96?'↑ ':f===0?'↑ ':'↓ ')+word);add('text',{x:tx,y:compact?152:112,fill:'#eef3fb','text-anchor':anchor,'font-size':13,'font-weight':600},new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{hour:'2-digit',minute:'2-digit',timeZone:pref.zone}).format(new Date(at)));}
  const caption=create('figcaption','sr-solar-caption'),heading=create('span','',labels[0]),choose=button(({uk:'Обрати час',en:'Choose time',es:'Elegir hora',fr:'Choisir l’heure'})[lang],()=>{const slider=q('input[type=range]');for(let parent=slider.parentElement;parent&&parent!==node;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;slider.focus();slider.scrollIntoView({block:'center',behavior:'instant'});});choose.dataset.solarChoose='';caption.append(heading,choose);
  svg.addEventListener('click',e=>{const matrix=svg.getScreenCTM();if(!matrix)return;const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());followNow=false;minute=Math.round(Math.max(0,Math.min(999,(point.x-left)/span*1000)));q('input[type=range]').value=minute;moment();});
- fig.append(caption,svg,create('small','',labels[1]));fig.hidden=false;for(const text of svg.querySelectorAll('text'))if(compact)text.style.setProperty('font-size','13px','important');updateSolarMoment();if(!fig._solarObserver){let width=fig.clientWidth;fig._solarObserver=new ResizeObserver(()=>{const next=fig.clientWidth;if(next>0&&Math.abs(next-width)>1){width=next;requestAnimationFrame(()=>{if(fig.isConnected)renderSolar();});}});fig._solarObserver.observe(fig);}
+ fig.replaceChildren(caption,svg,create('small','',labels[1]));fig._solarKey=key;
+ for(const text of svg.querySelectorAll('text'))if(compact)text.style.setProperty('font-size','13px','important');updateSolarMoment();
  }catch(_){fig.hidden=true;}
 }
 
