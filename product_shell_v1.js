@@ -305,7 +305,7 @@
     const fmt=n=>n===null?'—':n<0?'−'+Math.abs(n):n>0?'+'+n:'0';
     return r.state==='expert'?`Оцінка дня: ${fmt(r.score)} — експертна правка (PDF). Точність щодо подій не підтверджена.`:r.state==='expert_conflict'?'Оцінка дня: — . Експертні рішення для цієї дати суперечать одне одному, тому оцінку не показано.':r.state==='invalid'?'Оцінка дня: — . Час пристрою не збігається з часом джерела більш ніж на 5 хв. Перевірте годинник пристрою.':`Оцінка моделі: ${fmt(r.score)}. Розрахунок за формулою джерела; точність щодо подій не підтверджена. Стан: ${r.state}.`;
   }
-  function renderSourceSummary(){window.NRConsumerOverview?.update(_sourceForecastRows);const node=document.getElementById('nrOwnForecastToday');if(node)node.textContent=sourceSummary(todayKey());}
+  function renderSourceSummary(route){window.NRConsumerOverview?.update(_sourceForecastRows,route);const node=document.getElementById('nrOwnForecastToday');if(node)node.textContent=sourceSummary(todayKey());}
   window.fp468SourceSummary=sourceSummary;
   async function renderIndependentForecasts(){
     const grid=document.getElementById('nrIndependentGrid');if(!grid)return;
@@ -373,7 +373,7 @@
 
     // Entering Sky consumes the existing source feed. The overview refreshes on feed
     // changes and again when its route opens; repainting it here blocks the Sky chart.
-    if(name!=='panch'||!document.querySelector('.nr-route.active'))renderSourceSummary();
+    if(name!=='panch'||!document.querySelector('.nr-route.active'))renderSourceSummary(name==='forecast'&&document.querySelector('.nr-route.active')?'forecast':undefined);
     document.querySelectorAll('.nr-route').forEach(n=>{const active=n.dataset.route===name;n.classList.toggle('active',active);n.setAttribute('aria-hidden',String(!active))});
     document.querySelectorAll('.mnav-btn').forEach(n=>{n.classList.remove('active');n.removeAttribute('aria-current')});
     const mobileCurrent=document.getElementById('mnav'+ROUTE_NAV[name]);mobileCurrent?.classList.add('active');mobileCurrent?.setAttribute('aria-current','page');
