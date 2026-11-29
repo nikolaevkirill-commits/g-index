@@ -129,7 +129,9 @@
   return reading;
  }
  async function hourlyOutlook(){
-  const reading=await archivedDayIntervals(), now=Date.now();
+  return nextHourlySlots(await archivedDayIntervals(),Date.now());
+ }
+ function nextHourlySlots(reading,now){
   const end=now+12*3600000, slots=[];
   let expected=0;
   for(let start=Math.floor(now/SLOT)*SLOT;start<end;start+=SLOT){
@@ -148,16 +150,41 @@
   es:['Kp cada 3 horas · próximas 12 horas','Datos recibidos de NOAA','Estimación preliminar','Pronóstico','Cobertura parcial','Los datos de NOAA están desactualizados','Sin intervalos verificados de NOAA','Actualizando NOAA…','Línea personal del día'],
   fr:['Kp toutes les 3 heures · 12 prochaines heures','Données reçues de la NOAA','Estimation préliminaire','Prévision','Couverture partielle','Les données de la NOAA sont périmées','Aucun intervalle vérifié de la NOAA','Mise à jour NOAA…','Ligne personnelle du jour']
  };
+ const hourlySourceWords={
+  uk:['Погодинний NOAA','немає квитанції','квитанція застаріла','немає інтервалів','неповне покриття','квитанцію отримано'],
+  en:['Hourly NOAA','no verified receipt','receipt out of date','no intervals','partial coverage','receipt retrieved'],
+  es:['NOAA por horas','sin registro verificado','registro caducado','sin intervalos','cobertura parcial','registro recibido'],
+  fr:['NOAA horaire','relevé non vérifié','relevé périmé','aucun intervalle','couverture partielle','relevé reçu']
+ };
+ let hourlySource=null,hourlySourceRequest=0;
+ function mountHourlySource(chip){
+  if(!chip||!hourlySource)return;
+  const lang=root.NRLocale?.language||'uk',labels=hourlySourceWords[lang]||hourlySourceWords.uk;
+  let note=chip.querySelector('[data-hourly-source]');
+  if(!note){
+   note=document.createElement('small');note.dataset.hourlySource='';note.id='nrHourlySourceStatus';
+   note.setAttribute('aria-hidden','true');chip.append(note);chip.setAttribute('aria-describedby',note.id);
+  }
+  const {state,at}=hourlySource;
+  const detail=state==='verified'?labels[5]+' '+new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' UTC':
+   labels[{unavailable:1,stale:2,empty:3,partial:4}[state]];
+  note.dataset.state=state;note.textContent=labels[0]+' · '+detail;
+ }
+ function setHourlySource(request,state,at){
+  if(request!==hourlySourceRequest)return;
+  hourlySource={state,at};mountHourlySource(root.document?.querySelector('#nrRoute-today [data-p0-source]'));
+ }
  const hourlyHosts=new WeakMap();
  function hourlyCopy(){return hourlyWords[root.NRLocale?.language]||hourlyWords.uk;}
  async function updateHourly(hourlyPanel){
   if(hourlyPanel.hidden||document.hidden||!hourlyPanel.getClientRects().length)return;
-  const request=Symbol();hourlyPanel.request=request;
+  const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
   const body=hourlyPanel.querySelector('div'), words=hourlyCopy();
   body.textContent=words[7];
   try{
    const data=await hourlyOutlook();
    if(request!==hourlyPanel.request)return;
+   setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',Date.parse(data.generated_at));
    const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
    const number=new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA');
    const header=document.createElement('p');
@@ -170,7 +197,10 @@
     list.append(item);
    }
    body.replaceChildren(header,list);
-  }catch(error){if(request===hourlyPanel.request)body.textContent=words[error.message==='stale'?5:6];}
+  }catch(error){if(request===hourlyPanel.request){
+   const state=error.message==='stale'?'stale':error.message==='missing'?'empty':'unavailable';
+   setHourlySource(sourceRequest,state);body.textContent=words[state==='stale'?5:6];
+  }}
  }
  function mountHourly(anchor,triggerHost,active=true,after=false){
   if(!triggerHost)return;
@@ -460,7 +490,13 @@
  }
  async function stripKp(){
   const reading=await archived();
-  return {stale:Date.now()-reading.at>6*3600000||reading.validThrough<Date.now(),at:reading.at,slots:reading.slots};
+  const now=Date.now(),stale=now-reading.at>6*3600000||reading.validThrough<now;
+  let state='stale';
+  if(!stale){
+   try{state=nextHourlySlots(reading,now).forecast_coverage.status==='complete'?'verified':'partial';}
+   catch(error){if(error.message!=='missing')throw error;state='empty';}
+  }
+  return {stale,sourceState:state,at:reading.at,slots:reading.slots};
  }
  // D1: a private worker. SRDayLineAsync keeps one job and rejects the previous one with SUPERSEDED,
  // so sharing it would let this strip and «Лінія дня» cancel each other.
@@ -582,6 +618,7 @@
   const request=Symbol();host.stripRequest=request;
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+  const sourceRequest=++hourlySourceRequest;
   const kpPromise=stripKp();
   const panchPromise=stripPanchanga(ds,loc);
   const {start,end}=civilBounds(ds,loc.zone);
@@ -756,14 +793,14 @@
   let kp=null,panch=null;
   draw(kp,panch,sky);
   const done=()=>{if(host.stripRequest===request&&kp!==null&&panch!==null)host.dataset.stripState='ready';};
-  kpPromise.then(v=>{kp=v;},()=>{kp={error:true};}).then(()=>{draw(kp,panch,sky);done();});
+  kpPromise.then(v=>{kp=v;setHourlySource(sourceRequest,v.sourceState,v.at);},()=>{kp={error:true};setHourlySource(sourceRequest,'unavailable');}).then(()=>{draw(kp,panch,sky);done();});
   // D6: move the «зараз» mark and refresh the receipt state at the next block edge while the strip stays open.
   clearTimeout(host.stripTimer);
   const edge=blocks.find(b=>b.to>Date.now());
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
   panchPromise.then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
  }
- const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
+ const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountHourlySource,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
  root.NRThreeDayForecast=api;
 })(globalThis);

@@ -502,7 +502,7 @@ const driverLabel=x=>x.factor==='Kp'?'Геомагнітна складова':x
  // Keep the original accessible route heading, while removing duplicate visual chrome.
  const heading=root.querySelector('.nr-o-heading');if(heading&&heading.parentElement!==hero)hero.prepend(heading);
  for(const e of [...hero.children])if(!e.matches('[data-reference-title],[data-p0-date],[data-p0-moon],[data-p0-sentence],.nr-o-verdict,[data-p0-source],[data-today-forecast],[data-share-card],.sr-p0-accessible-heading,[data-placement="after-hero"]'))details.append(e);
- sentence.textContent=tr(sentence.textContent);chip.textContent=tr(chip.textContent);
+ sentence.textContent=tr(sentence.textContent);chip.textContent=tr(chip.textContent);window.NRThreeDayForecast?.mountHourlySource(chip);
  details.querySelector(':scope > summary').textContent=tr('Детально: джерела, розрахунок і календар');
  signals.querySelectorAll(':scope > button').forEach((b,i)=>b.textContent=tr(['Астрономія й NOAA','Панчанга','Оцінка дня'][i]));
  const source=root.querySelector('[data-score-source]');if(source)details.prepend(source);

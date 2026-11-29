@@ -46,7 +46,7 @@ const panelSelector='[data-forecast-three-days]';
 const tabSelector='[data-p0-forecast-tabs] [data-horizon=';
 const active='#nrRoute-forecast ';
 async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture}={}){
- const context=await browser.newContext({viewport:{width,height},hasTouch:!!hourlyState,isMobile:!!hourlyState,locale:lang==='uk'?'uk-UA':'en-GB',
+ const context=await browser.newContext({viewport:{width,height},hasTouch:!!hourlyState,isMobile:!!hourlyState,locale:({uk:'uk-UA',en:'en-GB',es:'es-ES',fr:'fr-FR'})[lang],
   timezoneId:'Europe/Kyiv',serviceWorkers:'block',reducedMotion:'reduce'});
  await context.addInitScript(url=>{
   localStorage.setItem('gidx_onboard_done_v2','1');
@@ -336,6 +336,43 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
+  for(const [lang,prefix] of Object.entries({uk:'Погодинний NOAA',en:'Hourly NOAA',es:'NOAA por horas',fr:'NOAA horaire'})){
+   const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',lang});
+   try{
+    const chip=p.locator('#nrRoute-today [data-p0-source]'),note=chip.locator('[data-hourly-source]');
+    const toggle=p.locator('#nrRoute-today [data-hourly-toggle]'),receiptURL='**/noaa/receipts/cloud.json';
+    await toggle.waitFor({state:'visible'});const daily=await chip.innerText(),score=p.locator('#nrRoute-today .nr-o-score').first(),dailyScore=await score.textContent();
+    assert.equal(await note.count(),0);
+    const expectState=async state=>{
+     await p.waitForFunction(state=>document.querySelector('#nrRoute-today [data-p0-source] [data-hourly-source]')?.dataset.state===state,state);
+     assert.ok(await note.isVisible());assert.ok((await note.innerText()).startsWith(prefix+' · '));
+     assert.equal(await chip.evaluate(b=>b.firstChild.textContent),daily);assert.equal(await score.textContent(),dailyScore);
+    };
+    const refresh=()=>p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+    await context.route(receiptURL,r=>r.fulfill({status:503,body:''}));
+    await toggle.click();await expectState('unavailable');
+    await context.unroute(receiptURL);
+    const body=JSON.stringify(fixture),sha=createHash('sha256').update(body).digest('hex');
+    await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
+    await refresh();await expectState('stale');
+    await context.unroute(receiptURL);
+    const bodyURL=url=>url.pathname.endsWith('/noaa/bodies/'+sha+'.json');
+    await context.route(bodyURL,r=>r.fulfill({body:'[]',contentType:'application/json'}));
+    await refresh();await expectState('unavailable');
+    await context.unroute(bodyURL);
+    for(const [length,state] of [[3,'empty'],[4,'partial']]){
+     const subset=JSON.stringify(fixture.slice(0,length)),hash=createHash('sha256').update(subset).digest('hex');
+     const url='**/noaa/bodies/'+hash+'.json';
+     await context.route(url,r=>r.fulfill({body:subset,contentType:'application/json'}));
+     await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+hash+'.json',sha256:hash,retrieved_at:new Date(at-3600e3).toISOString()}}));
+     await refresh();await expectState(state);
+     await context.unroute(receiptURL);await context.unroute(url);
+    }
+    await refresh();await expectState('verified');
+    assert.match(await note.innerText(),/UTC/);assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+  console.log('PASS overview hourly source: HTTP 503, stale receipt, digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
   console.log('PASS hourly NOAA: 8 cold first-screen touch checks, Today and Forecast Day, fresh/stale, 320x741 and 390x844, verified receipt, no scroll before tap, corruption and resume');
   if(process.env.NR3D_LIVE==='1'){
    const t=await setup(browser,base,{mode:'live'});
