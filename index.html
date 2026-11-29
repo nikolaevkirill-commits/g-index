@@ -3087,6 +3087,7 @@ html body :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-o-verdict 
 <script src="preview-v4/design_b/scenes/locale_extra_v1.js" defer></script>
 <script src="preview-v4/consumer_overview_v1.js?v=fp577-noaa-dates" defer></script>
 <script src="preview-v4/locale_bridge_v1.js?v=fp569r-release" defer></script>
+<script id="fp435FullRedesignRouter" src="preview-v4/product_shell_v1.js?v=fp573-health-read" defer></script>
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
 <link rel="preload" as="script" href="preview-v4/product_shell_v1.js?v=fp573-health-read">
 <link rel="preload" as="script" href="./onboarding_v1.js">
@@ -8288,8 +8289,8 @@ window.getEffectiveGForDate = getEffectiveGForDate;
 //      в KV і на Cron Trigger шле push через web-push (nodejs_compat).
 // ═══════════════════════════════════════════════════════════════════════════
 </script>
-<script src="./push_client_v1.js"></script>
-<script src="preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt"></script>
+<script src="./push_client_v1.js" defer></script>
+<script src="preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt" defer></script>
 
 <!-- PWA disabled v59fix -->
 
@@ -8374,7 +8375,7 @@ window.getEffectiveGForDate = getEffectiveGForDate;
   </button>
 </nav>
 
-<script src="./mobile_navigation_v1.js"></script>
+<script src="./mobile_navigation_v1.js" defer></script>
 
 <style id="fp463CosmicConceptStyles">
 body.fp434-app #dashboardToolbar{display:none!important}
@@ -8465,10 +8466,10 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 #nrHorizon27 svg{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
 @media(max-width:700px){#nrRoute-forecast .nr-route-head p{display:none}.nr-forecast-intro{margin-bottom:3px}.nr-balance-card{padding:11px 14px}.nr-balance-score{font-size:27px;margin:3px 0 5px}.nr-next-change{margin-top:5px}.nr-forecast-tabs{margin-top:4px}.nr-forecast-legend{padding:7px 9px!important;margin:5px 0!important}.nr-horizon{padding:13px!important}.nr-horizon svg{height:250px!important}.nr-context-calendar{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.nr-context-day{min-height:60px}.nr-calendar-month{grid-template-columns:repeat(3,minmax(0,1fr))}.nr-calendar-cell{min-height:58px;text-align:center;padding:8px 4px}.nr-calendar-cell strong{font-size:12px}}
 </style>
-<script src="./plan_calendar_v1.js"></script>
-<script src="./native_reminder_v1.js"></script>
-<script defer src="./native_reminder_ui_v1.js"></script>
-<script id="fp435FullRedesignRouter" src="preview-v4/product_shell_v1.js?v=fp573-health-read"></script>
+<script src="./plan_calendar_v1.js" defer></script>
+<script src="./native_reminder_v1.js" defer></script>
+<script defer src="./native_reminder_ui_v1.js" defer></script>
+
 
 <!-- ═══ ONBOARDING v65 ═══════════════════════════════════ -->
 <div id="onboardOverlay" style="display:none;position:fixed;inset:0;z-index:20000;
@@ -8577,8 +8578,8 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
   </div>
 </div>
 
-<script src="./onboarding_v1.js"></script>
-<script src="./local_telemetry_v1.js"></script>
+<script src="./onboarding_v1.js" defer></script>
+<script src="./local_telemetry_v1.js" defer></script>
 <!-- fp95b: Decision Log Modal -->
 <div id="gdlModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);align-items:center;justify-content:center">
   <div style="background:#0d1a2e;border:1px solid rgba(255,204,68,.35);border-radius:14px;padding:20px 22px;max-width:420px;width:92%;box-shadow:0 8px 32px rgba(0,0,0,.6)">
@@ -8632,15 +8633,15 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
   </div>
 </div>
 
-<script src="./decision_journal_v1.js"></script>
-<script id="fp449AuditClosureSemantics" src="./audit_copy_v1.js"></script>
-<script id="fp450AccessibilityClosure" src="./privacy_accessibility_v1.js"></script>
+<script src="./decision_journal_v1.js" defer></script>
+<script id="fp449AuditClosureSemantics" src="./audit_copy_v1.js" defer></script>
+<script id="fp450AccessibilityClosure" src="./privacy_accessibility_v1.js" defer></script>
 <style id="nrHealthBadgeTruth">
 #nrCoverFresh:before{flex-shrink:0;background:#d9aa55;box-shadow:0 0 0 5px rgba(217,170,85,.1)}
 #nrCoverFresh[data-state="live"]:before{background:#63be7b;box-shadow:0 0 0 5px rgba(99,190,123,.1)}
 #nrCoverFresh[data-state="error"]:before{background:#ff7b82;box-shadow:0 0 0 5px rgba(255,123,130,.1)}
 </style>
-<script src="panchanga_civil_adapter.js"></script><script src="panchanga_app_bridge.js"></script><style data-inline-source="r9_shell.css" data-css-sha256="52d4ec0e51a87d06642c5b3e8fc9239200789b86cc5a8c9fefe8463e99e94fc8">
+<script src="panchanga_civil_adapter.js" defer></script><script src="panchanga_app_bridge.js" defer></script><style data-inline-source="r9_shell.css" data-css-sha256="52d4ec0e51a87d06642c5b3e8fc9239200789b86cc5a8c9fefe8463e99e94fc8">
 /* Local R9 amethyst direction. Existing layout, score tones and alert priority retained. */
 html:not([data-nr-theme=light]) body.fp434-app{--nr-b-paper:#171629;--nr-b-ink:#f3edf6;--nr-b-rule:#766984;--nr-panel:#1b192e;--nr-copy:#f3edf6;background:radial-gradient(ellipse at 80% 5%,#a779b51c,transparent 55%),#171629!important}
 html[data-nr-theme=light] body.fp434-app{--nr-b-paper:#f6f0f7;--nr-b-ink:#30263d;--nr-b-rule:#94859d;--nr-panel:#fffaff;--nr-copy:#30263d;background:radial-gradient(ellipse at 80% 5%,#b28dc018,transparent 55%),#f6f0f7!important}
@@ -8692,7 +8693,7 @@ html:not([data-nr-theme=light]) body.fp434-app #mobileNav button{color:#f3edf6!i
 @media(min-width:430px){.sr-civil-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .sr-civil-panel{padding:20px!important}
 
-</style><script src="panchanga_civil_scene.js"></script><script src="observance_source_registry_v1.js"></script><script src="observances_tanita_v1.js"></script><script src="own_calendar_v1.js"></script><script src="research_observances_v1.js" defer></script><script src="research_observances_view.js?v=fp568-review-20261107" defer></script><script src="panchanga_civil_view.js?v=fp569f-global"></script>
+</style><script src="panchanga_civil_scene.js" defer></script><script src="observance_source_registry_v1.js" defer></script><script src="observances_tanita_v1.js" defer></script><script src="own_calendar_v1.js" defer></script><script src="research_observances_v1.js" defer></script><script src="research_observances_view.js?v=fp568-review-20261107" defer></script><script src="panchanga_civil_view.js?v=fp569f-global" defer></script>
 <style data-inline-source="festival_decision_v1.css" data-css-sha256="f0d93423f1ad05039c9e6d0a8ebf6eb9592e9f7b35a0a1963000fb7b34fdee30">
 .sr-festival-decision{margin:16px 0;padding:16px;border:1px solid var(--border,#607086);border-radius:14px;line-height:1.55;overflow-wrap:anywhere;color:var(--text,#e8eef7);background:var(--card,#152034)}
 .sr-festival-decision summary{min-height:44px;cursor:pointer;font-weight:600;padding:8px 0}
@@ -8923,12 +8924,12 @@ html body .sr-dl-dialog .sr-dl-place-primary label{display:grid;grid-template-co
 html .nr-sl-header>div{min-width:0;flex:1 1 auto}html .nr-sl-header button[data-live-place]{flex:0 0 auto;white-space:nowrap;word-break:keep-all;overflow-wrap:normal;hyphens:none}
 
 </style>
-<script type="module" src="meeus_core_v1.js"></script>
-<script src="dayline_i18n_v1.js"></script>
-<script src="lunar_core_v1.js?v=fp572-lunar-display"></script>
-<script src="dayline_adapter_v1.js?v=fp572-lunar"></script>
-<script src="dayline_async_v1.js?v=fp573-offline"></script>
-<script src="dayline_view_v1.js?v=fp573-names"></script>
+<script type="module" src="meeus_core_v1.js" defer></script>
+<script src="dayline_i18n_v1.js" defer></script>
+<script src="lunar_core_v1.js?v=fp572-lunar-display" defer></script>
+<script src="dayline_adapter_v1.js?v=fp572-lunar" defer></script>
+<script src="dayline_async_v1.js?v=fp573-offline" defer></script>
+<script src="dayline_view_v1.js?v=fp573-names" defer></script>
 <style data-inline-source="design_finish_v1.css" data-css-sha256="e1bb01e5a3ee748adede2cc6ace27dde4fd5918b077fb5f37364066a7bdb7481">
 /* SkyRhythm · доробка дизайну FP569. Лише оформлення й нові блоки week_ahead_v1.js; бал, дані й логіку не змінює. */
 :root{--srf-pos:#63e6ad;--srf-neu:#ffdc75;--srf-neg:#ff858d;--srf-miss:#bac5d1;--srf-ink:var(--nrs-ink,#F3EFF8);--srf-soft:var(--nrs-soft,rgba(243,239,248,.62));--srf-line:rgba(185,197,255,.22);--srf-card:rgba(13,22,48,.72);--srf-accent:var(--nrs-accent,#D9B777)}
@@ -9148,9 +9149,9 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 </style>
 </body>
 </html>
-<script src="preview-v4/design_candidate.js"></script>
-<script src="preview-v4/design_scale.js"></script>
-<script src="preview-v4/design_b/scenes/scenes.js?v=fp569c-scenes-provenance"></script>
+<script src="preview-v4/design_candidate.js" defer></script>
+<script src="preview-v4/design_scale.js" defer></script>
+<script src="preview-v4/design_b/scenes/scenes.js?v=fp569c-scenes-provenance" defer></script>
 <script src="preview-v4/app_today_v1.js?v=fp573-compact" defer></script>
 <script src="personal_dayline_model.js?v=fp572-natal" defer></script>
 <script src="natal_sky_v1.js?v=fp577-snapshot" defer></script>

@@ -673,7 +673,9 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   window.renderCompetitiveCover=renderCompetitiveCover;
   window.addEventListener('engine-data-stale',()=>{renderCompetitiveCover()});
   window.addEventListener('online',()=>{window.__nrOfflineFallback=false;renderCompetitiveCover()});
-  document.addEventListener('DOMContentLoaded',()=>{try{init()}finally{window.nrFinishShellStartup?.()}},{once:true});
+  function startShell(){try{init()}finally{window.nrFinishShellStartup?.()}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startShell,{once:true});
+  else startShell();
   window.addEventListener('hashchange',()=>{const r=location.hash.slice(1);fp434Go(ROUTES.includes(r)?r:'today',true,ROUTES.includes(r)?'none':'replace')});
   window.addEventListener('gindex:data-ready',()=>requestProductRender('forecast','calendar','cover','independent'));
 })();
