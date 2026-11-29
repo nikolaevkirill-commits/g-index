@@ -159,13 +159,14 @@
    const data=await hourlyOutlook();
    if(request!==hourlyPanel.request)return;
    const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+   const number=new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA');
    const header=document.createElement('p');
    header.textContent=words[1]+' · '+clock.format(new Date(data.generated_at))+' (Europe/Kyiv)';
    if(data.forecast_coverage.status!=='complete')header.textContent+=' · '+words[4];
    const list=document.createElement('ul');
    for(const slot of data.slots){
     const item=document.createElement('li'), start=Date.parse(slot.time_utc);
-    item.textContent=clock.format(start)+' – '+clock.format(start+SLOT)+' · Kp '+new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA').format(slot.kp)+' · '+words[slot.source==='estimated'?2:3];
+    item.textContent=clock.format(start)+' – '+clock.format(start+SLOT)+' · Kp '+number.format(slot.kp)+' · '+words[slot.source==='estimated'?2:3];
     list.append(item);
    }
    body.replaceChildren(header,list);
@@ -434,8 +435,8 @@
   if(loc&&Number.isFinite(loc.lat)&&Number.isFinite(loc.lon)&&loc.zone)return loc;
   return {cityId:'kyiv',lat:50.454,lon:30.524,zone:'Europe/Kyiv'};
  }
- function offsetAt(at,zone){
-  try{return new Intl.DateTimeFormat('en-GB',{timeZone:zone,timeZoneName:'shortOffset'}).formatToParts(at).find(x=>x.type==='timeZoneName')?.value||'';}catch(_){return '';}
+ function offsetAt(formatter,at){
+  try{return formatter.formatToParts(at).find(x=>x.type==='timeZoneName')?.value||'';}catch(_){return '';}
  }
  function civilBounds(ds,zone){
   const key=d=>root.NRCivilTime.dayKey(d,zone), noon=Date.parse(ds+'T12:00:00Z');
@@ -581,6 +582,8 @@
   const request=Symbol();host.stripRequest=request;
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+  const kpPromise=stripKp();
+  const panchPromise=stripPanchanga(ds,loc);
   const {start,end}=civilBounds(ds,loc.zone);
   const blocks=[];
   for(let s=Math.floor(start/SLOT)*SLOT;s<end;s+=SLOT)blocks.push({slot:s,from:Math.max(s,start),to:Math.min(s+SLOT,end)});
@@ -594,7 +597,8 @@
   const note=node('p','sr-ds-note',w.note);
   host.replaceChildren(title,list,where,kpState,lead,note);
   const p=plainCopy();
-  const partOf=at=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:loc.zone,hour:'2-digit',hourCycle:'h23'}).format(at));return p.parts[h<6?0:h<12?1:h<18?2:3];};
+  const hourFormat=new Intl.DateTimeFormat('en-GB',{timeZone:loc.zone,hour:'2-digit',hourCycle:'h23'});
+  const partOf=at=>{const h=Number(hourFormat.format(at));return p.parts[h<6?0:h<12?1:h<18?2:3];};
   const isToday=root.NRCivilTime.dayKey(Date.now(),loc.zone)===ds;
   const dayWord=isToday?p.today:new Intl.DateTimeFormat(locale,{timeZone:loc.zone,day:'numeric',month:'long'}).format(start+DAY/2);
   const span=b=>clock.format(b.from)+'–'+(b.to===end?'24:00':clock.format(b.to));
@@ -604,6 +608,8 @@
   const dl=node('dl');for(const [term,text] of p.gloss){dl.append(node('dt','',term),node('dd','',text));}
   glossary.append(dl,node('p','sr-ds-gloss-note',p.glossNote));
   note.after(glossary);
+  const offsetFormat=new Intl.DateTimeFormat('en-GB',{timeZone:loc.zone,timeZoneName:'shortOffset'});
+  for(const block of blocks)block.clockShift=offsetAt(offsetFormat,block.from)!==offsetAt(offsetFormat,block.to-1);
   const skyNotes=blocks.map(b=>root.NRForecastDayTimeline?.skyNotes(loc,(b.from+b.to)/2)||[]);
   const light=blocks.map(b=>sunLight(loc,(b.from+b.to)/2));
   const draw=(kp,panch,sky)=>{
@@ -644,7 +650,7 @@
     head.append(time);
     if(light[index])head.append(node('span','sr-ds-light',' · '+p[light[index]]));
     if(current)head.append(node('span','sr-ds-now',' · '+w.now));
-    if(offsetAt(b.from,loc.zone)!==offsetAt(b.to-1,loc.zone))head.append(node('span','sr-ds-shift',' · '+w.clockShift));
+    if(b.clockShift)head.append(node('span','sr-ds-shift',' · '+w.clockShift));
     const skyButton=node('button','sr-ds-sky-open',w.openSky);skyButton.type='button';skyButton.dataset.stripSky='';
     const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
     skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
@@ -746,8 +752,6 @@
    }
    summary.replaceChildren(...parts);
   };
-  const kpPromise=stripKp();
-  const panchPromise=stripPanchanga(ds,loc);
   const sky=skyEvents(loc,start,end,w);
   let kp=null,panch=null;
   draw(kp,panch,sky);
