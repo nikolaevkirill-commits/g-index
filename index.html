@@ -2078,7 +2078,7 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 }
 
 </style>
-<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="3b47063f8a399c485b96df5e1de06e2e534259f6cc4039f6379e92ab32c5f7d1">
+<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="596a3809123189de0caa8cb7f0030701f0c52fc38f3bae205aa0d78744856c23">
 /* Consolidated presentation layer. Scores and astronomy remain owned by their runtime modules. */
 :root{--sr-ui-small:.8125rem;}
 @font-face{font-family:"SR Lora";src:url(fonts_wow/lora.woff) format("woff");font-weight:400 700;font-display:swap}
@@ -2814,12 +2814,12 @@ html body #nrRoute-panch :is(p,li,dd,small,figcaption,summary){font-size:max(14p
 html body #nrRoute-forecast .sr-day-strip .sr-ds-chart text,html body .sr-day-strip .sr-ds-expert{font-size:.75rem!important;}
 html body #fp434Shell{--nrs-soft:rgba(243,239,248,.8);}
 /* FP573: space-weather header of «Прогноз» */
-html body #nrRoute-forecast > [data-space-scene=forecast]{margin:0 0 14px;}
-html body #nrRoute-forecast > [data-space-scene=forecast] .sr-space-note{margin:0;padding-top:0;}
-@media(min-width:1024px){html body #nrRoute-forecast > [data-space-scene=forecast] :is(.sr-space-stage,.sr-space-legend){max-width:680px;margin-inline:auto;}}
-html body #nrRoute-forecast > [data-space-scene=forecast] .sr-space-stage{aspect-ratio:100 / 40;}
-html body #nrRoute-forecast > [data-space-scene=forecast] .sr-space-body{padding-top:8px;padding-bottom:6px;}
-html body #nrRoute-forecast > [data-space-scene=forecast] h3{font-size:1rem;}
+html body #nrRoute-forecast [data-space-scene=forecast]{margin:0 0 14px;}
+html body #nrRoute-forecast [data-space-scene=forecast] .sr-space-note{margin:0;padding-top:0;}
+@media(min-width:1024px){html body #nrRoute-forecast [data-space-scene=forecast] :is(.sr-space-stage,.sr-space-legend){max-width:680px;margin-inline:auto;}}
+html body #nrRoute-forecast [data-space-scene=forecast] .sr-space-stage{aspect-ratio:100 / 40;}
+html body #nrRoute-forecast [data-space-scene=forecast] .sr-space-body{padding-top:8px;padding-bottom:6px;}
+html body #nrRoute-forecast [data-space-scene=forecast] h3{font-size:1rem;}
 
 @media (max-width: 360px) {
   .nr-sl .nr-sl-top, .nr-sl .nr-sl-lights { grid-template-columns: minmax(0, 1fr); }
