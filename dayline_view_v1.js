@@ -290,7 +290,7 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
  // Keep the actual buttons connected across clock ticks and repeat renders.
  // Native dialog focus restoration and touch activation both depend on their identity.
  if(data?.status==='available'&&markerLayout?.data===data&&markerLayout.width===trackWidth&&
-    markerLayout.lang===lang&&bar.querySelector('.sr-dl-preview-cursor')){
+    markerLayout.lang===lang&&markerLayout.sunset===sunset&&markerLayout.zone===pref.zone&&bar.querySelector('.sr-dl-preview-cursor')){
   const now=Date.now(),start=Date.parse(data.start),end=Date.parse(data.end),live=bar.querySelector('.sr-dl-now');
   if(Boolean(live)===(now>=start&&now<end)){
    if(live){live.style.left=(MARKER_INSET+(trackWidth-2*MARKER_INSET)*(now-start)/(end-start))+'px';live.setAttribute('aria-label',w(4)+' '+fmt(now));}
@@ -338,7 +338,7 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
   if(focus!=null&&items.some(item=>String(item.i)===focus))b.focus({preventScroll:true});
   if(dialogOrigin!=null&&items.some(item=>String(item.i)===dialogOrigin))returnFocus=b;
  }
- markerLayout={data,width,lang};
+ markerLayout={data,width,lang,sunset,zone:pref.zone};
  updateTrack(at());
 }
 function headline(){renderCivil();if(data?.status!=='available'){renderStory();q('[data-transition-mean]')?.remove();q('[data-headline]').textContent=tr('tlNoInterval');q('[data-transition-name]').textContent='';q('[data-explain]').disabled=true;q('[data-now]').disabled=true;return;}
