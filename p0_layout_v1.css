@@ -199,3 +199,56 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
   width: max-content !important;
  }
 }
+
+/* In a narrow viewport at large text sizes, reserve the first screen for
+   the actual verdict, the hourly action and the selected city's sky. */
+@media (max-width: 375px) {
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav {
+  display:flex!important; flex-wrap:wrap; justify-content:center;
+  gap:0!important; height:auto!important; padding:0 2px env(safe-area-inset-bottom)!important;
+ }
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > button {
+  flex:1 1 auto!important; width:max-content!important; max-width:100%!important;
+  min-height:44px!important; padding:1px 0!important; line-height:1.1!important;
+  white-space:nowrap!important; overflow-wrap:normal!important;
+ }
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > .nrs-navind {display:none!important}
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > button svg {display:none!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header {
+  min-height:0!important; padding-block:2px!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header :is(.flex,.sub) {line-height:1.1!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .sub {
+  max-width:calc(100vw - 122px)!important; padding-right:0!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .wow-header-moon {
+  width:86px!important; right:6px!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .wow-header-moon :is(span,small,b) {
+  max-width:100%!important; white-space:normal!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today {padding-top:2px!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell [data-day-context] {
+  margin:0!important; padding:2px 4px!important; line-height:1.1!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:3px!important; padding:4px!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > .nr-o-verdict {
+  grid-area:1/1/2/-1!important; display:grid!important; grid-template-columns:68px minmax(0,1fr) minmax(0,1.16fr)!important;
+  align-items:center!important; column-gap:4px!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) [data-hourly-toggle] {
+  width:100%!important; max-width:none!important; min-width:0!important;
+  padding:3px!important; line-height:1.13!important; overflow-wrap:normal!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-reference-title] {grid-area:5/1/6/2!important}
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-today-forecast] {grid-area:5/2/6/3!important}
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-day-verdict] {
+  display:flex!important; flex-direction:column; gap:3px;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-day-verdict] > p {
+  margin:0; line-height:1.1; word-break:normal; hyphens:auto;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) .nr-dv-tone {order:1}
+}
