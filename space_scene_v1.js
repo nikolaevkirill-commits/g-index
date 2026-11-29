@@ -282,8 +282,8 @@ const hosts={
   }},
  sky:{route:'nrRoute-panch',anchor:route=>route.querySelector(':scope > section.nr-sky'),
   place:(box,anchor)=>anchor.before(box)},
- // FP573: compact header of «Прогноз» — title, forecast line and the live illustration; readings stay in Today/Sky.
- forecast:{route:'nrRoute-forecast',anchor:route=>route.querySelector(':scope > section.nr-overview'),
+ // Keep the period controls above the asynchronous weather card so their touch targets stay put.
+ forecast:{route:'nrRoute-forecast',anchor:route=>route.querySelector('[data-p0-forecast-tabs]')?.parentElement.querySelector('.nr-o-horizon-list'),
   place:(box,anchor)=>anchor.before(box)}
 };
 const cleanups={};
