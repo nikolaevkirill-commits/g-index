@@ -341,13 +341,15 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    try{
     const chip=p.locator('#nrRoute-today [data-p0-source]'),note=chip.locator('[data-hourly-source]');
     const toggle=p.locator('#nrRoute-today [data-hourly-toggle]'),receiptURL='**/noaa/receipts/cloud.json';
-    await toggle.waitFor({state:'visible'});const daily=await chip.innerText(),score=p.locator('#nrRoute-today .nr-o-score').first(),dailyScore=await score.textContent();
-    assert.equal(await note.count(),0);
+    await toggle.waitFor({state:'visible'});const daily=await chip.evaluate(b=>b.firstChild.textContent),score=p.locator('#nrRoute-today .nr-o-score').first(),dailyScore=await score.textContent();
+
     const expectState=async state=>{
      await p.waitForFunction(state=>document.querySelector('#nrRoute-today [data-p0-source] [data-hourly-source]')?.dataset.state===state,state);
      assert.ok(await note.isVisible());assert.ok((await note.innerText()).startsWith(prefix+' · '));
      assert.equal(await chip.evaluate(b=>b.firstChild.textContent),daily);assert.equal(await score.textContent(),dailyScore);
     };
+    await expectState('unchecked');
+    assert.match(await note.innerText(),({uk:/ще не перевірено/,en:/not checked yet/,es:/aún sin comprobar/,fr:/pas encore vérifié/})[lang]);
     const refresh=()=>p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
     await context.route(receiptURL,r=>r.fulfill({status:503,body:''}));
     await toggle.click();await expectState('unavailable');

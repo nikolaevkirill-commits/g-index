@@ -151,14 +151,14 @@
   fr:['Kp toutes les 3 heures · 12 prochaines heures','Données reçues de la NOAA','Estimation préliminaire','Prévision','Couverture partielle','Les données de la NOAA sont périmées','Aucun intervalle vérifié de la NOAA','Mise à jour NOAA…','Ligne personnelle du jour']
  };
  const hourlySourceWords={
-  uk:['Погодинний NOAA','немає квитанції','квитанція застаріла','немає інтервалів','неповне покриття','квитанцію отримано'],
-  en:['Hourly NOAA','no verified receipt','receipt out of date','no intervals','partial coverage','receipt retrieved'],
-  es:['NOAA por horas','sin registro verificado','registro caducado','sin intervalos','cobertura parcial','registro recibido'],
-  fr:['NOAA horaire','relevé non vérifié','relevé périmé','aucun intervalle','couverture partielle','relevé reçu']
+  uk:['Погодинний NOAA','немає квитанції','квитанція застаріла','немає інтервалів','неповне покриття','квитанцію отримано','ще не перевірено'],
+  en:['Hourly NOAA','no verified receipt','receipt out of date','no intervals','partial coverage','receipt retrieved','not checked yet'],
+  es:['NOAA por horas','sin registro verificado','registro caducado','sin intervalos','cobertura parcial','registro recibido','aún sin comprobar'],
+  fr:['NOAA horaire','relevé non vérifié','relevé périmé','aucun intervalle','couverture partielle','relevé reçu','pas encore vérifié']
  };
- let hourlySource=null,hourlySourceRequest=0;
+ let hourlySource={state:'unchecked'},hourlySourceRequest=0;
  function mountHourlySource(chip){
-  if(!chip||!hourlySource)return;
+  if(!chip)return;
   const lang=root.NRLocale?.language||'uk',labels=hourlySourceWords[lang]||hourlySourceWords.uk;
   let note=chip.querySelector('[data-hourly-source]');
   if(!note){
@@ -167,7 +167,7 @@
   }
   const {state,at}=hourlySource;
   const detail=state==='verified'?labels[5]+' '+new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' UTC':
-   labels[{unavailable:1,stale:2,empty:3,partial:4}[state]];
+   labels[{unchecked:6,unavailable:1,stale:2,empty:3,partial:4}[state]];
   note.dataset.state=state;note.textContent=labels[0]+' · '+detail;
  }
  function setHourlySource(request,state,at){
