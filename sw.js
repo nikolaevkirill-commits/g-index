@@ -307,7 +307,7 @@ const SHELL_ASSETS = [
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
   './preview-v4/product_shell_v1.js': 'ef0150931a44c8bd534b5282c67ba9ae48c114f52e1cee378f458530b532cb2f',
-  './product_shell_v1.js': 'd96b07ad8cdc9de0f075882621a4f928749d610491b6c34bf1983095b1382412',
+  './product_shell_v1.js': '1727811db68a19847d27b1f11266980599f636286428fd1ff03532c004f67781',
   './core_runtime_v1.js': '4718d0b9f1bff19d78148c672ebc07cbfbefc7d6d79428f79f043a667be070e6',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': '40db9ede40a0b3affff005375d886068c77d733d2d7f45ddaa04c48c1f5c1027',
