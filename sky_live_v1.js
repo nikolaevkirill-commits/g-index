@@ -257,7 +257,7 @@ const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMed
 function active(){return !document.hidden&&location.hash.split('?')[0]==='#panch';}
 function motion(){
  const on=active()&&document.documentElement.classList.contains('sr-sky-motion')&&!document.documentElement.classList.contains('nr-design-motion-off')&&!reduced.matches&&!dataReduced.matches&&!navigator.connection?.saveData;
- if(host){host.classList.toggle('nr-sl-motion',on);if(!on)for(const a of host.getAnimations({subtree:true}))a.cancel();}
+ if(host&&host.classList.contains('nr-sl-motion')!==on){host.classList.toggle('nr-sl-motion',on);if(!on)for(const a of host.getAnimations({subtree:true}))a.cancel();}
  return on;
 }
 function mount(){

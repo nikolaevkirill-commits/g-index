@@ -496,7 +496,12 @@ function state(){
  for(const b of BODIES){try{const lon=norm(L.bodyLongitude(at,b));const later=norm(L.bodyLongitude(at+6*3600000,b));let d=later-lon;if(d>180)d-=360;if(d<-180)d+=360;out.push({body:b,lon,retro:b!=='Sun'&&b!=='Moon'&&d<0});}catch(_){return null;}}
  return {at,bodies:out};
 }
-const view={yaw:-90,raf:0,last:0,state:null,host:null};
+const view={yaw:-90,raf:0,last:0,state:null,host:null,visible:!window.IntersectionObserver};
+const orbitObserver=window.IntersectionObserver&&new IntersectionObserver(([entry])=>{
+ view.visible=entry.isIntersecting;
+ if(view.visible&&view.state)animate(entry.target);
+ else cancelAnimationFrame(view.raf);
+},{rootMargin:'128px'});
 function draw(canvas,s,t){
  const r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),Wd=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
  if(canvas.width!==Wd*dpr||canvas.height!==H*dpr){canvas.width=Wd*dpr;canvas.height=H*dpr;}
@@ -549,6 +554,7 @@ function render(host){
 }
 function animate(host){
  cancelAnimationFrame(view.raf);
+ if(!view.visible||document.hidden)return;
  const canvas=host.querySelector('canvas'),still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
  const frame=t=>{if(!host.isConnected||host.hidden||document.hidden)return;if(!view.last)view.last=t;const dt=t-view.last;
   if(still||dt>=50){if(!still)view.yaw=(view.yaw+dt*0.004)%360;view.last=t;draw(canvas,view.state,t);}
@@ -561,7 +567,7 @@ function mount(){
  let host=route.querySelector(':scope > [data-sky-orrery]');
  if(!host){host=document.createElement('section');host.className='nr-card sr-orrery';host.dataset.skyOrrery='';host.setAttribute('aria-labelledby','srOrreryTitle');
   host.innerHTML='<h3 id="srOrreryTitle"></h3><p class="sr-or-lead"></p><canvas role="img"></canvas><ul class="sr-or-list"></ul><p class="sr-or-note"></p>';}
- if(!host.isConnected)anchor.after(host);
+ if(!host.isConnected){anchor.after(host);orbitObserver?.observe(host);}
  render(host);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
