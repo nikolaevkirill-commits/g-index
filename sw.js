@@ -306,8 +306,8 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': 'ef0150931a44c8bd534b5282c67ba9ae48c114f52e1cee378f458530b532cb2f',
-  './product_shell_v1.js': '1727811db68a19847d27b1f11266980599f636286428fd1ff03532c004f67781',
+  './preview-v4/product_shell_v1.js': 'afd5db6e931065294400c8dc2c9087e146eeb220dd937b07ec411e0e23f392e5',
+  './product_shell_v1.js': '8a55b680e17b5e4f51105864830c44bd520de117e1141ab4b84c98fbb242a830',
   './core_runtime_v1.js': '4718d0b9f1bff19d78148c672ebc07cbfbefc7d6d79428f79f043a667be070e6',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': '40db9ede40a0b3affff005375d886068c77d733d2d7f45ddaa04c48c1f5c1027',

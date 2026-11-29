@@ -498,7 +498,14 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
       const timelineSection=box.querySelector('.nr-panch-timeline')?.closest('section');
       if(timelineSection){const details=document.createElement('details');details.className='nr-panch-section sr-panch-transitions';details.dataset.panchTransitions='';const summary=document.createElement('summary');summary.textContent=({uk:'Усі переходи сьогодні',en:'All transitions today',es:'Todas las transiciones de hoy',fr:'Toutes les transitions du jour'})[lang];details.append(summary);timelineSection.before(details);details.append(timelineSection.querySelector('.nr-panch-timeline'));timelineSection.remove();}
       const note=document.createElement('p');note.className='nr-panch-boundary';note.textContent='Час переходів і календарна доба — за часовим поясом пристрою. Схід Сонця — в окремому блоці за координатами. Оцінка дня й час планів залишаються за Києвом.';box.append(note);
-      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(s=>localDate(s.start_utc)<=localDay&&localDate(Date.parse(s.end_utc)-1)>=localDay)));
+      // A local day in any IANA zone lies within these three UTC days.
+      // Keep the zone-aware check for segments intersecting this coarse window.
+      const utcMidnight=Date.parse(localDay+'T00:00:00Z');
+      const earliest=utcMidnight-86400000,latest=utcMidnight+2*86400000;
+      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(segment=>{
+        const start=Date.parse(segment.start_utc),end=Date.parse(segment.end_utc);
+        return start<latest&&end>earliest&&localDate(start)<=localDay&&localDate(end-1)>=localDay;
+      })));
       box.append(window.NRPanchProvenance.element(feed,provenanceDays.length?provenanceDays:[day]));
       const live=box.querySelector('.nr-panch-live');if(next){live.setAttribute('translate','no');live.textContent=(window.NRLocale?.text(({Tithi:'Тітхі',Vara:'Вара',Nakshatra:'Накшатра',Yoga:'Йога',Karana:'Карана'})[next.label]||next.label)||next.label)+' · '+remaining+' · '+fmtTime(next.at);live.dataset.nextUtc=next.at;}
       const today=document.querySelector('[data-overview="today"] .nr-o-hero');if(today){let hint=today.querySelector('[data-panch-countdown]');if(!hint){hint=document.createElement('button');hint.type='button';hint.dataset.panchCountdown='';hint.setAttribute('translate','no');hint.className='nr-btn secondary';hint.style.cssText='grid-column:1 / -1;width:100%;margin-top:6px;padding:8px 10px;text-align:left;font:inherit;font-size:13px;line-height:1.4';hint.onclick=()=>window.fp434Go('panch',true);today.append(hint)}hint.hidden=!next;if(next){hint.textContent=(window.NRLocale?.text('Найближча зміна панчанги: ')||'Найближча зміна панчанги: ')+(window.NRLocale?.text(({Tithi:'Тітхі',Vara:'Вара',Nakshatra:'Накшатра',Yoga:'Йога',Karana:'Карана'})[next.label]||next.label)||next.label)+' · '+remaining;hint.dataset.nextUtc=next.at}}
