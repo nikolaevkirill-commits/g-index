@@ -266,7 +266,7 @@ function renderStory(){let box=q('[data-dl-today]');if(!box){box=create('div','s
  const rows=lines.map(l=>{const r=create('div','sr-dl-row');const t=create('span','sr-dl-when',l.when);const body=create('div','sr-dl-row-body');body.append(create('b','',l.head),create('span','sr-dl-row-sub',l.sub));r.append(t,body);return r});
  box.replaceChildren(create('strong','sr-dl-today-title',['Місячний календар доби','Lunar calendar for this day'][L]),...rows,create('small','sr-dl-muted',['Традиційні групи за «Бріхат-самхітою». Бал дня розраховується окремо.','Traditional groups from the Brihat Samhita. The day score is calculated separately.'][L]));}
 const MARKER_GAP=120,MARKER_INSET=60;
-let trackWidth=0;
+let trackWidth=0,markerLayout=null;
 const dayKey=t=>NRCivilTime.dayKey(t,pref.zone);
 const nextDay=e=>dayKey(Date.parse(e.at))!==dayKey(Date.parse(data.start));
 function markerTime(e){
@@ -287,6 +287,17 @@ function markerGroups(events,x){
  return groups.reverse();
 }
 function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]');
+ // Keep the actual buttons connected across clock ticks and repeat renders.
+ // Native dialog focus restoration and touch activation both depend on their identity.
+ if(data?.status==='available'&&markerLayout?.data===data&&markerLayout.width===trackWidth&&
+    markerLayout.lang===lang&&bar.querySelector('.sr-dl-preview-cursor')){
+  const now=Date.now(),start=Date.parse(data.start),end=Date.parse(data.end),live=bar.querySelector('.sr-dl-now');
+  if(Boolean(live)===(now>=start&&now<end)){
+   if(live){live.style.left=(MARKER_INSET+(trackWidth-2*MARKER_INSET)*(now-start)/(end-start))+'px';live.setAttribute('aria-label',w(4)+' '+fmt(now));}
+   updateTrack(at());return;
+  }
+ }
+ markerLayout=null;
  const focus=bar.contains(document.activeElement)?document.activeElement.dataset.index:null;
  const dialogOrigin=bar.contains(returnFocus)?returnFocus.dataset.index:null;
  bar.replaceChildren();axis.replaceChildren();bar.style.background='';if(data?.status!=='available'){const l=q('[data-marker-legend]');if(l)l.hidden=true;return;}
@@ -327,6 +338,7 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
   if(focus!=null&&items.some(item=>String(item.i)===focus))b.focus({preventScroll:true});
   if(dialogOrigin!=null&&items.some(item=>String(item.i)===dialogOrigin))returnFocus=b;
  }
+ markerLayout={data,width,lang};
  updateTrack(at());
 }
 function headline(){renderCivil();if(data?.status!=='available'){renderStory();q('[data-transition-mean]')?.remove();q('[data-headline]').textContent=tr('tlNoInterval');q('[data-transition-name]').textContent='';q('[data-explain]').disabled=true;q('[data-now]').disabled=true;return;}
