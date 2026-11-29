@@ -378,8 +378,8 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     // URL is the visible route, including internal links; browser traversal never adds entries.
     if(historyMode!=='none'&&location.hash!=='#'+name){const url=new URL(location.href);url.hash=name;history[historyMode==='replace'?'replaceState':'pushState'](null,'',url);}
 
-    document.querySelectorAll('.nr-route').forEach(n=>{const active=n.dataset.route===name;n.classList.toggle('active',active);n.setAttribute('aria-hidden',String(!active))});
     renderSourceSummary();
+    document.querySelectorAll('.nr-route').forEach(n=>{const active=n.dataset.route===name;n.classList.toggle('active',active);n.setAttribute('aria-hidden',String(!active))});
     document.querySelectorAll('.mnav-btn').forEach(n=>{n.classList.remove('active');n.removeAttribute('aria-current')});
     const mobileCurrent=document.getElementById('mnav'+ROUTE_NAV[name]);mobileCurrent?.classList.add('active');mobileCurrent?.setAttribute('aria-current','page');
     document.querySelectorAll('#nrTopNav button').forEach(n=>{const active=n.dataset.route===name||(!['today','panch','forecast','calendar'].includes(name)&&n.dataset.route==='more');n.classList.toggle('active',active);if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
