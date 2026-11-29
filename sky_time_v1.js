@@ -237,6 +237,19 @@ function nextSkyEvent(loc,now){
  return event;
 }
 
+function usesLargeText(){
+ const style=getComputedStyle(document.documentElement);
+ return parseFloat(style.fontSize)>=24 || parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+}
+function positionFirstSky(hero,large){
+ firstSky.toggleAttribute('data-large-text',large);
+ const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
+ if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
+}
+const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+ const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
+ if(hero && !firstSky.hidden && firstSky.hasAttribute('data-large-text')!==large)positionFirstSky(hero,large);
+}):null;
 function renderFirstSky(s,orbit,x,y){
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
  if(!hero||!matchMedia('(max-width:600px)').matches){if(firstSky)firstSky.hidden=true;return;}
@@ -246,16 +259,14 @@ function renderFirstSky(s,orbit,x,y){
   firstSky.dataset.placement='after-hero';
   firstSky.setAttribute('translate','no');
   firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg>';
+  skyTextObserver?.disconnect();
+  skyTextObserver?.observe(firstSky);
   const button=firstSky.querySelector('button');
   button.onclick=()=>{
    if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
- const style=getComputedStyle(document.documentElement);
- const large=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
- firstSky.toggleAttribute('data-large-text',large);
- const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
- if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
+ positionFirstSky(hero,usesLargeText());
  firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
  const button=firstSky.querySelector('button'),time=button.querySelector('time');
