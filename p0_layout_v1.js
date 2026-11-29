@@ -33,6 +33,9 @@ function renderForecastGraph(root){
   const plot=make('div','');plot.dataset.forecastScroll='';
   figure.append(make('figcaption',''),plot,make('p',''));host.before(figure);
  }
+ // Layout follows the ResizeObserver; only new data or a new locale needs a new SVG.
+ const signature=JSON.stringify([window.NRLocale?.language,window.NRLocale?.locale,points]);
+ if(figure._plotSignature===signature)return;
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');const baseWidth=360;
  svg.setAttribute('viewBox','0 0 360 225');svg.setAttribute('role','img');
  const node=(tag,attrs,text)=>{const e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;svg.append(e);return e;};
@@ -56,6 +59,7 @@ function renderForecastGraph(root){
  const geometry=[...svg.querySelectorAll('[x],[x1],[cx]')].map(el=>({el,values:['x','x1','x2','cx'].filter(a=>el.hasAttribute(a)).map(a=>[a,Number(el.getAttribute(a))])}));
  const resizeLabels=()=>{const width=svg.getBoundingClientRect().width;if(!svg.isConnected||!(width>0))return;const W=innerWidth>=900?width:360;svg.setAttribute('viewBox','0 0 '+W+' 225');for(const {el,values} of geometry)for(const [a,v]of values)el.setAttribute(a,W===360||v<30?v:30+(v-30)*(W-40)/320);for(const label of svg.querySelectorAll('text'))label.style.setProperty('font-size',(13*W/width)+'px','important');};
  figure._labelObserver?.disconnect();figure._labelObserver=new ResizeObserver(()=>requestAnimationFrame(resizeLabels));figure._labelObserver.observe(svg);resizeLabels();
+ figure._plotSignature=signature;
 
 }
 function moon(at){
