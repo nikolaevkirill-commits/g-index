@@ -289,6 +289,8 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
  const focus=bar.contains(document.activeElement)?document.activeElement.dataset.index:null;
  const dialogOrigin=bar.contains(returnFocus)?returnFocus.dataset.index:null;
  bar.replaceChildren();axis.replaceChildren();bar.style.background='';if(data?.status!=='available'){const l=q('[data-marker-legend]');if(l)l.hidden=true;return;}
+ // A closed detail can have a layout width before ResizeObserver delivers its first positive size.
+ if(!trackWidth)trackWidth=bar.clientWidth;
  const width=trackWidth;if(width<MARKER_GAP)return;
  const a=Date.parse(data.start),b=Date.parse(data.end),x=p=>MARKER_INSET+(width-2*MARKER_INSET)*p;
  if(sunset){const pct=x((sunset-a)/(b-a))/width*100;bar.style.background=`linear-gradient(90deg,var(--dl-day) ${pct}%,var(--dl-night) ${pct}%)`;}
@@ -564,7 +566,7 @@ function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayl
  q('[data-settings]').onclick=()=>settings(q('[data-settings]'));q('[data-explain]').onclick=()=>explain(currentEvent);q('[data-share]').onclick=share;q('[data-now]').onclick=()=>{followNow=true;previewAt=null;if(!syncing)try{window.SRSkyTime?.live?.()}catch(_){}minute=nowMinute();q('input[type=range]').value=minute;moment();};
  q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(([entry])=>{
   const width=Math.round(entry.contentRect.width);
-  if(width!==trackWidth){trackWidth=width;markers();}
+  if(width>0&&width!==trackWidth){trackWidth=width;markers();}
  }).observe(q('[data-track]'));
  const closeDay=create('div','sr-dl-close-day');closeDay.setAttribute('translate','no');closeDay.append(create('p','',w(39)),button(w(20),()=>window.NRConsumerOverview.openOutcome()));root.append(closeDay);
 }
