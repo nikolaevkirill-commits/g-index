@@ -201,6 +201,7 @@ function updateTrack(t){
 function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available'){q('[data-moment]').textContent='';q('figure:not([data-solar-profile])').hidden=true;return;}
  const t0=at(),mode=followNow?(inLiveDay()?w(4):timeCopy().start):timeCopy().selected;
  q('input[type=range]').setAttribute('aria-valuetext',mode+' · '+stamp(t0));
+ if(!followNow&&!trackWidth)markers();
  updateTrack(t0);
  const p=window.SkyRhythmLunar?.available?.()?window.SkyRhythmLunar.at(t0):MeeusCore.panchangaAt(t0+69184),key=({"1": "ashwini", "2": "bharani", "3": "krittika", "4": "rohini", "5": "mrigashira", "6": "ardra", "7": "punarvasu", "8": "pushya", "9": "ashlesha", "10": "magha", "11": "purvaphalguni", "12": "uttaraphalguni", "13": "hasta", "14": "chitra", "15": "swati", "16": "vishakha", "17": "anuradha", "18": "jyeshtha", "19": "mula", "20": "purvaashadha", "21": "uttaraashadha", "22": "shravana", "23": "dhanishta", "24": "water", "25": "fire", "26": "depth", "27": "nourish"})[p.nakshatra],target=key&&pref.style!=='none'&&(pref.style==='engraving'||p.nakshatra>=24)?key+'-'+pref.style:'';
  const summary=q('[data-moment]');
@@ -289,8 +290,8 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
  const focus=bar.contains(document.activeElement)?document.activeElement.dataset.index:null;
  const dialogOrigin=bar.contains(returnFocus)?returnFocus.dataset.index:null;
  bar.replaceChildren();axis.replaceChildren();bar.style.background='';if(data?.status!=='available'){const l=q('[data-marker-legend]');if(l)l.hidden=true;return;}
- // A closed detail can have a layout width before ResizeObserver delivers its first positive size.
- if(!trackWidth)trackWidth=bar.clientWidth;
+ // Read a closed track only for an explicit time preview. Ordinary startup waits for ResizeObserver.
+ if(!trackWidth&&!followNow)trackWidth=bar.clientWidth;
  const width=trackWidth;if(width<MARKER_GAP)return;
  const a=Date.parse(data.start),b=Date.parse(data.end),x=p=>MARKER_INSET+(width-2*MARKER_INSET)*p;
  if(sunset){const pct=x((sunset-a)/(b-a))/width*100;bar.style.background=`linear-gradient(90deg,var(--dl-day) ${pct}%,var(--dl-night) ${pct}%)`;}
