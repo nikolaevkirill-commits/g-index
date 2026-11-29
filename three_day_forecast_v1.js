@@ -165,6 +165,8 @@
    note=document.createElement('small');note.dataset.hourlySource='';note.id='nrHourlySourceStatus';
    note.setAttribute('aria-hidden','true');chip.append(note);chip.setAttribute('aria-describedby',note.id);
   }
+  if(note.renderedHourlySource===hourlySource&&note.renderedHourlyLanguage===lang)return;
+  note.renderedHourlySource=hourlySource;note.renderedHourlyLanguage=lang;
   const {state,at}=hourlySource;
   const detail=state==='verified'?labels[5]+' '+new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' UTC':
    labels[{unchecked:6,unavailable:1,stale:2,empty:3,partial:4}[state]];
@@ -172,7 +174,8 @@
  }
  function setHourlySource(request,state,at){
   if(request!==hourlySourceRequest)return;
-  hourlySource={state,at};mountHourlySource(root.document?.querySelector('#nrRoute-today [data-p0-source]'));
+  if(hourlySource.state!==state||hourlySource.at!==at)hourlySource={state,at};
+  mountHourlySource(root.document?.querySelector('#nrRoute-today [data-p0-source]'));
  }
  const hourlyHosts=new WeakMap();
  function hourlyCopy(){return hourlyWords[root.NRLocale?.language]||hourlyWords.uk;}

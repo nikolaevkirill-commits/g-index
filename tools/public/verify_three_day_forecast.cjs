@@ -371,7 +371,18 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
      await context.unroute(receiptURL);await context.unroute(url);
     }
     await refresh();await expectState('verified');
-    assert.match(await note.innerText(),/UTC/);assert.deepEqual(errors,[]);
+    const timestamped=await note.innerText();assert.match(timestamped,/UTC/);
+    assert.equal(await chip.evaluate(button=>{
+     const observer=new MutationObserver(()=>{});
+     observer.observe(button,{subtree:true,attributes:true,characterData:true,childList:true});
+     for(let i=0;i<3;i++)NRThreeDayForecast.mountHourlySource(button);
+     const count=observer.takeRecords().length;observer.disconnect();return count;
+    }),0,'same source status must not mutate the DOM on remount');
+    await toggle.click();await p.clock.setFixedTime(new Date(at+9*3600e3));await refresh();
+    assert.equal(await note.innerText(),timestamped,'closed panel retains the dated receipt');
+    await toggle.click();
+    await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-source]')?.dataset.state==='stale');
+    assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
   console.log('PASS overview hourly source: HTTP 503, stale receipt, digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');

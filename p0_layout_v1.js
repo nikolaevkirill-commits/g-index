@@ -497,12 +497,15 @@ const driverLabel=x=>x.factor==='Kp'?'Геомагнітна складова':x
   chip.after(forecast);
  }
  forecast.textContent=forecastWords()[15];
- chip.textContent=resolved.authority==='expert_pdf'?'Джерело: експертна оцінка':resolved.available?'Джерело: формула календаря':'Оцінка недоступна';
+ const dailySource=tr(resolved.authority==='expert_pdf'?'Джерело: експертна оцінка':resolved.available?'Джерело: формула календаря':'Оцінка недоступна');
+ const dailyLabel=chip.firstChild;
+ if(!dailyLabel||dailyLabel.nodeType!==3)chip.prepend(document.createTextNode(dailySource));
+ else if(dailyLabel.data!==dailySource)dailyLabel.data=dailySource;
  const label=hero.querySelector(':scope > label');if(label){label.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=tr('Дата · Київ');});label.dataset.p0Date='';}
  // Keep the original accessible route heading, while removing duplicate visual chrome.
  const heading=root.querySelector('.nr-o-heading');if(heading&&heading.parentElement!==hero)hero.prepend(heading);
  for(const e of [...hero.children])if(!e.matches('[data-reference-title],[data-p0-date],[data-p0-moon],[data-p0-sentence],.nr-o-verdict,[data-p0-source],[data-today-forecast],[data-share-card],.sr-p0-accessible-heading,[data-placement="after-hero"]'))details.append(e);
- sentence.textContent=tr(sentence.textContent);chip.textContent=tr(chip.textContent);window.NRThreeDayForecast?.mountHourlySource(chip);
+ sentence.textContent=tr(sentence.textContent);window.NRThreeDayForecast?.mountHourlySource(chip);
  details.querySelector(':scope > summary').textContent=tr('Детально: джерела, розрахунок і календар');
  signals.querySelectorAll(':scope > button').forEach((b,i)=>b.textContent=tr(['Астрономія й NOAA','Панчанга','Оцінка дня'][i]));
  const source=root.querySelector('[data-score-source]');if(source)details.prepend(source);
