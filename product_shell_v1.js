@@ -371,7 +371,9 @@
     // URL is the visible route, including internal links; browser traversal never adds entries.
     if(historyMode!=='none'&&location.hash!=='#'+name){const url=new URL(location.href);url.hash=name;history[historyMode==='replace'?'replaceState':'pushState'](null,'',url);}
 
-    renderSourceSummary();
+    // Entering Sky consumes the existing source feed. The overview refreshes on feed
+    // changes and again when its route opens; repainting it here blocks the Sky chart.
+    if(name!=='panch')renderSourceSummary();
     document.querySelectorAll('.nr-route').forEach(n=>{const active=n.dataset.route===name;n.classList.toggle('active',active);n.setAttribute('aria-hidden',String(!active))});
     document.querySelectorAll('.mnav-btn').forEach(n=>{n.classList.remove('active');n.removeAttribute('aria-current')});
     const mobileCurrent=document.getElementById('mnav'+ROUTE_NAV[name]);mobileCurrent?.classList.add('active');mobileCurrent?.setAttribute('aria-current','page');

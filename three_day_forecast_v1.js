@@ -576,6 +576,7 @@
   const key=[ds,loc.lat,loc.lon,loc.zone,lang,natalRev].join('|');host.dataset.stripDs=ds;
   const age=Date.now()-Number(host.dataset.stripAt||0);
   if(host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000)))return;
+  root.dispatchEvent(new Event('sr:prepare-live-sky'));
   host.dataset.stripKey=key;host.dataset.stripState='loading';host.dataset.stripAt=String(Date.now());
   const request=Symbol();host.stripRequest=request;
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
