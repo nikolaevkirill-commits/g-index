@@ -686,6 +686,7 @@ window.addEventListener('sr:sky-time',e=>{const s=e.detail;if(syncing||!node||!s
  if(!(s.at>=start&&s.at<end))return; // another day: the panchanga-day slider keeps its own range
  syncing=true;try{selectPreview(s.at);}finally{syncing=false}});
 function selectPreview(time){
+ if(!followNow&&previewAt===time)return;
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(!(time>=start&&time<end))return;
  followNow=false;previewAt=time;

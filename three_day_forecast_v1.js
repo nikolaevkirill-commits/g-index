@@ -654,7 +654,7 @@
     const skyButton=node('button','sr-ds-sky-open',w.openSky);skyButton.type='button';skyButton.dataset.stripSky='';
     const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
     skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
-    skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.selectMoment?.(live?new Date().toISOString():skyButton.dataset.at);root.fp434Go?.('panch',true);});
+    skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.openMoment?.(live?new Date().toISOString():skyButton.dataset.at);});
     head.append(skyButton);
     const title=node('p','sr-ds-headline',headline);
     const kpLine=node('p','sr-ds-kp');kpLine.append(node('b','',p.field+': '));

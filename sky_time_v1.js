@@ -128,6 +128,16 @@ function selectMoment(instant){
  stop();selected=at;notify();
  return true;
 }
+function openMoment(instant){
+ const at=Date.parse(instant);
+ if(!Number.isFinite(at)||typeof window.fp434Go!=='function')return false;
+ const entering=!document.querySelector('#nrRoute-panch.active');
+ stop();selected=at;
+ window.fp434Go('panch',true);
+ // On entry the route observer publishes the selected clock to all views once.
+ if(!entering)notify();
+ return true;
+}
 function toggle(){
  if(playing){stop();notify();return;}
  if(!allowed())return;
@@ -364,7 +374,7 @@ function sync(){
  if(!document.hidden)notify();
 }
 // FP569k: live() exported so other views (Лінія дня) can return the one shared clock to «now».
-window.SRSkyTime=Object.freeze({live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment,openMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
