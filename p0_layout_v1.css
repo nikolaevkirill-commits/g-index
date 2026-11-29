@@ -227,7 +227,10 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
  html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .wow-header-moon :is(span,small,b) {
   max-width:100%!important; white-space:normal!important;
  }
- html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today {padding-top:2px!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #mainContent,
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today {padding-top:0!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today [data-app-today] {margin-top:0!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today .nr-dc-head strong {line-height:1.1!important}
  html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell [data-day-context] {
   margin:0!important; padding:2px 4px!important; line-height:1.1!important;
  }

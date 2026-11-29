@@ -1858,7 +1858,7 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
 </script>
 <!-- Formula sign convention: Expert Excel 2−Kp; dashboard raw тепер узгоджений з Excel: 2−Kp. -->
   <script src="./engine_tag_parser.js"></script>
-<style data-inline-source="p0_layout_v1.css" data-css-sha256="1baee0f90361485c1fd00ee9aac59d7cb1dfc6fbc9d397c04227ed22ddf2557b">
+<style data-inline-source="p0_layout_v1.css" data-css-sha256="f7cfffb9276c1d00fd06703ad5c63f38166c0e54397a5f15c52c96a1194a11cd">
 /* Compact navy presentation; source calculations remain in expandable detail. */
 html body #nrRoute-today .sr-p0-today .nr-o-hero{display:flex!important;flex-direction:column;align-items:stretch;gap:12px;padding:20px!important;min-height:0!important}
 html body #nrRoute-today .sr-p0-accessible-heading{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);margin:0!important}
@@ -2088,7 +2088,10 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
  html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .wow-header-moon :is(span,small,b) {
   max-width:100%!important; white-space:normal!important;
  }
- html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today {padding-top:2px!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #mainContent,
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today {padding-top:0!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today [data-app-today] {margin-top:0!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today .nr-dc-head strong {line-height:1.1!important}
  html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell [data-day-context] {
   margin:0!important; padding:2px 4px!important; line-height:1.1!important;
  }
