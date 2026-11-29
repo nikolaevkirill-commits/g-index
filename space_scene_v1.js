@@ -119,10 +119,11 @@ function animate(canvas,resize,draw){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const dataSaver=matchMedia('(prefers-reduced-data: reduce)');
  const html=document.documentElement;
- let inView=false,frame=0,last=0,elapsed=0,needsPaint=true;
+ let inView=false,frame=0,last=0,elapsed=0,needsPaint=true,needsSize=true;
  function tick(now){
   frame=0;
   if(!inView||document.hidden)return;
+  if(needsSize){resize();needsSize=false;}
   const moves=!reduced.matches&&!dataSaver.matches&&!navigator.connection?.saveData&&
    html.classList.contains('sr-sky-motion')&&!html.classList.contains('nr-design-motion-off');
   if(needsPaint||(moves&&now-last>=32)){
@@ -139,9 +140,9 @@ function animate(canvas,resize,draw){
  }
  function repaint(){needsPaint=true;wake();}
  const observer=new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;wake();});
- const ro=new ResizeObserver(()=>{resize();repaint();});
+ const ro=new ResizeObserver(()=>{needsSize=true;repaint();});
  const options=new MutationObserver(repaint);
- resize();observer.observe(canvas);ro.observe(canvas.parentElement);
+ observer.observe(canvas);ro.observe(canvas.parentElement);
  options.observe(html,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',wake);
  for(const preference of [reduced,dataSaver])preference.addEventListener('change',repaint);
