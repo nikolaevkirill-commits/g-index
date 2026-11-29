@@ -643,7 +643,14 @@
   const dayWord=isToday?p.today:new Intl.DateTimeFormat(locale,{timeZone:loc.zone,day:'numeric',month:'long'}).format(start+DAY/2);
   const span=b=>clock.format(b.from)+'–'+(b.to===end?'24:00':clock.format(b.to));
   const summary=node('section','sr-ds-summary');
-  host.insertBefore(summary,list);
+  const style=getComputedStyle(document.documentElement);
+  const largeText=parseFloat(style.fontSize)>=24 || parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+  const compactIntro=root.innerWidth<=430 && largeText;
+  if(compactIntro){
+   const disclosure=node('details','sr-ds-intro');
+   disclosure.append(node('summary','sr-ds-summary-title',p.summary),summary);
+   host.insertBefore(disclosure,list);
+  }else host.insertBefore(summary,list);
   const glossary=node('details','sr-ds-gloss');glossary.append(node('summary','',p.glossTitle));
   const dl=node('dl');for(const [term,text] of p.gloss){dl.append(node('dt','',term),node('dd','',text));}
   glossary.append(dl,node('p','sr-ds-gloss-note',p.glossNote));
@@ -695,7 +702,7 @@
     const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
     skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
     skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.openMoment?.(live?new Date().toISOString():skyButton.dataset.at);});
-    head.append(skyButton);
+    if(compactIntro)time.after(skyButton);else head.append(skyButton);
     const title=node('p','sr-ds-headline',headline);
     const kpLine=node('p','sr-ds-kp');kpLine.append(node('b','',p.field+': '));
     if(kp===null)kpLine.append('…');
@@ -765,7 +772,8 @@
     const li=node('li');li.append(node('b','',k+': '),v);lines.append(li);
    }
    const parts=[node('h4','sr-ds-summary-title',p.summary),node('p','sr-ds-news',news.charAt(0).toUpperCase()+news.slice(1)),lines];
-   if(!fieldText)parts.splice(2,0,kpState);
+   if(!fieldText&&compactIntro)host.querySelector('.sr-ds-intro').after(kpState);
+   else if(!fieldText)parts.splice(2,0,kpState);
    else where.after(kpState);
    if(covered.length>1){
     const NS='http://www.w3.org/2000/svg',W=300,top=8,base=62,n=blocks.length,bw=W/n;
@@ -790,6 +798,7 @@
     });
     parts.push(svg);
    }
+   if(compactIntro)parts.shift();
    summary.replaceChildren(...parts);
   };
   const sky=skyEvents(loc,start,end,w);
