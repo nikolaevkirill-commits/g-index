@@ -15453,28 +15453,17 @@ function calcMoonLongitude(jde) {
 
   const A1 = _mod360(119.75 + 131.849*T);
   const A2 = _mod360(53.09  + 479264.290*T);
-  const A3 = _mod360(313.45 + 481266.484*T);
   const E  = 1 - 0.002516*T - 0.0000074*T2;
   const E2 = E * E;
 
-  let sumL = 0, sumR = 0;
-  for (const [d,m,mp,f,cl,cr] of _MOON_LR) {
+  let sumL = 0;
+  for (const [d,m,mp,f,cl] of _MOON_LR) {
     const arg = d*D + m*M + mp*Mp + f*F;
     const eF = (Math.abs(m)===1) ? E : (Math.abs(m)===2) ? E2 : 1;
     sumL += eF * cl * _sin(arg);
-    sumR += eF * cr * _cos(arg);
   }
   // Additive to L
   sumL += 3958*_sin(A1) + 1962*_sin(Lp - F) + 318*_sin(A2);
-
-  let sumB = 0;
-  for (const [d,m,mp,f,cb] of _MOON_B) {
-    const arg = d*D + m*M + mp*Mp + f*F;
-    const eF = (Math.abs(m)===1) ? E : (Math.abs(m)===2) ? E2 : 1;
-    sumB += eF * cb * _sin(arg);
-  }
-  sumB += -2235*_sin(Lp) + 382*_sin(A3) + 175*_sin(A1-F) + 175*_sin(A1+F)
-        + 127*_sin(Lp-Mp) - 115*_sin(Lp+Mp);
 
   const lambda = _mod360(Lp + sumL / 1e6); // tropical longitude
   return lambda;
