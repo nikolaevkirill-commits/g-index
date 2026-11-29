@@ -3,20 +3,31 @@
 (function(){
 'use strict';
 const liveScript='sky_live_v1.js?v=fp569r-cosmos';
-let loading=false,prepared=false;
+let loading=false,moonQueued=false;
+function script(src,priority,onload,onerror){
+ const s=document.createElement('script');
+ s.src=src;s.async=true;s.fetchPriority=priority;s.onload=onload;s.onerror=()=>{s.remove();onerror?.();};
+ document.head.append(s);
+}
+function requestSky(priority){
+ if(loading||window.NRSkyLive)return;
+ loading=true;script(liveScript,priority,null,()=>{loading=false;});
+}
 function prepare(){
- if(prepared||loading||window.NRSkyLive||navigator.connection?.saveData)return;
- const hint=document.createElement('link');
- hint.rel='preload';hint.as='script';hint.href=liveScript;hint.fetchPriority='low';
- prepared=true;document.head.append(hint);
+ if(!navigator.connection?.saveData)requestSky('low');
+}
+function load(){
+ if(document.hidden||location.hash.split('?')[0]!=='#panch')return;
+ requestSky('high');
+ if(moonQueued||window.NRMoonGL||navigator.connection?.saveData)return;
+ moonQueued=true;
+ // Render the astronomical chart and SVG moon before starting the optional GPU enhancement.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(document.hidden||location.hash.split('?')[0]!=='#panch'){moonQueued=false;return;}
+  script('moon_gl_v1.js?v=fp569n-integrated','low',()=>window.NRSkyLive?.render(),()=>{moonQueued=false;});
+ }));
 }
 window.addEventListener('sr:prepare-live-sky',prepare);
-function load(){
- if(document.hidden||location.hash.split('?')[0]!=='#panch'||loading||window.NRSkyLive)return;
- loading=true;const s=document.createElement('script');s.src=liveScript;s.defer=true;
- s.onerror=()=>{loading=false;s.remove();};document.head.append(s);
- const gl=document.createElement('script');gl.src='moon_gl_v1.js?v=fp569n-integrated';gl.defer=true;gl.onload=()=>window.NRSkyLive?.render();document.head.append(gl);
-}
 window.addEventListener('hashchange',load);window.addEventListener('sr:sky-time',load);document.addEventListener('visibilitychange',load);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load);else load();
 })();
