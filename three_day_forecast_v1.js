@@ -487,6 +487,8 @@
  }
  async function stripPanchanga(ds,loc){
   const input={date:ds,lat:loc.lat,lon:loc.lon,zone:loc.zone,includeCivil:true};
+  const existing=await root.SRDayLineAsync?.existingCivil?.(input);
+  if(existing)return existing;
   const result=await stripCompute(input);
   if(result?.civil?.status!=='available')throw Error('PANCHANGA_UNAVAILABLE');
   return result.civil;
