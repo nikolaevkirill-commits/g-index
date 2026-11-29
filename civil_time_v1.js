@@ -2,12 +2,18 @@
 (function(root,factory){'use strict';const api=factory();root.NRCivilTime=api;if(typeof module==='object'&&module.exports)module.exports=api;})(typeof globalThis==='undefined'?this:globalThis,function(){
  'use strict';
  const cache=new Map();
+ // All civil fields in this protocol have whole-second precision.
+ const recentParts=new Map();
  function parts(t,zone='Europe/Kyiv'){
   if(t===null||t===undefined||t==='')throw new RangeError('Missing civil instant');
   const d=new Date(t);if(!Number.isFinite(d.getTime()))throw new RangeError('Invalid civil instant');
+  const key=zone+'|'+Math.floor(d.getTime()/1000);
+  if(recentParts.has(key))return recentParts.get(key);
   let f=cache.get(zone);if(!f){f=new Intl.DateTimeFormat('en',{timeZone:zone,calendar:'gregory',numberingSystem:'latn',era:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});if(cache.size>=32)cache.delete(cache.keys().next().value);cache.set(zone,f);}
   const p=Object.fromEntries(f.formatToParts(d).map(x=>[x.type,x.value]));
   if(p.era!=='AD'||!/^\d{1,4}$/.test(p.year))throw new RangeError('Unsupported civil year');
+  if(recentParts.size>=512)recentParts.delete(recentParts.keys().next().value);
+  recentParts.set(key,p);
   return p;
  }
  const day=p=>p.year.padStart(4,'0')+'-'+p.month.padStart(2,'0')+'-'+p.day.padStart(2,'0');
