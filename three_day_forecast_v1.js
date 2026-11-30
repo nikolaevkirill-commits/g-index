@@ -237,7 +237,17 @@
     root.fp434Go?.('forecast',true);
     const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
      const strip=document.querySelector('#nrRoute-forecast [data-day-strip]');if(!strip)return;strip.tabIndex=-1;strip.focus({preventScroll:true});
-     strip.scrollIntoView({block:'start',behavior:'instant'});};
+     const place=()=>strip.scrollIntoView({block:'start',behavior:'instant'});
+     if(strip.dataset.stripState==='ready'){place();return;}
+     const observer=new MutationObserver(()=>{
+      if(strip.dataset.stripState!=='ready')return;
+      observer.disconnect();
+      clearTimeout(timeout);
+      if(strip.isConnected&&!strip.hidden&&strip.closest('.nr-route.active'))place();
+     });
+     const timeout=setTimeout(()=>observer.disconnect(),60000);
+     observer.observe(strip,{attributes:true,attributeFilter:['data-strip-state']});
+     place();};
     root.requestAnimationFrame?root.requestAnimationFrame(()=>root.requestAnimationFrame(go)):go();
    });
    panel.append(title,document.createElement('div'),dayButton,link);
