@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-fast-handoff-20261130';
+const CACHE_VERSION = 'fp577-yield-horizons-20261130';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -150,7 +150,7 @@ const SHELL_ASSETS = [
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
   './preview-v4/consumer_overview_v1.js?v=fp577-fast-handoff',
-  './preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt',
+  './preview-v4/core_runtime_v1.js?v=fp577-yield-horizons',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js',
@@ -310,7 +310,7 @@ const PACKED_SHELL_HASHES = Object.freeze({
   './product_shell_v1.js': '1e1e7672453580a0a050dff322eecf42a98a52d48393bd9e0248ca23284c8d66',
   './core_runtime_v1.js': '4718d0b9f1bff19d78148c672ebc07cbfbefc7d6d79428f79f043a667be070e6',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
-  './preview-v4/core_runtime_v1.js': '40db9ede40a0b3affff005375d886068c77d733d2d7f45ddaa04c48c1f5c1027',
+  './preview-v4/core_runtime_v1.js': 'c79daa7ac6910f3cfb5b68c39fd1ac86162c8da77e0358258088d5a5bae2702a',
   './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';

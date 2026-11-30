@@ -20022,6 +20022,10 @@ const NoaaEvents = (function(){
 // Корінь зависань виправлено guard-ом у _renderHeroHierarchy (див. рядок ~12913).
 // Kill-switch на випадок неочікуваного: ?verdict=off
 setTimeout(async function _dayVerdictLoad(){
+  // Let input and a frame run between legacy horizon updates on a cold boot.
+  const yieldToBrowser = () => globalThis.scheduler?.yield
+    ? globalThis.scheduler.yield()
+    : new Promise(resolve => setTimeout(resolve, 0));
   try {
     if (/[?&](verdict=off|diag=1)/.test(location.search)) return; // diag має власний завантажувач
     await loadExpertOverrides();
@@ -20044,6 +20048,7 @@ setTimeout(async function _dayVerdictLoad(){
     try { if (typeof syncV702UI === 'function') syncV702UI(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.238','recoverable'); }
     try { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.239','recoverable'); }
     try { if (typeof renderHeroBulletin === 'function') renderHeroBulletin(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.240','recoverable'); }
+    await yieldToBrowser();
     // fp391: refresh every horizon after the delayed Підсумковий бал loaders.
     // render3Day normally runs before this block, so without this refresh a
     // verified reference could update Hero while 3/7/27-day views retained
@@ -20054,15 +20059,18 @@ setTimeout(async function _dayVerdictLoad(){
         render3Day(last3D);
       }
     } catch(e) { globalThis.NRDiagnostics?.record('catch.278','recoverable');  console.warn('[fp391 boot horizon refresh: 3-day]', e); }
+    await yieldToBrowser();
     try {
       if (typeof renderWeekSummary === 'function') renderWeekSummary();
     } catch(e) { globalThis.NRDiagnostics?.record('catch.279','recoverable');  console.warn('[fp391 boot horizon refresh: week]', e); }
+    await yieldToBrowser();
     try {
       if (typeof render27Day === 'function' && typeof _last27Rows !== 'undefined' &&
           Array.isArray(_last27Rows) && _last27Rows.length) {
         render27Day(_last27Rows, (typeof last3D !== 'undefined' ? last3D : null));
       }
     } catch(e) { globalThis.NRDiagnostics?.record('catch.280','recoverable');  console.warn('[fp391 boot horizon refresh: 27-day]', e); }
+    await yieldToBrowser();
     // fp424: horizon rendering can finish after the first current-surface pass.
     // Repaint Hero/timing/day-plan last so every "now" surface observes the
     // same final Panchanga window, Kp guard and reference freshness state.
