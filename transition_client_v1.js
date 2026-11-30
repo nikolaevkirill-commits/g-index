@@ -7,7 +7,15 @@ const text={
  fr:['Notifications de transitions','Activer pour 7 jours','Désactiver','Consentement distinct : envoyer les coordonnées et le fuseau horaire au serveur pour calculer les transitions. Environ 4–6 notifications par jour selon les événements. La livraison peut avoir 35 minutes de retard ou échouer. Renouveler après 7 jours. Ce n’est pas une prévision.','Activez d’abord les notifications push dans les réglages et connectez-vous.','Activé jusqu’au ','Désactivé sur cet appareil','La requête a échoué. Le serveur ne prend peut-être pas encore en charge cette fonction.','Lieu modifié : notifications désactivées. Réactivez-les pour le nouveau lieu.']};
 const words=()=>text[window.NRLocale?.language]||text.uk;
 async function capability(reg){return new Promise((resolve,reject)=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('UPDATE_REQUIRED'));},4000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data?.schema===SRTransitionRuntime.VERSION?resolve():reject(Error('UPDATE_REQUIRED'));};if(!reg.active){clearTimeout(timer);reject(Error('UPDATE_REQUIRED'));return;}reg.active.postMessage({type:'SR_TRANSITION_CAPABILITY'},[channel.port2]);});}
-async function subscription(){if(window.GINDEX_PLAY_CHANNEL)throw Error('PLAY_DISABLED');const reg=await navigator.serviceWorker.ready;await capability(reg);const sub=await reg.pushManager.getSubscription();if(!sub||typeof GAuth==='undefined'||!GAuth.getToken())throw Error('SUBSCRIPTION_REQUIRED');return sub;}
+async function subscription(){
+ if(window.GINDEX_PLAY_CHANNEL)throw Error('PLAY_DISABLED');
+ if(window.Notification?.permission!=='granted')throw Error('SUBSCRIPTION_REQUIRED');
+ const reg=await navigator.serviceWorker.ready;
+ await capability(reg);
+ const sub=await reg.pushManager.getSubscription();
+ if(!sub||typeof GAuth==='undefined'||!GAuth.getToken())throw Error('SUBSCRIPTION_REQUIRED');
+ return sub;
+}
 async function request(method,body){const r=await fetch(GAUTH_WORKER_URL+'/push/transitions',{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+GAuth.getToken()},body:JSON.stringify(body)});if(!r.ok)throw Error('HTTP_'+r.status);return r.json();}
 let cancelFlight=null;
 function flushCancellations(){if(cancelFlight)return cancelFlight;cancelFlight=(async()=>{for(const endpoint of await SRTransitionRuntime.pendingCancellations()){await request('DELETE',{endpoint});await SRTransitionRuntime.acknowledgeCancellation(endpoint);}})().finally(()=>{cancelFlight=null;});return cancelFlight;}
