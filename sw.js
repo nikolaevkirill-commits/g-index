@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-transition-permission-20261130';
+const CACHE_VERSION = 'fp577-fast-handoff-20261130';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -149,14 +149,14 @@ const SHELL_ASSETS = [
   './classic.html',
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
-  './preview-v4/consumer_overview_v1.js?v=fp577-noaa-dates',
+  './preview-v4/consumer_overview_v1.js?v=fp577-fast-handoff',
   './preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js',
   './preview-v4/locale_bridge_v1.js?v=fp569r-release',
   './preview-v4/locale_overview_v1.js?v=fp573-terms',
-  './preview-v4/product_shell_v1.js?v=fp573-health-read',
+  './preview-v4/product_shell_v1.js?v=fp577-fast-handoff',
   './preview-v4/design_b/integration.css?v=v7-2',
   './preview-v4/design_b/palette/palette.css?v=v7-2',
   './preview-v4/design_b/palette/palette.js',
@@ -246,7 +246,7 @@ const SHELL_ASSETS = [
   './moon_phase_v1.js',
   './expert_start_advice_v1.js?v=1',
   './p0_layout_v1.js?v=fp576-glass',
-  './three_day_forecast_v1.js?v=fp577-compact-strip',
+  './three_day_forecast_v1.js?v=fp577-fast-handoff',
   './forecast_day_timeline_v1.js?v=fp573-day-strip',
   './p0_layout_v1.css',
   './wow_reviewed_v1.css',
@@ -306,7 +306,7 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': '35994725734810d1a9c06ea0fc09af88e2de54471b86080d85df5e37843419fe',
+  './preview-v4/product_shell_v1.js': '29b2db676f0441be1dce016784a861a6ae911d242af97da53ab89d1537c16a5a',
   './product_shell_v1.js': '1e1e7672453580a0a050dff322eecf42a98a52d48393bd9e0248ca23284c8d66',
   './core_runtime_v1.js': '4718d0b9f1bff19d78148c672ebc07cbfbefc7d6d79428f79f043a667be070e6',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',

@@ -131,6 +131,8 @@
  async function hourlyOutlook(){
   return nextHourlySlots(await archivedDayIntervals(),Date.now());
  }
+ let receivedHourly=null;
+ const stripHandoffs=new WeakMap();
  function nextHourlySlots(reading,now){
   const end=now+12*3600000, slots=[];
   let expected=0;
@@ -183,9 +185,11 @@
   if(hourlyPanel.hidden||document.hidden||!hourlyPanel.getClientRects().length)return;
   const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
   const body=hourlyPanel.querySelector('div'), words=hourlyCopy();
+  if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
   body.textContent=words[7];
   try{
-   const data=await hourlyOutlook();
+   const verified=await archivedDayIntervals();
+   const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlyPanel.request)return;
    setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',Date.parse(data.generated_at));
    const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -199,6 +203,7 @@
     item.textContent=clock.format(start)+' – '+clock.format(start+SLOT)+' · Kp '+number.format(slot.kp)+' · '+words[slot.source==='estimated'?2:3];
     list.append(item);
    }
+   receivedHourly={panel:hourlyPanel,verified,received:performance.now()};
    body.replaceChildren(header,list);
   }catch(error){if(request===hourlyPanel.request){
    const state=error.message==='stale'?'stale':error.message==='missing'?'empty':'unavailable';
@@ -222,6 +227,11 @@
    const dayButton=document.createElement('button');dayButton.type='button';dayButton.dataset.hourlyDayStrip='';dayButton.className='sr-ds-shortcut';
    dayButton.addEventListener('click',()=>{
     const forecast=document.querySelector('#nrRoute-forecast [data-overview="forecast"]');
+    if(receivedHourly?.panel===panel && performance.now()-receivedHourly.received<15000){
+     const host=document.querySelector('#nrRoute-forecast [data-day-strip]');
+     if(host)stripHandoffs.set(host,receivedHourly);
+    }
+    root.dispatchEvent(new Event('sr:prepare-live-sky'));
     if(forecast)forecast.dataset.forecastCount='1';
     root.fp434Go?.('forecast',true);
     const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
@@ -491,8 +501,8 @@
   const q=safe(()=>A.SearchMoonQuarter(from));if(q)add(q.time,w.quarter[q.quarter]);
   return out.sort((a,b)=>a.at-b.at);
  }
- async function stripKp(){
-  const reading=await archived();
+ async function stripKp(handoff){
+  const reading=handoff||await archived();
   const now=Date.now(),stale=now-reading.at>6*3600000||reading.validThrough<now;
   let state='stale';
   if(!stale){
@@ -622,7 +632,9 @@
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const sourceRequest=++hourlySourceRequest;
-  const kpPromise=stripKp();
+  const handoff=stripHandoffs.get(host);
+  stripHandoffs.delete(host);
+  const kpPromise=stripKp(handoff&&performance.now()-handoff.received<15000?handoff.verified:null);
   const panchPromise=stripPanchanga(ds,loc);
   const {start,end}=civilBounds(ds,loc.zone);
   const blocks=[];

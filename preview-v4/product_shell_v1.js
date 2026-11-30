@@ -447,6 +447,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     }
   };
   async function loadPanchGuideFeed(){
+    if(window.NRConsumerOverview?.loadPanchangaFeed)return window.NRConsumerOverview.loadPanchangaFeed();
     if(panchGuideFeed)return panchGuideFeed;
     if(!panchGuideRequest)panchGuideRequest=fetch('panchanga_shadow_feed_v1.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>panchGuideFeed=d).finally(()=>panchGuideRequest=null);
     return panchGuideRequest;
