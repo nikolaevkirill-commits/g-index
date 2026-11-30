@@ -392,7 +392,7 @@ function update(next,route){
  const views=document.querySelectorAll('[data-overview]');
  for(const view of views)if(!route||view.dataset.overview===route)render(view);
  window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
-window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName};
+window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName,loadPanchangaFeed:panchFeed};
 window.addEventListener('nr:locale',()=>update());
 window.addEventListener('nr:outcome',()=>update());
 window.addEventListener('storage',e=>{if([changeKey,'gindex_day_plan_v1','gindex_plan_outcomes_v1'].includes(e.key)||e.key===null)update();});

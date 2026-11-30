@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-strip-ready-20261130';
+const CACHE_VERSION = 'fp577-strip-parity-20261130';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -201,13 +201,13 @@ const SHELL_ASSETS = [
   './shared_day_v1.js?v=sd1',
 
   './design-b17.html',
-  './preview-b17/consumer_overview_v1.js?v=fp573-terms',
+  './preview-b17/consumer_overview_v1.js?v=fp577-fast-handoff',
   './preview-b17/design_candidate.css',
   './preview-b17/design_candidate.js',
   './preview-b17/design_scale.js',
   './preview-b17/locale_bridge_v1.js?v=fp569r-release',
   './preview-b17/locale_overview_v1.js?v=fp573-terms',
-  './preview-b17/product_shell_v1.js?v=fp573-health-read',
+  './preview-b17/product_shell_v1.js?v=fp577-fast-handoff',
   './preview-b17/design_b/integration.css',
   './preview-b17/design_b/assets/field-lines.svg',
   './preview-b17/design_b/assets/icon-forecast.svg',
@@ -262,7 +262,7 @@ const SHELL_ASSETS = [
   './push_client_v1.js?v=fp577-permission',
   './core_runtime_v1.js?v=fp572-hourly-receipt',
   './mobile_navigation_v1.js',
-  './product_shell_v1.js?v=fp573-health-read',
+  './product_shell_v1.js?v=fp577-fast-handoff',
   './plan_calendar_v1.js',
   './native_reminder_v1.js',
   './native_reminder_ui_v1.js',
@@ -274,7 +274,7 @@ const SHELL_ASSETS = [
   './notification_runtime_v1.js',
   './transition_runtime_v1.js',
   './transition_client_v1.js?v=fp577-permission',
-  './consumer_overview_v1.js?v=fp573-terms',
+  './consumer_overview_v1.js?v=fp577-fast-handoff',
   './calendar_context_v1.js',
   './consumer_overview_v1.css',
   './local_storage_v1.js',
@@ -307,7 +307,7 @@ const SHELL_ASSETS = [
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
   './preview-v4/product_shell_v1.js': '29b2db676f0441be1dce016784a861a6ae911d242af97da53ab89d1537c16a5a',
-  './product_shell_v1.js': '1e1e7672453580a0a050dff322eecf42a98a52d48393bd9e0248ca23284c8d66',
+  './product_shell_v1.js': '850fbdb5b60e32550e827d1b8eb7be731f0ab3bc64d4807115679e3461ec77f7',
   './core_runtime_v1.js': '4718d0b9f1bff19d78148c672ebc07cbfbefc7d6d79428f79f043a667be070e6',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': 'c79daa7ac6910f3cfb5b68c39fd1ac86162c8da77e0358258088d5a5bae2702a',
