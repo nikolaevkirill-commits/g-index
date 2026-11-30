@@ -725,6 +725,11 @@
     const skyButton=node('button','sr-ds-sky-open',w.openSky);skyButton.type='button';skyButton.dataset.stripSky='';
     const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
     skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
+    skyButton.addEventListener('mousedown',event=>{
+     if(event.button!==0)return;
+     event.preventDefault();
+     skyButton.focus({preventScroll:true});
+    });
     skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.openMoment?.(live?new Date().toISOString():skyButton.dataset.at);});
     if(compactIntro)time.after(skyButton);else head.append(skyButton);
     const title=node('p','sr-ds-headline',headline);
