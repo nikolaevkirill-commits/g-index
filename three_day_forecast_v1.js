@@ -185,7 +185,6 @@
   if(hourlyPanel.hidden||document.hidden||!hourlyPanel.getClientRects().length)return;
   const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
   const body=hourlyPanel.querySelector('div'), words=hourlyCopy();
-  if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
   body.textContent=words[7];
   try{
    const verified=await archivedDayIntervals();
@@ -204,9 +203,11 @@
     list.append(item);
    }
    receivedHourly={panel:hourlyPanel,verified,received:performance.now()};
+   root.dispatchEvent(new Event('sr:prepare-live-sky'));
    body.replaceChildren(header,list);
   }catch(error){if(request===hourlyPanel.request){
    const state=error.message==='stale'?'stale':error.message==='missing'?'empty':'unavailable';
+   if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
    setHourlySource(sourceRequest,state);body.textContent=words[state==='stale'?5:6];
   }}
  }
@@ -236,7 +237,7 @@
     root.fp434Go?.('forecast',true);
     const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
      const strip=document.querySelector('#nrRoute-forecast [data-day-strip]');if(!strip)return;strip.tabIndex=-1;strip.focus({preventScroll:true});
-     let tries=0;const place=()=>{strip.scrollIntoView({block:'start',behavior:'instant'});if(strip.dataset.stripState!=='ready'&&++tries<40)root.setTimeout(place,150);};place();};
+     strip.scrollIntoView({block:'start',behavior:'instant'});};
     root.requestAnimationFrame?root.requestAnimationFrame(()=>root.requestAnimationFrame(go)):go();
    });
    panel.append(title,document.createElement('div'),dayButton,link);
