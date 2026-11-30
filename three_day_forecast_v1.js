@@ -234,7 +234,8 @@
     }
     root.dispatchEvent(new Event('sr:prepare-live-sky'));
     if(forecast)forecast.dataset.forecastCount='1';
-    root.fp434Go?.('forecast',true);
+    // The strip owns focus and scroll for this in-page destination.
+    root.fp434Go?.('forecast',false);
     const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
      const strip=document.querySelector('#nrRoute-forecast [data-day-strip]');if(!strip)return;strip.tabIndex=-1;strip.focus({preventScroll:true});
      const place=()=>strip.scrollIntoView({block:'start',behavior:'instant'});
