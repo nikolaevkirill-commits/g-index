@@ -725,6 +725,7 @@
     const skyButton=node('button','sr-ds-sky-open',w.openSky);skyButton.type='button';skyButton.dataset.stripSky='';
     const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
     skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
+    // WebKit can scroll the button away between pointerdown and pointerup when it receives focus.
     skyButton.addEventListener('mousedown',event=>{
      if(event.button!==0)return;
      event.preventDefault();
