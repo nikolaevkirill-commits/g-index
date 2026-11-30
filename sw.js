@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-live-font-20261129';
+const CACHE_VERSION = 'fp577-push-permission-20261130';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -259,7 +259,7 @@ const SHELL_ASSETS = [
   './score_semantics_v1.js',
   './consumer_authority_v1.js',
   './forecast_journal_v1.js',
-  './push_client_v1.js',
+  './push_client_v1.js?v=fp577-permission',
   './core_runtime_v1.js?v=fp572-hourly-receipt',
   './mobile_navigation_v1.js',
   './product_shell_v1.js?v=fp573-health-read',

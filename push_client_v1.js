@@ -23,7 +23,8 @@ const PUSH = (function(){
   }
 
   async function isSubscribed(){
-    if(!isSupported()) return false;
+    // A subscription cannot deliver notifications before the user grants permission.
+    if(currentPermission() !== 'granted') return false;
     try{
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
