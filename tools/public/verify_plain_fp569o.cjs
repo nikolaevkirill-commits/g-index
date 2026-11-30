@@ -197,6 +197,8 @@ try{for(const lang of ['uk','en']){
      'focus at end of closing tap after track redraw');
    }finally{await closingButton.dispose();}
    await dlg.waitFor({state:'hidden'});
+   // A routine overview refresh can run immediately after the closing tap.
+   await p.evaluate(()=>NRConsumerOverview.update(null,'today'));
    await p.waitForFunction(t=>document.activeElement?.querySelector('time')?.dateTime===t,time);
   }
   assert.deepEqual(explained,allEvents,'every calendar transition appears in order exactly once');
