@@ -84,6 +84,17 @@ function compute(now,loc){
  const phase=Astronomy.MoonPhase(time); // 0 new, 90 first quarter, 180 full, 270 last quarter
  return {time:now,loc,hz,fraction:ill.phase_fraction,phaseAngle:ill.phase_angle,phase,chi,q,limb:(chi-q+360)%360,waxing:phase<180};
 }
+let geometryKey, geometry;
+function geometryAt(at,loc){
+ // Route, shared-clock and live source updates may request the same sky.
+ // Keep the exact instant and observer; labels and weather still refresh on every render.
+ const key=JSON.stringify(loc?[at,loc.lat,loc.lon,Number.isFinite(loc.elevation)?loc.elevation:0]:[at]);
+ if(key!==geometryKey){
+  geometry=compute(new Date(at),loc);
+  geometryKey=key;
+ }
+ return {...geometry,loc};
+}
 // Lit region: bright half toward +x, terminator ellipse with rx = r·|1−2k|; then rotated to the limb angle.
 function moonSvg(c,size){
  const r=size/2-4,k=c.fraction,rx=Math.abs(1-2*k)*r,sweep=k>0.5?1:0;
@@ -298,7 +309,7 @@ function render(state){
  if(!active()||!window.SRSkyTime)return;
  if(!mount()){clearTimeout(retry);retry=setTimeout(render,250);return;}
  const s=state?.detail?.at!==undefined?state.detail:SRSkyTime.snapshot();
- let c;try{c=compute(new Date(s.at),s.loc);}catch(e){host.dataset.state='error';return;}
+ let c;try{c=geometryAt(s.at,s.loc);}catch(e){host.dataset.state='error';return;}
  last=c;host.dataset.state='ready';host.dataset.time=c.time.toISOString();host.dataset.clockMode=s.mode;motion();
  host.querySelector('h2').textContent=s.mode==='now'?tr('Небо зараз над вами'):['Небо у вибраний час','Sky at the selected time','Cielo a la hora elegida','Ciel à l’heure choisie'][li()];
  if(c.loc?.example)host.querySelector('h2').textContent=['Небо над Києвом','Sky above Kyiv','Cielo sobre Kyiv','Ciel au-dessus de Kyiv'][li()];
@@ -341,13 +352,14 @@ function render(state){
  }
  showOvation(s,c);
  host.querySelector('.nr-sl-sources span').textContent=tr('Джерела');
- const sig=lang()+':'+Boolean(c.loc)+':'+Boolean(c.loc?.example),tmp=document.createElement('div');tmp.innerHTML=html;
+ const sig=lang()+':'+Boolean(c.loc)+':'+Boolean(c.loc?.example);
  if(content.dataset.sig!==sig){
   content.innerHTML=html;content.dataset.sig=sig;
   const credit=window.SRP0Layout?.cosmosCredit?.();
   if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
   drawMoon(c);return;
  }
+ const tmp=document.createElement('div');tmp.innerHTML=html;
  if(c.loc)content.querySelector('.nr-sl-sky').dataset.at=c.time.toISOString();
  for(const g of tmp.querySelectorAll('.nr-sl-body')){
   const cur=content.querySelector(`.nr-sl-body[data-body="${g.dataset.body}"]`);if(!cur)continue;
