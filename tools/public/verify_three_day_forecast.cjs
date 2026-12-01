@@ -245,14 +245,89 @@ async function checkStripRedraw(browser,base,focusOn){
   console.log('PASS strip redraw: '+focusOn);
  }finally{releaseKp();await context.close();}
 }
+
+async function checkFirstArchiveHandoff(browser,base){
+ const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh'});
+ const today=p.locator('#nrRoute-today'),panel=today.locator('[data-hourly-noaa]');
+ const strip=p.locator('#nrRoute-forecast [data-day-strip]');
+ let allowed=true,requests=0;
+ let body,digest,issued;
+ function issue(level,time){
+  body=JSON.stringify(fixture.map(row=>({...row,kp:level})));
+  digest=createHash('sha256').update(body).digest('hex');issued=new Date(time).toISOString();
+ }
+ issue(2,at-3600e3);
+ await context.route('**/noaa/receipts/cloud.json',r=>{
+  requests++;
+  return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
+ });
+ await context.route('**/noaa/bodies/*.json',r=>r.request().url().endsWith(digest+'.json')?r.fulfill({body,contentType:'application/json'}):r.abort());
+ try{
+  await p.evaluate(()=>{
+   const original=window.fetch,monotonic=performance.now.bind(performance);
+   window.testStripReads=0;window.testHandoffAge=0;
+   Object.defineProperty(performance,'now',{value:()=>monotonic()+window.testHandoffAge});
+   window.fetch=function(input,...args){
+    if(String(input).includes('receipts/cloud.json')&&new Error().stack.includes('stripKp'))window.testStripReads++;
+    return original.call(this,input,...args);
+   };
+  });
+  async function openPanel(level){
+   await p.evaluate(()=>fp434Go('today',false));
+   const toggle=today.locator('[data-hourly-toggle]');
+   const before=requests;
+   if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+   await toggle.click();
+   await p.waitForFunction(([level,issued])=>{
+    const box=document.querySelector('#nrRoute-today [data-hourly-noaa]');
+    const stamp=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(issued));
+    return box?.querySelector('li')?.textContent.includes('Kp '+level)&&box.querySelector('div > p')?.textContent.includes(stamp);
+   },[level,issued]);
+   assert(requests>before,'test must observe a fresh panel fetch');
+  }
+  async function enter(expected){
+   await panel.locator('[data-hourly-day-strip]').click();
+   await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast.active [data-day-strip]')?.dataset.stripState==='ready');
+   assert.equal(await strip.locator('[data-slot]').count(),9);
+   const levels=await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow')));
+   assert.deepEqual(levels,expected===null?[]:Array(8).fill(String(expected)));
+  }
+  await openPanel(2);
+  assert.equal(await strip.count(),0,'must exercise creation of the destination on its first visit');
+  allowed=false;await enter(2);
+  assert.equal(await p.evaluate(()=>window.testStripReads),0,'first strip repeated the verified receipt GET');
+  allowed=true;issue(4,at-3600e3);await openPanel(4);
+  allowed=false;await enter(4);
+  await strip.evaluate(el=>{window.testStripRequest=el.stripRequest;});
+  allowed=true;issue(4,at-1800e3);await openPanel(4);
+  allowed=false;await enter(4);
+  assert(await strip.evaluate(el=>el.stripRequest!==window.testStripRequest),'same bytes with a new receipt time must refresh');
+  await strip.evaluate(el=>{window.testStripRequest=el.stripRequest;});
+  allowed=true;await openPanel(4);allowed=false;await enter(4);
+  assert(await strip.evaluate(el=>el.stripRequest===window.testStripRequest),'same verified issue must reuse ready rows');
+  assert.equal(await p.evaluate(()=>window.testStripReads),0);
+  allowed=true;await openPanel(4);
+  await p.evaluate(()=>{window.testHandoffAge=15001;});
+  allowed=false;await enter(null);
+  assert((await p.evaluate(()=>window.testStripReads))>0,'expired handoff must request the receipt');
+  assert.deepEqual(errors,[]);
+  console.log('PASS first NOAA handoff, changed digest, changed receipt time, identical issue and expired handoff with HTTP 503');
+ }finally{await context.close();}
+}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
-  for(const control of ['upcoming','past','summary','external'])await checkStripRedraw(browser,base,control);
-  if(process.argv.includes('--redraw-only'))return;
+  if(!process.argv.includes('--delayed-core-only')){
+   if(!process.argv.includes('--handoff-only')){
+    for(const control of ['upcoming','past','summary','external'])await checkStripRedraw(browser,base,control);
+    if(process.argv.includes('--redraw-only'))return;
+   }
+   await checkFirstArchiveHandoff(browser,base);
+   if(process.argv.includes('--handoff-only'))return;
+  }
   await checkDelayedCore(browser,base,null);
   await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
   if(process.argv.includes('--delayed-core-only'))return;
