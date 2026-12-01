@@ -106,6 +106,7 @@
   skewed=Number.isFinite(modified)&&modified>Date.now()+5*60000;
   return snapshot(slots,Number.isFinite(modified)?modified:Date.now(),'live');
  }
+ const archiveIssues=new WeakMap();
  let archiveRequest=null;
  function archived(){
   if(!archiveRequest)archiveRequest=readArchive().finally(()=>{archiveRequest=null;});
@@ -120,7 +121,9 @@
   const bytes=await (await get(receipt.body)).arrayBuffer();
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==receipt.sha256)throw Error('Invalid NOAA body digest');
-  return snapshot(parse(JSON.parse(new TextDecoder().decode(bytes))),Date.parse(receipt.retrieved_at),'cached');
+  const reading=snapshot(parse(JSON.parse(new TextDecoder().decode(bytes))),Date.parse(receipt.retrieved_at),'cached');
+  archiveIssues.set(reading,digest+'|'+reading.at);
+  return reading;
  }
  // The short alert uses the verified publication, independently of the consumer score.
  async function archivedDayIntervals(){
@@ -132,7 +135,7 @@
   return nextHourlySlots(await archivedDayIntervals(),Date.now());
  }
  let receivedHourly=null;
- const stripHandoffs=new WeakMap();
+ const stripHandoffs=new WeakMap(),stripIssues=new WeakMap();
  function nextHourlySlots(reading,now){
   const end=now+12*3600000, slots=[];
   let expected=0;
@@ -231,10 +234,7 @@
     // The destination section exists before the strip is created on its first visit.
     const destination=forecast?.closest('#nrRoute-forecast');
     if(destination){
-     stripHandoffs.delete(destination);
-     if(receivedHourly?.panel===panel && performance.now()-receivedHourly.received<15000){
-      stripHandoffs.set(destination,receivedHourly);
-     }
+     stripHandoffs.set(destination,receivedHourly?.panel===panel?receivedHourly:{verified:null});
     }
     root.dispatchEvent(new Event('sr:prepare-live-sky'));
     if(forecast)forecast.dataset.forecastCount='1';
@@ -525,7 +525,7 @@
    try{state=nextHourlySlots(reading,now).forecast_coverage.status==='complete'?'verified':'partial';}
    catch(error){if(error.message!=='missing')throw error;state='empty';}
   }
-  return {stale,sourceState:state,at:reading.at,slots:reading.slots};
+  return {stale,sourceState:state,at:reading.at,slots:reading.slots,issue:archiveIssues.get(reading)};
  }
  // D1: a private worker. SRDayLineAsync keeps one job and rejects the previous one with SUPERSEDED,
  // so sharing it would let this strip and «Лінія дня» cancel each other.
@@ -643,15 +643,20 @@
   const destination=host.closest('#nrRoute-forecast');
   const handoff=stripHandoffs.get(destination);
   stripHandoffs.delete(destination);
+  const verified=handoff?.verified&&performance.now()-handoff.received<15000?handoff.verified:null;
+  const sameIssue=verified&&archiveIssues.get(verified)===stripIssues.get(host)
+   &&Date.now()-verified.at<=6*3600000&&verified.validThrough>=Date.now();
   const age=Date.now()-Number(host.dataset.stripAt||0);
-  if(host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000)))return;
+  if((!handoff||sameIssue)&&host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000)))return;
   root.dispatchEvent(new Event('sr:prepare-live-sky'));
   host.dataset.stripKey=key;host.dataset.stripState='loading';host.dataset.stripAt=String(Date.now());
   const request=Symbol();host.stripRequest=request;
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const sourceRequest=++hourlySourceRequest;
-  const kpPromise=stripKp(handoff&&performance.now()-handoff.received<15000?handoff.verified:null);
+  stripIssues.delete(host);
+  if(verified)stripIssues.set(host,archiveIssues.get(verified));
+  const kpPromise=stripKp(verified);
   const panchPromise=stripPanchanga(ds,loc);
   const {start,end}=civilBounds(ds,loc.zone);
   const blocks=[];
@@ -852,7 +857,7 @@
   let kp=null,panch=null;
   draw(kp,panch,sky);
   const done=()=>{if(host.stripRequest===request&&kp!==null&&panch!==null)host.dataset.stripState='ready';};
-  kpPromise.then(v=>{kp=v;setHourlySource(sourceRequest,v.sourceState,v.at);},()=>{kp={error:true};setHourlySource(sourceRequest,'unavailable');}).then(()=>{draw(kp,panch,sky);done();});
+  kpPromise.then(v=>{if(host.stripRequest!==request)return;kp=v;stripIssues.set(host,v.issue);setHourlySource(sourceRequest,v.sourceState,v.at);},()=>{kp={error:true};setHourlySource(sourceRequest,'unavailable');}).then(()=>{draw(kp,panch,sky);done();});
   // D6: move the «зараз» mark and refresh the receipt state at the next block edge while the strip stays open.
   clearTimeout(host.stripTimer);
   const edge=blocks.find(b=>b.to>Date.now());
