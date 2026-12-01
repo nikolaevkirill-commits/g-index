@@ -236,7 +236,7 @@ function forecastOverview(root,ds){
   es:['Puntuación desactualizada','Puntuación no disponible sin conexión'],
   fr:['Note périmée','Note indisponible hors ligne']
  }[window.NRLocale?.language||'uk'];
- const source=value?.available?words[value.authority==='expert_pdf'?5:6]
+ const source=value?.available?(window.NRConsumerAuthority?.registryNotice?.(value)||words[value.authority==='expert_pdf'?5:6])
   :value?.state==='stale'?unavailable[0]:!navigator.onLine?unavailable[1]:words[4];
  const head=make('div','sr-fv-header');
  const date=make('h2','',long.format(forecastDate(ds)));date.id='srForecastDay';
@@ -385,11 +385,11 @@ function compactForecast(root){
 function compactRouteHero(root){
  const hero=root.querySelector('.nr-o-hero'),details=root.querySelector('[data-forecast-details]');if(!hero||!details)return;
  hero.classList.add('sr-compact-header');const heading=hero.querySelector('.nr-o-heading');if(heading)root.prepend(heading);
- for(const child of [...hero.children])if(!child.matches('label,.nr-o-verdict,[data-scoped-opinion]'))details.append(child);
+ for(const child of [...hero.children])if(!child.matches('label,.nr-o-verdict,[data-scoped-opinion],[data-compact-source]'))details.append(child);
  const source=hero.querySelector('[data-score-source]');if(source)details.append(source);
  let chip=hero.querySelector('[data-compact-source]');if(!chip){chip=make('span','sr-compact-source');chip.dataset.compactSource='';hero.append(chip);}
  const result=resolvedFor(root.querySelector('select')?.value).consumer;
- chip.textContent=tr(result?.authority==='expert_pdf'?'Експертна оцінка':result?.available?'Формула джерела':'Оцінка недоступна');
+ chip.textContent=window.NRConsumerAuthority?.registryNotice?.(result)||tr(result?.authority==='expert_pdf'?'Експертна оцінка':result?.available?'Формула джерела':'Оцінка недоступна');
  const state=root.querySelector('[data-p0-feed-state]');if(state)details.append(state);
  if(root.dataset.overview==='forecast'){
   const tools=root.querySelector('.nr-o-route-tools');
@@ -497,7 +497,7 @@ const driverLabel=x=>x.factor==='Kp'?'Геомагнітна складова':x
   chip.after(forecast);
  }
  forecast.textContent=forecastWords()[15];
- const dailySource=tr(resolved.authority==='expert_pdf'?'Джерело: експертна оцінка':resolved.available?'Джерело: формула календаря':'Оцінка недоступна');
+ const dailySource=window.NRConsumerAuthority?.registryNotice?.(resolved)||tr(resolved.authority==='expert_pdf'?'Джерело: експертна оцінка':resolved.available?'Джерело: формула календаря':'Оцінка недоступна');
  const dailyLabel=chip.firstChild;
  if(!dailyLabel||dailyLabel.nodeType!==3)chip.prepend(document.createTextNode(dailySource));
  else if(dailyLabel.data!==dailySource)dailyLabel.data=dailySource;

@@ -22,10 +22,20 @@ const ok=(name,fn)=>{fn();n++;console.log('PASS',name)};
  // 1. First load fails: no snapshot exists -> unavailable, formula shown with its own label.
  offline=true;let sel=await api.loadFeeds(base).catch(()=>null);
  ok('first-load failure reports unavailable',()=>{assert.equal(api.registryStatus().status,'unavailable');});
+ ok('failed registry delivery discloses the formula in every language',()=>{
+  const result=api.resolveFinal(sel.days[date],date,T);
+  assert.equal(result.score,-2);assert.equal(result.registry,'unavailable');
+  for(const [language,phrase] of Object.entries({uk:'Реєстр експертних',en:'expert decision registry',es:'registro de decisiones',fr:'registre des décisions'})){
+   assert(api.registryNotice(result,language).includes(phrase));
+  }
+  assert(api.present(result).summary.includes(api.registryNotice(result,'uk')));
+  assert.equal(api.registryNotice(api.resolveFinal(null,date,T)),'');
+ });
  offline=false;
  // 2. Real registry is accepted in full.
  decisions=structuredClone(real);sel=await api.loadFeeds(base);
  ok('real registry fully accepted',()=>{assert.equal(api.registryStatus().status,'ok');assert.equal(api.registryStatus().accepted,real.decisions.length);});
+ ok('available registry clears the fallback notice',()=>assert.equal(api.registryNotice(api.resolveFinal(sel.days[date],date,T)),''));
  // 3. One malformed row for another date does not discard verified rows.
  decisions={schema:real.schema,decisions:[...structuredClone(real.decisions),d('2026-12-31',4),{...d('2026-12-30',1),source_sha256:'xyz'},d('2026-02-30',1),null,'x']};
  sel=await api.loadFeeds(base);
