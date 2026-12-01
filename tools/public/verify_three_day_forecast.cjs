@@ -58,6 +58,9 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    return fetchOriginal.call(this,input,...extra);
   };
  },NOAA);
+ if(place&&delayedCore)await context.addInitScript(date=>{
+  localStorage.setItem('gindex_daily_key_v1',JSON.stringify({date,category:'business'}));
+ },days[0]);
  if(place)await context.addInitScript(value=>localStorage.setItem('gindex_local_context_v1',JSON.stringify(value)),place);
  const body=JSON.stringify(receiptSlots), digest=createHash('sha256').update(body).digest('hex');
  const receiptTime=new Date(at-(hourlyState==='stale'?9:1)*3600e3).toISOString();
@@ -111,6 +114,7 @@ async function checkDelayedCore(browser,base,place){
   const today=p.locator('#nrRoute-today');
   await today.locator('[data-hourly-toggle]').click({timeout:10000});
   assert(gate.requested,'core response must be held during the navigation');
+  if(place)assert(await p.locator('#nrRoute-categories').evaluate(route=>route.inert && route.getAttribute('aria-busy')==='true'));
   await today.locator('[data-hourly-noaa] li').first().waitFor();
   await today.locator('[data-hourly-day-strip]').click();
   const strip=p.locator('#nrRoute-forecast.active [data-day-three][data-strip-state=ready]');
@@ -162,6 +166,12 @@ async function checkDelayedCore(browser,base,place){
   await verify();
   await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast [data-day-three]')?.dataset.stripState==='ready',null,{timeout:10000});
   assert.deepEqual(await readRows(),rows,'late core must preserve all nine interval layers');
+  if(place){
+   const categories=p.locator('#nrRoute-categories');
+   assert.equal(await categories.evaluate(route=>route.inert || route.hasAttribute('aria-busy')),false);
+   assert.equal(await categories.locator('#nrCategoryGrid button[onclick*="business"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await categories.locator('#nrCategoryDetail').evaluate(detail=>detail.hidden),false);
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
  }finally{release();await context.close();}

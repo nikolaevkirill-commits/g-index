@@ -57,7 +57,15 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     // Today, forecast, and selected sky use the consumer modules already loaded.
     // Start the historical panels when their own engine is available.
     if (typeof _strictDayScore === 'function') startHistoricalPanels();
-    else document.querySelector('script[src*="core_runtime_v1.js"]')?.addEventListener('load', startHistoricalPanels, {once:true});
+    else {
+      const waiting = [...shell.querySelectorAll('.nr-route')].filter(route =>
+        !['today','forecast','panch'].includes(route.dataset.route) && !route.inert);
+      for (const route of waiting) { route.inert=true; route.setAttribute('aria-busy','true'); }
+      document.querySelector('script[src*="core_runtime_v1.js"]')?.addEventListener('load', () => {
+        startHistoricalPanels();
+        for (const route of waiting) { route.inert=false; route.removeAttribute('aria-busy'); }
+      }, {once:true});
+    }
   }
   function startHistoricalPanels(){
     renderCategories();
@@ -365,6 +373,8 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     if(unlocked)showCategory(unlocked);
   }
   function showCategory(id){
+    // The selected category is restored by renderCategories once the engine is available.
+    if(typeof escapeHtml!=='function')return;
     const item=CATS.find(x=>x[0]===id),box=document.getElementById('nrCategoryDetail');if(!item||!box)return;
     const info=window.NRConsumerOverview?.category(todayKey(),id)||{facts:'Календарні дані завантажуються.',prompt:'Оберіть власну справу.',boundary:'Окремого прогнозу для сфери немає.'};
     box.hidden=false;box.innerHTML=`<span class="nr-chip">ВАШ ФОКУС СЬОГОДНІ</span><h3>${item[1]}</h3><div class="nr-list"><div class="nr-row"><span>У календарі</span><span>${escapeHtml(info.facts)}</span></div><div class="nr-row"><span>Мій план</span><span>${escapeHtml(info.prompt)}</span></div><div class="nr-row"><span>Підстава</span><span>${escapeHtml(info.boundary)}</span></div></div><button class="nr-btn secondary" style="margin-top:14px" onclick="fp456CategoryToPlan('${id}')">Додати цю сферу до плану</button>`;
