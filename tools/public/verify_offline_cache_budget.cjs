@@ -73,6 +73,19 @@ async function coldStart(browser, base, packed) {
   }
   assert.equal(networkRequests.filter(name => name === 'classic.html').length, 1, 'classic requested only by shell install');
   await context.setOffline(true);
+  const travelPage = await context.newPage();
+  const travelResponse = await travelPage.goto(base+'personal_dayline.html');
+  assert(travelResponse.fromServiceWorker());
+  assert.equal(await travelPage.locator('html').getAttribute('lang'),'uk');
+  const travelScript = await travelPage.locator('script[src*="personal_dayline_ui.js"]').getAttribute('src');
+  const travelBytes = await travelPage.evaluate(async ref => Array.from(new Uint8Array(await (await fetch(ref)).arrayBuffer())),travelScript);
+  assert.equal(sha256(Buffer.from(travelBytes)),sha256(await readFile(path.join(root,'personal_dayline_ui.js'))));
+  await travelPage.waitForFunction(()=>document.querySelector('#day-blocks button')||document.querySelector('#error:not([hidden])'));
+  assert.equal(await travelPage.locator('#error').textContent(),'');
+  await travelPage.locator('#activity-label').click();
+  await travelPage.locator('[data-activity="travel"]').click();
+  await travelPage.locator('#travel-boundary-note').waitFor({state:'visible'});
+  await travelPage.close();
   for (const entry of ['index.html','classic.html']) {
    const page = await context.newPage();
    const errors = [];
@@ -182,7 +195,7 @@ async function refuseCorruptUpdate(browser, base) {
   const fallbackBytes = await coldStart(browser,base,false);
   await refuseCorruptUpdate(browser,base);
   console.log(JSON.stringify({status:'PASS',packedBytes,fallbackBytes,budget:shellBudget,
-   coldEntries:['index.html','classic.html'],exactScripts:6,corruptUpdateRejected:true}));
+   coldEntries:['index.html','classic.html','personal_dayline.html'],exactScripts:7,corruptUpdateRejected:true}));
  } finally {
   await browser.close();
   server.close();
