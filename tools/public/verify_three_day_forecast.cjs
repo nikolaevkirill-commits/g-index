@@ -306,7 +306,48 @@ async function checkFirstArchiveHandoff(browser,base){
   allowed=true;await openPanel(4);allowed=false;await enter(4);
   assert(await strip.evaluate(el=>el.stripRequest===window.testStripRequest),'same verified issue must reuse ready rows');
   assert.equal(await p.evaluate(()=>window.testStripReads),0);
-  allowed=true;await openPanel(4);
+
+  allowed=true;issue(3,at-1500e3);await openPanel(3);
+  await p.evaluate(()=>{
+   const original=window.SRDayLineAsync;
+   window.testCivilGate=new Promise(resolve=>{window.releaseOldCivil=resolve;});
+   let once=true;
+   window.SRDayLineAsync={...original,async existingCivil(input){
+    const result=original.existingCivil(input);
+    if(once&&new Error().stack.includes('mountDayStrip')){
+     once=false;window.testCivilBlocked=true;await window.testCivilGate;
+    }
+    return result;
+   }};
+  });
+  await panel.locator('[data-hourly-day-strip]').click();
+  await p.waitForFunction(()=>window.testCivilBlocked&&document.querySelector('[data-day-strip]')?.dataset.stripState==='loading');
+  issue(4,at-1200e3);await openPanel(4);allowed=false;await enter(4);
+  await p.evaluate(async()=>{window.releaseOldCivil();await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));});
+  assert.deepEqual(await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow'))),Array(8).fill('4'));
+  assert.equal(await strip.getAttribute('data-strip-state'),'ready');
+  console.log('PASS newer issue survives late settlement of previous strip');
+
+  await p.evaluate(()=>fp434Go('today',false));
+  const toggle=today.locator('[data-hourly-toggle]');
+  if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+  allowed=true;issue(3,at-1000e3);
+  let release;
+  const held=new Promise(ok=>{release=ok;});
+  const hold=async route=>{await held;await route.fallback();};
+  await context.route('**/noaa/receipts/cloud.json',hold);
+  try{
+   await Promise.all([p.waitForRequest(req=>req.url().endsWith('/noaa/receipts/cloud.json'),{timeout:10000}),toggle.click()]);
+   await panel.locator('[data-hourly-day-strip]').click();
+   await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast.active [data-day-strip]')?.dataset.stripState==='loading');
+   assert.equal(await strip.locator('[role=meter]').count(),0,'a previous issue must not be handed off while a recheck is pending');
+   const before=requests;
+   release();
+   await p.waitForFunction(()=>document.querySelector('[data-day-strip]')?.dataset.stripState==='ready');
+   assert.equal(requests-before,1,'panel and strip should share the pending receipt request');
+   assert.deepEqual(await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow'))),Array(8).fill('3'));
+  }finally{release();await context.unroute('**/noaa/receipts/cloud.json',hold);}
+  allowed=true;await openPanel(3);
   await p.evaluate(()=>{window.testHandoffAge=15001;});
   allowed=false;await enter(null);
   assert((await p.evaluate(()=>window.testStripReads))>0,'expired handoff must request the receipt');

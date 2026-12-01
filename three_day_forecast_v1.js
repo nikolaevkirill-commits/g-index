@@ -186,6 +186,7 @@
  function hourlyCopy(){return hourlyWords[root.NRLocale?.language]||hourlyWords.uk;}
  async function updateHourly(hourlyPanel){
   if(hourlyPanel.hidden||document.hidden||!hourlyPanel.getClientRects().length)return;
+  if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
   const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
   const body=hourlyPanel.querySelector('div'), words=hourlyCopy();
   body.textContent=words[7];
