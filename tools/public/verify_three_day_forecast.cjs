@@ -208,7 +208,9 @@ async function checkStripRedraw(browser,base,focusOn){
    window.__releaseCalendar=release;
    window.SRDayLineAsync={...original,existingCivil:async input=>{
     await gate;
-    return original?.existingCivil?.(input);
+    const value=await original?.existingCivil?.(input) || window.SkyRhythmDayLine.build(input).civil;
+    window.__calendarDelivered=true;
+    return value;
    }};
    const host=document.createElement('section');
    host.id='focus-fixture';
@@ -233,6 +235,27 @@ async function checkStripRedraw(browser,base,focusOn){
   releaseKp();
   await host.locator('[role=meter]').first().waitFor({state:'attached'});
   await verify('NOAA response');
+  if(['tap','cancel','route','outside'].includes(focusOn)){
+   await target.scrollIntoViewIfNeeded();
+   const session=await context.newCDPSession(p),rect=await target.boundingBox();
+   const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+   if(focusOn==='outside'){await p.mouse.move(point.x,point.y);await p.mouse.down();}
+   else await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   await p.evaluate(()=>window.__releaseCalendar());
+   await p.waitForFunction(()=>window.__calendarDelivered);
+   assert.equal(await host.getAttribute('data-strip-state'),'loading','ready must wait for the actual redraw');
+   if(focusOn==='route')await p.evaluate(()=>fp434Go('forecast',false));
+   if(focusOn==='outside'){await p.mouse.move(1,1);await p.mouse.up();}
+   else await session.send('Input.dispatchTouchEvent',{type:focusOn==='cancel'?'touchCancel':'touchEnd',touchPoints:[]});
+   await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
+   assert(await host.locator('.sr-ds-expert').first().textContent(),'calendar must be rendered');
+   if(focusOn==='tap'){
+    const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+    await clock.waitFor();
+    assert.equal(await clock.getAttribute('datetime'),at);
+   }else assert.equal(await p.locator('#nrRoute-panch.active').count(),0);
+   console.log('PASS strip redraw: '+focusOn);return;
+  }
   await p.evaluate(()=>window.__releaseCalendar());
   await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
   await verify('calendar response');
@@ -363,7 +386,7 @@ async function checkFirstArchiveHandoff(browser,base){
   const base='http://127.0.0.1:'+server.address().port;
   if(!process.argv.includes('--delayed-core-only')){
    if(!process.argv.includes('--handoff-only')){
-    for(const control of ['upcoming','past','summary','external'])await checkStripRedraw(browser,base,control);
+    for(const control of ['upcoming','past','summary','external','tap','cancel','route','outside'])await checkStripRedraw(browser,base,control);
     if(process.argv.includes('--redraw-only'))return;
    }
    await checkFirstArchiveHandoff(browser,base);

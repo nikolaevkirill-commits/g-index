@@ -694,6 +694,34 @@
   for(const block of blocks)block.clockShift=offsetAt(offsetFormat,block.from)!==offsetAt(offsetFormat,block.to-1);
   const skyNotes=blocks.map(b=>root.NRForecastDayTimeline?.skyNotes(loc,(b.from+b.to)/2)||[]);
   const light=blocks.map(b=>sunLight(loc,(b.from+b.to)/2));
+  let pendingGesture=null;
+  list.addEventListener('pointerdown',event=>{
+   if(!event.isPrimary||event.button!==0||!event.target.closest('[data-strip-sky]'))return;
+   pendingGesture?.finish();
+   const listeners=new AbortController(),gesture={};
+   const route=host.closest('.nr-route');
+   const observeRoute=new MutationObserver(()=>{if(!route?.classList.contains('active')||host.hidden)finish();});
+   const finish=()=>{
+    listeners.abort();observeRoute.disconnect();
+    if(pendingGesture!==gesture)return;
+    pendingGesture=null;
+    if(gesture.dirty)updateRows();
+   };
+   gesture.finish=finish;
+   pendingGesture=gesture;
+   if(route)observeRoute.observe(route,{attributes:true,attributeFilter:['class']});
+   observeRoute.observe(host,{attributes:true,attributeFilter:['hidden']});
+   const end=e=>{
+    if(e.pointerId!==event.pointerId)return;
+    // A successful native tap dispatches click after pointerup. Keep its target
+    // alive for that dispatch. The next frame also settles a release elsewhere.
+    if(e.type==='pointercancel')finish();else root.requestAnimationFrame(finish);
+   };
+   const on=(target,name,fn)=>target.addEventListener(name,fn,{capture:true,signal:listeners.signal});
+   on(root,'pointerup',end);on(root,'pointercancel',end);
+   on(root,'blur',e=>{if(e.target===root)finish();});on(root,'pagehide',finish);
+   on(document,'visibilitychange',()=>{if(document.hidden)finish();});
+  });
   const draw=(kp,panch,sky)=>{
    if(host.stripRequest!==request)return;
    const now=Date.now(),rows=[],past=[];
@@ -857,13 +885,27 @@
   const sky=skyEvents(loc,start,end,w);
   let kp=null,panch=null;
   draw(kp,panch,sky);
-  const done=()=>{if(host.stripRequest===request&&kp!==null&&panch!==null)host.dataset.stripState='ready';};
-  kpPromise.then(v=>{if(host.stripRequest!==request)return;kp=v;stripIssues.set(host,v.issue);setHourlySource(sourceRequest,v.sourceState,v.at);},()=>{kp={error:true};setHourlySource(sourceRequest,'unavailable');}).then(()=>{draw(kp,panch,sky);done();});
+  function updateRows(){
+   if(host.stripRequest!==request)return;
+   if(pendingGesture){pendingGesture.dirty=true;return;}
+   draw(kp,panch,sky);
+   if(kp!==null&&panch!==null)host.dataset.stripState='ready';
+  }
+  kpPromise.then(value=>{
+   if(host.stripRequest!==request)return;
+   kp=value;
+   stripIssues.set(host,value.issue);
+   setHourlySource(sourceRequest,value.sourceState,value.at);
+  },()=>{
+   if(host.stripRequest!==request)return;
+   kp={error:true};
+   setHourlySource(sourceRequest,'unavailable');
+  }).then(updateRows);
   // D6: move the «зараз» mark and refresh the receipt state at the next block edge while the strip stays open.
   clearTimeout(host.stripTimer);
   const edge=blocks.find(b=>b.to>Date.now());
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
-  panchPromise.then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
+  panchPromise.then(v=>{panch=v;},()=>{panch={error:true};}).then(updateRows);
  }
  const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountHourlySource,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
