@@ -45,7 +45,7 @@ const server=http.createServer((request,response)=>{
 const panelSelector='[data-forecast-three-days]';
 const tabSelector='[data-p0-forecast-tabs] [data-horizon=';
 const active='#nrRoute-forecast ';
-async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture}={}){
+async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture,delayedCore=null,place=null}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:!!hourlyState,isMobile:!!hourlyState,locale:({uk:'uk-UA',en:'en-GB',es:'es-ES',fr:'fr-FR'})[lang],
   timezoneId:'Europe/Kyiv',serviceWorkers:'block',reducedMotion:'reduce'});
  await context.addInitScript(url=>{
@@ -58,6 +58,7 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    return fetchOriginal.call(this,input,...extra);
   };
  },NOAA);
+ if(place)await context.addInitScript(value=>localStorage.setItem('gindex_local_context_v1',JSON.stringify(value)),place);
  const body=JSON.stringify(receiptSlots), digest=createHash('sha256').update(body).digest('hex');
  const receiptTime=new Date(at-(hourlyState==='stale'?9:1)*3600e3).toISOString();
  let testFeed;
@@ -70,6 +71,10 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  }
  await context.route('**/*',route=>{
   const url=route.request().url();
+  if(delayedCore&&new URL(url).pathname==='/preview-v4/core_runtime_v1.js'){
+   delayedCore.requested=true;
+   return delayedCore.promise.then(()=>route.continue());
+  }
   if(hourlyState&&url.includes('/consumer_cloud/forecast.json'))return route.fulfill({json:testFeed});
   if(hourlyState&&url.includes('/consumer_cloud/final_score_decisions.json'))return route.fulfill({json:{schema:'consumer-final-decisions-v1',decisions:[]}});
   if(url===NOAA){
@@ -88,12 +93,78 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  const p=await context.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(String(e)));
  await p.clock.setFixedTime(mode==='live'?new Date():new Date(at));
- await p.goto(base+'/index.html?channel=play#'+routeName,{waitUntil:'load'});
+ await p.goto(base+'/index.html?channel=play#'+routeName,{waitUntil:delayedCore?'commit':'load'});
+ if(delayedCore)return {p,context,errors};
  await p.waitForFunction(()=>typeof window.fp434Go==='function');
  if(hourlyState)return {p,context,errors};
  await p.evaluate(()=>fp434Go('forecast',false));
  await p.locator(active+tabSelector+'"3"]').click();
  return {p,context,panel:p.locator(active+panelSelector),errors};
+}
+async function checkDelayedCore(browser,base,place){
+ let release;
+ const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
+ const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',delayedCore:gate,place});
+ const zone=place?.zone||'Europe/Kyiv';
+ const localClock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ try{
+  const today=p.locator('#nrRoute-today');
+  await today.locator('[data-hourly-toggle]').click({timeout:10000});
+  assert(gate.requested,'core response must be held during the navigation');
+  await today.locator('[data-hourly-noaa] li').first().waitFor();
+  await today.locator('[data-hourly-day-strip]').click();
+  const strip=p.locator('#nrRoute-forecast.active [data-day-three][data-strip-state=ready]');
+  await strip.waitFor({timeout:15000});
+  assert((await strip.locator('.sr-ds-place').innerText()).includes(zone),'saved zone must be available before core');
+  const timeline=p.locator('#nrRoute-forecast [data-day-three]');
+  const readRows=()=>timeline.locator('li[data-slot]').evaluateAll(items=>items.map(item=>({
+   slot:item.dataset.slot,kp:item.dataset.kp||null,light:item.dataset.light,
+   from:item.querySelector('.sr-ds-time time').dateTime,at:item.querySelector('[data-strip-sky]').dataset.at,
+   skyName:item.querySelector('[data-strip-sky]').getAttribute('aria-label'),
+   meter:item.querySelector('[role=meter]')?.getAttribute('aria-valuenow')??null,
+   sky:item.querySelector('.sr-ds-sky')?.textContent,
+   jyotish:item.querySelector('.sr-ds-expert')?.textContent,
+   current:item.getAttribute('aria-current')
+  })));
+  const rows=await readRows();
+  assert.equal(rows.length,9);
+  const firstSlot=first-STEP;
+  const dayStart=Date.parse(place?'2026-11-15T23:00:00Z':'2026-11-15T22:00:00Z');
+  const current=rows.findIndex(row=>row.current==='time');
+  assert(current>=0&&current<rows.length-1);
+  for(const [i,row] of rows.entries()){
+   const slot=firstSlot+i*STEP;
+   assert.equal(Date.parse(row.slot),slot);
+   const source=data.get(slot);
+   assert.equal(row.kp,source?String(source.kp):null);
+   assert.equal(row.meter,row.kp);
+   assert.match(row.light,/^(day|twilight|night)$/);
+   assert.match(row.jyotish||'',/тітхі.+йога/iu);
+   assert((row.sky||'').trim().length>'Небо:'.length,'missing sky content at '+row.slot+': '+row.sky);
+   assert.equal(Date.parse(row.from),Math.max(slot,dayStart));
+   const expected=i===current?at:Math.max(slot,dayStart);
+   assert.equal(Date.parse(row.at),expected);
+   assert.equal(row.skyName,'Відкрити небо о '+localClock.format(expected));
+  }
+  const target=rows[current+1].at;
+  await strip.locator('[data-strip-sky][data-at="'+target+'"]').tap();
+  const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+  await clock.waitFor({timeout:10000});
+  const verify=async()=>{
+   assert.equal(await clock.getAttribute('datetime'),target);
+   assert.equal(await clock.innerText(),localClock.format(Date.parse(target)));
+   assert.equal(await p.locator('#nrRoute-panch.active [data-sky-live]').getAttribute('data-time'),target);
+   assert.equal(await p.evaluate(()=>SRSkyTime.snapshot().zone),zone);
+  };
+  await verify();
+  release();
+  await p.waitForLoadState('load',{timeout:30000});
+  await verify();
+  await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast [data-day-three]')?.dataset.stripState==='ready',null,{timeout:10000});
+  assert.deepEqual(await readRows(),rows,'late core must preserve all nine interval layers');
+  assert.deepEqual(errors,[]);
+  console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
+ }finally{release();await context.close();}
 }
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -101,6 +172,9 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
+  await checkDelayedCore(browser,base,null);
+  await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
+  if(process.argv.includes('--delayed-core-only'))return;
   {
    const {p,context}=await setup(browser,base,{width:320,mode:'fallback',hourlyState:'fresh',routeName:'forecast',receiptSlots:fixture.slice(0,2)});
    await p.locator('#nrRoute-forecast [data-horizon="1"]').click();
