@@ -16,9 +16,47 @@ async function open(b,{theme='dark',scheme='dark',w=390}={}){
  await p.waitForFunction(()=>window.SRSkyTime&&document.querySelector('.sr-time-sun [data-time-sun]')&&document.querySelector('.sr-dayline input[type=range]'),null,{timeout:60000});await p.waitForTimeout(1500);
  return {c,p,errs};
 }
+async function checkInstallBanner(browser, entry) {
+ const context = await browser.newContext({locale:'en-GB', viewport:{width:390,height:844}, serviceWorkers:'block'});
+ try {
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
+  const page = await context.newPage();
+  const offer = () => page.evaluate(() => dispatchEvent(new Event('beforeinstallprompt', {cancelable:true})));
+  await page.goto('http://127.0.0.1:' + srv.address().port + '/' + entry + '#today');
+  const bar = page.locator('#pwaInstallBar');
+  await offer();
+  await bar.waitFor({state:'visible'});
+  const navHits = await page.locator('#mobileNav button').evaluateAll(buttons => buttons.map(button => {
+   const box = button.getBoundingClientRect();
+   return button.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+  }));
+  assert.deepEqual(navHits, [true,true,true,true,true], entry + ': all navigation buttons remain reachable');
+
+  for (const [lang, action, close] of [
+   ['en','Install','Dismiss installation offer'], ['es','Instalar','Cerrar la oferta de instalación'],
+   ['fr','Installer','Fermer la proposition d’installation'], ['uk','Встановити','Закрити пропозицію встановлення']
+  ]) {
+   await page.evaluate(language => NRLocale.set(language),lang);
+   assert.equal(await bar.locator('button').first().innerText(),action);
+   assert.equal(await bar.locator('button').last().getAttribute('aria-label'),close);
+  }
+  await bar.locator('button').last().click();
+  await page.reload();
+  await offer();
+  assert.equal(await bar.isVisible(),false,entry + ': dismissal survives reload');
+  await page.evaluate(() => localStorage.setItem('sr.install.dismissed', String(Date.now()-31*86400000)));
+  await page.reload();
+  await offer();
+  await bar.waitFor({state:'visible'});
+ } finally {
+  await context.close();
+ }
+}
 const ratio=(fg,bg)=>{const L=c=>{const f=x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};const a=L(fg),b=L(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();let n=0;
 try{
+ for(const entry of ['index.html','classic.html','design-b17.html']) await checkInstallBanner(b,entry);
+ console.log('PASS install banner: three entries, five navigation hits, four languages, dismissal persists and expires');
  // 1. Light / system-light no longer produce dark-on-dark text: the main design renders the night scheme.
  for(const [theme,scheme] of [['light','light'],['auto','light']]){const {c,p,errs}=await open(b,{theme,scheme});
   const r=await p.evaluate(()=>{const h=document.querySelector('#nrRoute-today .nr-o-hero .nr-dv-tone')||document.querySelector('#nrRoute-today .nr-o-hero h2');const col=getComputedStyle(h).color.match(/\d+/g).map(Number);
