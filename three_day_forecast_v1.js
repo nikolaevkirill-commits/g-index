@@ -775,13 +775,25 @@
     if(expert.childNodes.length)item.append(expert);
     if(isToday&&b.to<=now)past.push(item);else rows.push(item);
    });
+   const focused=list.contains(document.activeElement)?document.activeElement:null;
+   const focusedSlot=focused?.matches('[data-strip-sky]')?focused.closest('[data-slot]').dataset.slot:null;
+   const oldPast=list.querySelector('.sr-ds-past details');
+   const focusedPastSummary=focused && focused===oldPast?.firstElementChild;
    const items=[];
+   let pastGroup;
    if(past.length){
     const wrap=node('li','sr-ds-past'),box=node('details'),inner=node('ol','sr-ds-list');
+    box.open=!!oldPast?.open;
+    pastGroup=box;
     box.append(node('summary','',fill(p.earlier,{n:past.length})),inner);inner.append(...past);wrap.append(box);items.push(wrap);
    }
    items.push(...rows);
    list.replaceChildren(...items);
+   if(focusedSlot){
+    const button=list.querySelector('[data-slot="'+focusedSlot+'"] [data-strip-sky]');
+    if(button && pastGroup?.contains(button))pastGroup.open=true;
+    button?.focus({preventScroll:true});
+   }else if(focusedPastSummary)pastGroup?.firstElementChild.focus({preventScroll:true});
    const kpRows=[...past,...rows].filter(r=>r.dataset.kp!==undefined);
    const kpValues=kpRows.map(r=>Number(r.dataset.kp));
    if(kpRows.length>1&&Math.max(...kpValues)>Math.min(...kpValues)){const top=Math.max(...kpValues);for(const r of kpRows)if(Number(r.dataset.kp)===top){r.classList.add('is-peak');r.querySelector('.sr-ds-kp').append(node('span','sr-ds-peak',' · '+(partial?p.knownPeak:w.peak)));}}

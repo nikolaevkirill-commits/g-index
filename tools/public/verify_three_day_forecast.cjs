@@ -195,12 +195,64 @@ async function checkDelayedCore(browser,base,place){
   console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
  }finally{release();await context.close();}
 }
+async function checkStripRedraw(browser,base,focusOn){
+ const {p,context}=await setup(browser,base,{hourlyState:'fresh',mode:'fallback'});
+ let releaseKp;
+ const gate=new Promise(resolve=>{releaseKp=resolve;});
+ try{
+  await p.route('**/noaa/bodies/*.json',async route=>{await gate;await route.fallback();});
+  await p.evaluate(day=>{
+   const original=window.SRDayLineAsync;
+   let release;
+   const gate=new Promise(resolve=>{release=resolve;});
+   window.__releaseCalendar=release;
+   window.SRDayLineAsync={...original,existingCivil:async input=>{
+    await gate;
+    return original?.existingCivil?.(input);
+   }};
+   const host=document.createElement('section');
+   host.id='focus-fixture';
+   document.querySelector('#nrRoute-today').prepend(host);
+   NRThreeDayForecast.mountDayStrip(host,day);
+  },days[0]);
+  const host=p.locator('#focus-fixture');
+  const disclosure=host.locator('.sr-ds-past details');
+  await disclosure.locator('summary').click();
+  const target=focusOn==='external'?p.locator('#nrRoute-today [data-hourly-toggle]'):
+   focusOn==='summary'?disclosure.locator('summary'):
+   focusOn==='past'?disclosure.locator('[data-strip-sky]').nth(1):
+   host.locator(':scope > ol > li[data-slot] [data-strip-sky]').nth(1);
+  const at=await target.getAttribute('data-at');
+  await target.focus();
+  const verify=async stage=>{
+   assert(await target.evaluate(el=>el===document.activeElement),focusOn+' focus lost after '+stage);
+   assert(await disclosure.evaluate(el=>el.open),'earlier intervals collapsed after '+stage);
+   assert.equal(await target.getAttribute('data-at'),at);
+  };
+  await verify('setup');
+  releaseKp();
+  await host.locator('[role=meter]').first().waitFor({state:'attached'});
+  await verify('NOAA response');
+  await p.evaluate(()=>window.__releaseCalendar());
+  await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
+  await verify('calendar response');
+  if(at){
+   await p.keyboard.press('Enter');
+   const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+   await clock.waitFor();
+   assert.equal(await clock.getAttribute('datetime'),at);
+  }
+  console.log('PASS strip redraw: '+focusOn);
+ }finally{releaseKp();await context.close();}
+}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
+  for(const control of ['upcoming','past','summary','external'])await checkStripRedraw(browser,base,control);
+  if(process.argv.includes('--redraw-only'))return;
   await checkDelayedCore(browser,base,null);
   await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
   if(process.argv.includes('--delayed-core-only'))return;
