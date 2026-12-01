@@ -112,10 +112,29 @@ async function checkDelayedCore(browser,base,place){
  const localClock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  try{
   const today=p.locator('#nrRoute-today');
+  const panel=today.locator('[data-hourly-noaa]');
+  await panel.waitFor({state:'attached',timeout:10000});
+  await panel.evaluate(el=>{
+   const button=el.querySelector('[data-hourly-day-strip]');
+   const observer=new MutationObserver(()=>{
+    if(el.hidden)return;
+    const offset=button.getBoundingClientRect().top-el.getBoundingClientRect().top;
+    if(!el.querySelector('li'))el.shortcutLoadingOffset=offset;
+    else if(el.shortcutLoadingOffset!==undefined){
+     el.shortcutLoadedOffset=offset;
+     observer.disconnect();
+    }
+   });
+   observer.observe(el,{attributes:true,childList:true,subtree:true});
+  });
   await today.locator('[data-hourly-toggle]').click({timeout:10000});
   assert(gate.requested,'core response must be held during the navigation');
   if(place)assert(await p.locator('#nrRoute-categories').evaluate(route=>route.inert && route.getAttribute('aria-busy')==='true'));
-  await today.locator('[data-hourly-noaa] li').first().waitFor();
+  await panel.locator('li').first().waitFor();
+  const offsets=await panel.evaluate(el=>[el.shortcutLoadingOffset,el.shortcutLoadedOffset]);
+  assert(offsets.every(Number.isFinite) && Math.abs(offsets[0]-offsets[1])<1,
+   'hourly shortcut moved when NOAA arrived: '+JSON.stringify(offsets));
+  console.log('PASS hourly shortcut offset before and after NOAA ('+zone+'): '+offsets.join(' -> ')+' px');
   await today.locator('[data-hourly-day-strip]').click();
   const strip=p.locator('#nrRoute-forecast.active [data-day-three][data-strip-state=ready]');
   await strip.waitFor({timeout:15000});

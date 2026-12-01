@@ -251,7 +251,7 @@
      place();};
     root.requestAnimationFrame?root.requestAnimationFrame(()=>root.requestAnimationFrame(go)):go();
    });
-   panel.append(title,document.createElement('div'),dayButton,link);
+   panel.append(title,dayButton,document.createElement('div'),link);
    button.type='button';button.dataset.hourlyToggle='';
    button.setAttribute('aria-controls',panel.id);
    button.setAttribute('aria-expanded','false');
