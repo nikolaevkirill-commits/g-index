@@ -54,6 +54,12 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     ['panchCard','astroGrid','antiActionCard'].forEach(id=>move(id,p));
     ['personalCard','profileBar','profileRec','ppProfileBlock'].forEach(id=>move(id,pr));
     [...main.children].filter(n=>n!==shell).forEach(n=>ex.appendChild(n));
+    // Today, forecast, and selected sky use the consumer modules already loaded.
+    // Start the historical panels when their own engine is available.
+    if (typeof _strictDayScore === 'function') startHistoricalPanels();
+    else document.querySelector('script[src*="core_runtime_v1.js"]')?.addEventListener('load', startHistoricalPanels, {once:true});
+  }
+  function startHistoricalPanels(){
     renderCategories();
     localizeNewShellCopy();
     loadFp440Profile();
@@ -71,6 +77,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     setTimeout(()=>requestProductRender('forecast'),500);
     setTimeout(()=>requestProductRender('calendar'),650);
     setTimeout(enhanceFunctionalRoutes,900);
+    requestProductRender('forecast','calendar','independent','cover');
   }
   function todayKey(){try{return typeof todayKyivStr==='function'?todayKyivStr():NRCivilTime.dayKey(Date.now(),'Europe/Kyiv')}catch(_e){ globalThis.NRDiagnostics?.record('catch.283','recoverable'); try{return NRCivilTime.dayKey(Date.now(),'Europe/Kyiv')}catch(_e2){return new Date().toISOString().slice(0,10)}}}
   function cleanRegistryHeadline(value){return String(value||'').replace(/Нейтральни\s+й/giu,'Нейтральний').replace(/несприятл\s+ивий/giu,'несприятливий').replace(/несприятливи\s+й/giu,'несприятливий').replace(/прибиран\s+ня/giu,'прибирання').replace(/\s+Дані можуть(?:\s+бути)?\s*$/iu,'').replace(/\s+/g,' ').trim()}
@@ -90,7 +97,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   function renderDailyReport(){const route=document.getElementById('nrRoute-reports');if(!route)return;let box=document.getElementById('nrDailyReportPreview');if(!box){box=document.createElement('section');box.id='nrDailyReportPreview';box.className='nr-functional-result';route.appendChild(box)}const title=document.getElementById('nrCoverTitle')?.textContent?.trim()||'Висновок завантажується',summary=document.getElementById('nrCoverSummary')?.textContent?.trim()||'',doTxt=document.getElementById('nrCoverDo')?.textContent?.trim()||'',avoid=document.getElementById('nrCoverAvoid')?.textContent?.trim()||'';box.innerHTML=`<span class="nr-chip">ПОПЕРЕДНІЙ ПЕРЕГЛЯД</span><h3>${escapeHtml(title)}</h3><p class="nr-result-primary">${escapeHtml(summary)}</p><div class="nr-list"><div class="nr-row"><span>Пояснення</span><span>${escapeHtml(doTxt)}</span></div><div class="nr-row"><span>Межі оцінки</span><span>${escapeHtml(avoid)}</span></div></div><div class="nr-result-meta">Звіт повторює канонічний Today і не створює іншого прогнозу.</div>`}
   function renderOutcomeHistory(){const box=document.getElementById('nrOutcomeHistory');if(!box)return;let rows=[];try{rows=JSON.parse(localStorage.getItem('gindex_plan_outcomes_v1')||'[]')}catch(_e){ window.NRDiagnostics?.record('legacy.catch.249','recoverable'); }if(!Array.isArray(rows)||!rows.length){box.innerHTML='<span class="nr-chip">ІСТОРІЯ</span><h3>Останні результати</h3><p>Записів ще немає.</p>';return}const labels={done:'Виконано',partial:'Частково',not_done:'Не виконано'};box.innerHTML='<span class="nr-chip">ІСТОРІЯ · ЛИШЕ ЦЕЙ ПРИСТРІЙ</span><h3>Останні результати</h3><div class="nr-list">'+rows.slice(-7).reverse().map(x=>`<div class="nr-row"><span>${escapeHtml(x.date||'—')}</span><span><strong>${escapeHtml(labels[x.result]||x.result||'—')}</strong>${x.priority?' · '+userText(x.priority):''}${x.note?'<br><small>'+userText(x.note)+'</small>':''}</span></div>`).join('')+'</div><p class="nr-result-meta">Самозвіт користувача; не ground truth і не доказ точності прогнозу.</p>'}
   function restorePlanDraft(){const form=document.getElementById('nrPlanForm');if(!form||form.dataset.restored)return;form.dataset.restored='true';try{const saved=JSON.parse(localStorage.getItem('gindex_day_plan_v1')||'null');if(saved?.date!==todayKey())return;for(const key of ['priority','contact','time','category','note']){const field=form.elements[key];if(!field||typeof saved[key]!=='string')continue;if(key==='category'&&![...field.options].some(o=>o.value===saved[key])){const item=CATS.find(c=>c[0]===saved[key]);if(item)field.add(new Option(item[1],item[0]));}field.value=saved[key];}}catch(e){window.NRDiagnostics?.record('ui.plan_restore','recoverable');}}
-  function enhanceFunctionalRoutes(){restorePlanDraft();renderProfileResult();renderPlanResult();renderOutcomeHistory();renderMatchResult();renderDailyReport();renderForecastJournal();const planMeta=document.querySelector('#nrPlanGuard .nr-result-meta');if(planMeta)planMeta.textContent='План допомагає діяти в межах канонічного висновку дня і не створює нового прогнозу.';const reportMeta=document.querySelector('#nrDailyReportPreview .nr-result-meta');if(reportMeta)reportMeta.textContent='Звіт повторює рішення «Сьогодні» і не створює іншого прогнозу.'}
+  function enhanceFunctionalRoutes(){if(typeof escapeHtml!=='function')return;restorePlanDraft();renderProfileResult();renderPlanResult();renderOutcomeHistory();renderMatchResult();renderDailyReport();renderForecastJournal();const planMeta=document.querySelector('#nrPlanGuard .nr-result-meta');if(planMeta)planMeta.textContent='План допомагає діяти в межах канонічного висновку дня і не створює нового прогнозу.';const reportMeta=document.querySelector('#nrDailyReportPreview .nr-result-meta');if(reportMeta)reportMeta.textContent='Звіт повторює рішення «Сьогодні» і не створює іншого прогнозу.'}
   // v113 forecast journal UI (reports route): count, chain check, outcome entry, export.
   // v122: archive UI state survives re-renders (the journal re-renders on every feed refresh).
   let _journalArchiveSha=null,_journalArchiveOpen=false;
@@ -132,8 +139,8 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   }
   window.addEventListener('nr:journal-updated',()=>{if(document.getElementById('nrForecastJournal'))renderForecastJournal()});
   function calendarStateLabel(g){return g>=1?'сприятливий фон':g<=-1?'обережний режим':'нейтральний фон'}
-  function expertDecisionForDate(ds){const row=Array.isArray(window._expertDecisionRegistry?.rows)?window._expertDecisionRegistry.rows.find(x=>x.date===ds):null;const score=_strictDayScore(row?.decision_score),displayText=window._expertDisplayText?.[ds],displayRow=displayText?{...row,headline_text:displayText}:row;return row?.decision_source==='verified_expert_pdf'&&Number.isFinite(score)?{row:displayRow,score}:null}
-  function resolveDateLayers(d){const expert=expertDecisionForDate(d?.ds),rawValue=_finiteFormulaNumber(d?.G),raw=Number.isFinite(rawValue)?Math.max(-3,Math.min(3,rawValue)):NaN;return{ds:d?.ds||'',expert,raw,rawValue,primary:Number.isFinite(expert?.score)?expert.score:NaN}}
+  function expertDecisionForDate(ds){const row=Array.isArray(window._expertDecisionRegistry?.rows)?window._expertDecisionRegistry.rows.find(x=>x.date===ds):null;if(row?.decision_source!=='verified_expert_pdf')return null;const score=_strictDayScore(row.decision_score),displayText=window._expertDisplayText?.[ds],displayRow=displayText?{...row,headline_text:displayText}:row;return Number.isFinite(score)?{row:displayRow,score}:null}
+  function resolveDateLayers(d){const expert=expertDecisionForDate(d?.ds),rawValue=d?.G==null?NaN:_finiteFormulaNumber(d.G),raw=Number.isFinite(rawValue)?Math.max(-3,Math.min(3,rawValue)):NaN;return{ds:d?.ds||'',expert,raw,rawValue,primary:Number.isFinite(expert?.score)?expert.score:NaN}}
   function advisoryPresentation(signal){
     const available=!!signal?.decisionAvailable&&Number.isFinite(Number(signal?.decisionScore));
     if(!available)return{available:false,opKey:null,bucket:'none',className:'state-none',coverState:'none',symbol:'—',label:'Без рішення',title:'Рішення дня недоступне',summary:'Надійного рішення зараз немає. Фонові дані не перетворюються на дозвіл для дії.',do:'Оновити дані й дочекатися підтвердженого рішення.',avoid:'Не трактувати окреме джерело як самостійну команду.'};
@@ -205,7 +212,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     independent:()=>renderIndependentForecasts(), cover:()=>renderCompetitiveCover()
   }});
   function operationalForDate(d){return _productQueue.resolve(d);}
-  function requestProductRender(...parts){return _productQueue.request(...parts);}
+  function requestProductRender(...parts){if(typeof _strictDayScore==='function')return _productQueue.request(...parts);}
   window.requestProductRender=requestProductRender;
   // END product render queue
   window.fp455OperationalForDate=operationalForDate;
@@ -453,6 +460,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     return panchGuideRequest;
   }
   async function renderPanchGuide(){
+    if(typeof escapeHtml!=='function')return;
     const box=document.getElementById('nrPanchNow');if(!box)return;
     const guide=document.getElementById('nrPanchGuide'),practice=guide?.querySelector('.nr-panch-practice')?.closest('section');
     let help=guide?.querySelector('[data-panch-help]');if(practice&&!help){help=document.createElement('details');help.className='nr-panch-section';help.dataset.panchHelp='';help.append(document.createElement('summary'));practice.before(help);help.append(practice);for(const e of guide.querySelectorAll(':scope > .nr-panch-boundary,:scope > .nr-panch-actions'))help.append(e);}
@@ -630,6 +638,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   window.fp457LoadCanonicalSnapshot=loadCanonicalSnapshot;
   window.fp463LoadCanonicalSnapshot=loadCanonicalSnapshot;
   function renderCompetitiveCover(){
+    if(typeof _strictDayScore!=='function')return;
     const cover=document.getElementById('nrCover');if(!cover)return;
     const text=id=>document.getElementById(id)?.textContent?.replace(/\s+/g,' ').trim()||'';
     const ui=window.__uiState||{};
