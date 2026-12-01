@@ -228,9 +228,13 @@
    const dayButton=document.createElement('button');dayButton.type='button';dayButton.dataset.hourlyDayStrip='';dayButton.className='sr-ds-shortcut';
    dayButton.addEventListener('click',()=>{
     const forecast=document.querySelector('#nrRoute-forecast [data-overview="forecast"]');
-    if(receivedHourly?.panel===panel && performance.now()-receivedHourly.received<15000){
-     const host=document.querySelector('#nrRoute-forecast [data-day-strip]');
-     if(host)stripHandoffs.set(host,receivedHourly);
+    // The destination section exists before the strip is created on its first visit.
+    const destination=forecast?.closest('#nrRoute-forecast');
+    if(destination){
+     stripHandoffs.delete(destination);
+     if(receivedHourly?.panel===panel && performance.now()-receivedHourly.received<15000){
+      stripHandoffs.set(destination,receivedHourly);
+     }
     }
     root.dispatchEvent(new Event('sr:prepare-live-sky'));
     if(forecast)forecast.dataset.forecastCount='1';
@@ -636,6 +640,9 @@
   if(!active||!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;
   const w=stripCopy(),loc=stripPlace(),lang=root.NRLocale?.language||'uk',locale=root.NRLocale?.locale||'uk-UA';
   const key=[ds,loc.lat,loc.lon,loc.zone,lang,natalRev].join('|');host.dataset.stripDs=ds;
+  const destination=host.closest('#nrRoute-forecast');
+  const handoff=stripHandoffs.get(destination);
+  stripHandoffs.delete(destination);
   const age=Date.now()-Number(host.dataset.stripAt||0);
   if(host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000)))return;
   root.dispatchEvent(new Event('sr:prepare-live-sky'));
@@ -644,8 +651,6 @@
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   const sourceRequest=++hourlySourceRequest;
-  const handoff=stripHandoffs.get(host);
-  stripHandoffs.delete(host);
   const kpPromise=stripKp(handoff&&performance.now()-handoff.received<15000?handoff.verified:null);
   const panchPromise=stripPanchanga(ds,loc);
   const {start,end}=civilBounds(ds,loc.zone);
