@@ -246,9 +246,15 @@ function positionFirstSky(hero,large){
  const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
  if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
 }
+let skyTextFrame=0;
 const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
- const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
- if(hero && !firstSky.hidden && firstSky.hasAttribute('data-large-text')!==large)positionFirstSky(hero,large);
+ if(skyTextFrame)return;
+ // Repositioning changes the observed box. Apply it outside ResizeObserver delivery.
+ skyTextFrame=requestAnimationFrame(()=>{
+  skyTextFrame=0;
+  const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
+  if(hero && !firstSky.hidden && firstSky.hasAttribute('data-large-text')!==large)positionFirstSky(hero,large);
+ });
 }):null;
 function renderFirstSky(s,orbit,x,y){
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');

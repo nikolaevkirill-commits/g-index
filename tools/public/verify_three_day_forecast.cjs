@@ -198,6 +198,34 @@ async function checkDelayedCore(browser,base,place){
   console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
  }finally{release();await context.close();}
 }
+async function checkDynamicTextScale(browser,base){
+ const {p,context}=await setup(browser,base,{width:320,height:741,mode:'fallback',hourlyState:'fresh',
+  place:{cityId:'kyiv',lat:50.4501,lon:30.5234,zone:'Europe/Kyiv',saved_at:new Date(at).toISOString()}});
+ try{
+  const preview=p.locator('#nrRoute-today .sr-p0-sky-preview:not([hidden])');
+  await preview.locator('button[data-at]').waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await p.evaluate(()=>{
+   window.resizeDeliveryErrors=[];
+   addEventListener('error',event=>{
+    if(event.message?.startsWith('ResizeObserver loop'))window.resizeDeliveryErrors.push(event.message);
+   });
+  });
+  for(const size of [32,16]){
+   await p.evaluate(px=>{document.documentElement.style.fontSize=px+'px';},size);
+   await p.waitForFunction(large=>document.querySelector('.sr-p0-sky-preview:not([hidden])')?.hasAttribute('data-large-text')===large,size===32);
+   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.deepEqual(await p.evaluate(()=>window.resizeDeliveryErrors),[],'font reflow must not re-enter ResizeObserver delivery');
+   assert.equal(await p.locator('#__errOverlay').isVisible(),false,'font changes must leave the first screen free of diagnostic overlays');
+   assert(await preview.evaluate(el=>{
+    const nav=document.getElementById('mobileNav');
+    return el.getBoundingClientRect().bottom<=Math.min(innerHeight,nav.getBoundingClientRect().top);
+   }),'solar chart must fit above bottom navigation after font changes');
+  }
+  console.log('PASS dynamic text scale 100%→200%→100% without diagnostic overlays');
+ }finally{await context.close();}
+}
+
 async function checkHourlyViewport(browser,base,width,height,large,touch){
  let release;
  const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
@@ -460,7 +488,12 @@ async function checkFirstArchiveHandoff(browser,base){
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
+  if(process.argv.includes('--text-scale-only')){
+   await checkDynamicTextScale(browser,base);
+   return;
+  }
   if(!process.argv.some(value=>['--redraw-only','--handoff-only','--remount-only'].includes(value))){
+   await checkDynamicTextScale(browser,base);
    for(const [width,height] of [[320,741],[390,844]])for(const large of [false,true])for(const touch of [false,true])
     await checkHourlyViewport(browser,base,width,height,large,touch);
    if(process.argv.includes('--viewport-only'))return;
