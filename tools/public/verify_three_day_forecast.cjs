@@ -233,7 +233,8 @@ async function checkHourlyViewport(browser,base,width,height,large,touch){
 
 async function checkStripRedraw(browser,base,scenario){
  const remount=scenario.startsWith('remount-');
- const focusOn=scenario.replace(/^remount-/,'');
+ const delayed=scenario==='remount-delayed-tap';
+ const focusOn=delayed?'tap':scenario.replace(/^remount-/,'');
  const {p,context}=await setup(browser,base,{hourlyState:'fresh',mode:'fallback'});
  let releaseKp;
  const gate=new Promise(resolve=>{releaseKp=resolve;});
@@ -295,6 +296,19 @@ async function checkStripRedraw(browser,base,scenario){
    await target.scrollIntoViewIfNeeded();
    const session=await context.newCDPSession(p),rect=await target.boundingBox();
    const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+   if(delayed)await p.evaluate(()=>{
+    const defer=e=>{
+     const button=e.target.closest('#focus-fixture [data-strip-sky]');
+     if(!button)return;
+     window.removeEventListener('click',defer,true);
+     e.stopImmediatePropagation();
+     setTimeout(()=>{
+      window.__deferredClickTargetAlive=button.isConnected;
+      button.click();
+     },90);
+    };
+    window.addEventListener('click',defer,true);
+   });
    if(focusOn==='outside'){await p.mouse.move(point.x,point.y);await p.mouse.down();}
    else await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
    if(remount){
@@ -314,6 +328,7 @@ async function checkStripRedraw(browser,base,scenario){
     const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
     await clock.waitFor();
     assert.equal(await clock.getAttribute('datetime'),at);
+    if(delayed)assert.equal(await p.evaluate(()=>window.__deferredClickTargetAlive),true);
    }else assert.equal(await p.locator('#nrRoute-panch.active').count(),0);
    console.log('PASS strip redraw: '+scenario);return;
   }
@@ -452,7 +467,7 @@ async function checkFirstArchiveHandoff(browser,base){
   }
   if(!process.argv.includes('--delayed-core-only')){
    if(!process.argv.includes('--handoff-only')){
-    for(const control of (process.argv.includes('--remount-only')?['remount-upcoming','remount-past','remount-summary','remount-tap','remount-cancel']:['upcoming','past','summary','external','tap','cancel','route','outside','remount-upcoming','remount-past','remount-summary','remount-tap','remount-cancel']))await checkStripRedraw(browser,base,control);
+    for(const control of (process.argv.includes('--remount-only')?['remount-upcoming','remount-past','remount-summary','remount-tap','remount-delayed-tap','remount-cancel']:['upcoming','past','summary','external','tap','cancel','route','outside','remount-upcoming','remount-past','remount-summary','remount-tap','remount-delayed-tap','remount-cancel']))await checkStripRedraw(browser,base,control);
     if(process.argv.some(value=>['--redraw-only','--remount-only'].includes(value)))return;
    }
    await checkFirstArchiveHandoff(browser,base);

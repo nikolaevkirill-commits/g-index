@@ -745,14 +745,16 @@
   const skyNotes=blocks.map(b=>root.NRForecastDayTimeline?.skyNotes(loc,(b.from+b.to)/2)||[]);
   const light=blocks.map(b=>sunLight(loc,(b.from+b.to)/2));
   list.addEventListener('pointerdown',event=>{
-   if(!event.isPrimary||event.button!==0||!event.target.closest('[data-strip-sky]'))return;
+   const button=event.target.closest('[data-strip-sky]');
+   if(!event.isPrimary||event.button!==0||!button)return;
    if(stripGestures.has(host))return;
    const listeners=new AbortController(),gesture={};
+   let releaseTimer;
    const route=host.closest('.nr-route');
    const active=()=>host.isConnected&&!host.hidden&&(!route||route.classList.contains('active'));
    const observeRoute=new MutationObserver(()=>{if(!active())finish();});
    const finish=()=>{
-    listeners.abort();observeRoute.disconnect();
+    listeners.abort();observeRoute.disconnect();clearTimeout(releaseTimer);
     if(stripGestures.get(host)!==gesture)return;
     stripGestures.delete(host);
     if(gesture.remount&&active())gesture.remount();
@@ -763,12 +765,18 @@
    observeRoute.observe(host,{attributes:true,attributeFilter:['hidden']});
    const end=e=>{
     if(e.pointerId!==event.pointerId)return;
-    // A successful native tap dispatches click after pointerup. Keep its target
-    // alive for that dispatch. The next frame also settles a release elsewhere.
-    if(e.type==='pointercancel')finish();else root.requestAnimationFrame(finish);
+    if(e.type==='pointercancel'||!button.contains(e.target)){finish();return;}
+    // Touch compatibility clicks can arrive after the next animation frame.
+    // A release without a click must still allow the queued update to finish.
+    releaseTimer=setTimeout(finish,400);
    };
    const on=(target,name,fn)=>target.addEventListener(name,fn,{capture:true,signal:listeners.signal});
    on(root,'pointerup',end);on(root,'pointercancel',end);
+   on(root,'click',e=>{
+    if(releaseTimer===undefined||!button.contains(e.target))return;
+    clearTimeout(releaseTimer);
+    releaseTimer=setTimeout(finish,0);
+   });
    on(root,'blur',e=>{if(e.target===root)finish();});on(root,'pagehide',finish);
    on(document,'visibilitychange',()=>{if(document.hidden)finish();});
   });
