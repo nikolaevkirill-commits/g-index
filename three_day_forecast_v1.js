@@ -8,10 +8,10 @@
  const STATES=['observed','estimated','predicted'];
  const RIKTA=new Set([4,9,14,19,24,29]);
  const copy={
-  uk:{tab:'3 дні',choose:'Оберіть день',score:'Власний бал',method:'2 − максимум Kp серед інтервалів, що починаються цієї доби; шкала від −3 до +2',peak:'Найвищий Kp',calm:'Найнижчий Kp',deviceClock:'Перевірте дату й час на пристрої',kp:'NOAA · кожні 3 години',status:'Час оновлення NOAA',live:'Отримано з NOAA',cached:'Збережена копія NOAA',offline:'Офлайн',stale:'Дані NOAA застаріли',missing:'Актуальні дані NOAA недоступні',loading:'Оновлюємо NOAA…',refresh:'Оновити NOAA',noValue:'Немає даних',observed:'Спостереження',estimated:'Попередня оцінка',predicted:'Прогноз',clock:'Місцевий час',partial:'Для бала потрібні всі інтервали, що починаються цієї доби.',horizon:'NOAA ще не опублікував прогноз до кінця цієї доби. Бал з’явиться, коли NOAA продовжить прогноз.',beyond:'Поза поточним прогнозом NOAA',advice:'Календарні застереження',adviceScope:'Для відповідних нових справ за традицією. Окремо від бала.',clear:'Рікти та Санкранті на цю дату немає.',calendarMissing:'Календарні інтервали недоступні.',rikta:'Рікта',sankranti:'Санкранті'},
-  en:{tab:'3 days',choose:'Choose a day',score:'Our score',method:'2 − maximum Kp among intervals starting on this local date; scale −3 to +2',peak:'Highest Kp',calm:'Lowest Kp',deviceClock:'Check the date and time on this device',kp:'NOAA · every 3 hours',status:'NOAA update time',live:'Retrieved from NOAA',cached:'Saved NOAA copy',offline:'Offline',stale:'NOAA data are out of date',missing:'Current NOAA data are unavailable',loading:'Updating NOAA…',refresh:'Refresh NOAA',noValue:'No data',observed:'Observed',estimated:'Preliminary estimate',predicted:'Forecast',clock:'Local time',partial:'The score requires all intervals starting on this local date.',horizon:'NOAA has not yet published a forecast through the end of this day. The score will appear once NOAA extends the forecast.',beyond:'Beyond the current NOAA forecast',advice:'Calendar cautions',adviceScope:'For relevant new undertakings in the tradition. Separate from the score.',clear:'No Rikta or Sankranti on this date.',calendarMissing:'Calendar intervals are unavailable.',rikta:'Rikta',sankranti:'Sankranti'},
-  es:{tab:'3 días',choose:'Elige un día',score:'Nuestra puntuación',method:'2 − Kp máximo entre los intervalos que empiezan en esta fecha local; escala de −3 a +2',peak:'Kp más alto',calm:'Kp más bajo',deviceClock:'Comprueba la fecha y la hora del dispositivo',kp:'NOAA · cada 3 horas',status:'Actualización de NOAA',live:'Datos de NOAA',cached:'Copia guardada de NOAA',offline:'Sin conexión',stale:'Datos NOAA desactualizados',missing:'Sin datos recientes de NOAA',loading:'Actualizando NOAA…',refresh:'Actualizar NOAA',noValue:'Sin datos',observed:'Observación',estimated:'Estimación preliminar',predicted:'Pronóstico',clock:'Hora local',partial:'La puntuación requiere todos los intervalos que empiezan en esta fecha local.',horizon:'NOAA aún no ha publicado el pronóstico hasta el final de este día. La puntuación aparecerá cuando NOAA amplíe el pronóstico.',beyond:'Fuera del pronóstico actual de NOAA',advice:'Avisos del calendario',adviceScope:'Para nuevos comienzos según la tradición. Fuera de la puntuación.',clear:'Sin Rikta ni Sankranti en esta fecha.',calendarMissing:'Intervalos del calendario no disponibles.',rikta:'Rikta',sankranti:'Sankranti'},
-  fr:{tab:'3 jours',choose:'Choisir un jour',score:'Notre note',method:'2 − Kp maximal parmi les intervalles qui commencent à cette date locale ; échelle de −3 à +2',peak:'Kp le plus élevé',calm:'Kp le plus bas',deviceClock:'Vérifiez l’heure et la date de l’appareil',kp:'NOAA · toutes les 3 heures',status:'Mise à jour NOAA',live:'Données de NOAA',cached:'Copie NOAA enregistrée',offline:'Hors ligne',stale:'Données NOAA périmées',missing:'Données NOAA à jour indisponibles',loading:'Mise à jour NOAA…',refresh:'Actualiser NOAA',noValue:'Pas de données',observed:'Observation',estimated:'Estimation préliminaire',predicted:'Prévision',clock:'Heure locale',partial:'La note exige tous les intervalles qui commencent à cette date locale.',horizon:'NOAA n’a pas encore publié de prévision jusqu’à la fin de cette journée. La note apparaîtra quand NOAA prolongera la prévision.',beyond:'Au-delà de la prévision NOAA actuelle',advice:'Avis du calendrier',adviceScope:'Pour les nouveaux projets selon la tradition. En dehors de la note.',clear:'Aucun Rikta ni Sankranti à cette date.',calendarMissing:'Intervalles du calendrier indisponibles.',rikta:'Rikta',sankranti:'Sankranti'}
+  uk:{tab:'3 дні',choose:'Оберіть день',activity:'Геомагнітна активність',coverage:'Інтервали NOAA, що починаються в цю місцеву добу.',peak:'Найвищий Kp',calm:'Найнижчий Kp',deviceClock:'Перевірте дату й час на пристрої',kp:'NOAA · кожні 3 години',status:'Час оновлення NOAA',live:'Отримано з NOAA',cached:'Збережена копія NOAA',offline:'Офлайн',stale:'Дані NOAA застаріли',missing:'Актуальні дані NOAA недоступні',loading:'Оновлюємо NOAA…',refresh:'Оновити NOAA',noValue:'Немає даних',observed:'Спостереження',estimated:'Попередня оцінка',predicted:'Прогноз',clock:'Місцевий час',partial:'Частина інтервалів NOAA недоступна.',horizon:'NOAA ще не опублікував прогноз для наступних інтервалів.',beyond:'Поза поточним прогнозом NOAA',advice:'Календарні застереження',adviceScope:'Для нових справ за календарною традицією.',clear:'Рікти та Санкранті на цю дату немає.',calendarMissing:'Календарні інтервали недоступні.',rikta:'Рікта',sankranti:'Санкранті'},
+  en:{tab:'3 days',choose:'Choose a day',activity:'Geomagnetic activity',coverage:'NOAA intervals that start on this local date.',peak:'Highest Kp',calm:'Lowest Kp',deviceClock:'Check the date and time on this device',kp:'NOAA · every 3 hours',status:'NOAA update time',live:'Retrieved from NOAA',cached:'Saved NOAA copy',offline:'Offline',stale:'NOAA data are out of date',missing:'Current NOAA data are unavailable',loading:'Updating NOAA…',refresh:'Refresh NOAA',noValue:'No data',observed:'Observed',estimated:'Preliminary estimate',predicted:'Forecast',clock:'Local time',partial:'Some NOAA intervals are unavailable.',horizon:'NOAA has yet to publish forecasts for the remaining intervals.',beyond:'Beyond the current NOAA forecast',advice:'Calendar cautions',adviceScope:'For new undertakings in the calendar tradition.',clear:'No Rikta or Sankranti on this date.',calendarMissing:'Calendar intervals are unavailable.',rikta:'Rikta',sankranti:'Sankranti'},
+  es:{tab:'3 días',choose:'Elige un día',activity:'Actividad geomagnética',coverage:'Intervalos de NOAA que empiezan en esta fecha local.',peak:'Kp más alto',calm:'Kp más bajo',deviceClock:'Comprueba la fecha y la hora del dispositivo',kp:'NOAA · cada 3 horas',status:'Actualización de NOAA',live:'Datos de NOAA',cached:'Copia guardada de NOAA',offline:'Sin conexión',stale:'Datos NOAA desactualizados',missing:'Sin datos recientes de NOAA',loading:'Actualizando NOAA…',refresh:'Actualizar NOAA',noValue:'Sin datos',observed:'Observación',estimated:'Estimación preliminar',predicted:'Pronóstico',clock:'Hora local',partial:'Algunos intervalos de NOAA no están disponibles.',horizon:'NOAA aún no ha publicado el pronóstico para los intervalos restantes.',beyond:'Fuera del pronóstico actual de NOAA',advice:'Avisos del calendario',adviceScope:'Para nuevos comienzos según la tradición del calendario.',clear:'Sin Rikta ni Sankranti en esta fecha.',calendarMissing:'Intervalos del calendario no disponibles.',rikta:'Rikta',sankranti:'Sankranti'},
+  fr:{tab:'3 jours',choose:'Choisir un jour',activity:'Activité géomagnétique',coverage:'Intervalles de la NOAA qui commencent à cette date locale.',peak:'Kp le plus élevé',calm:'Kp le plus bas',deviceClock:'Vérifiez l’heure et la date de l’appareil',kp:'NOAA · toutes les 3 heures',status:'Mise à jour NOAA',live:'Données de NOAA',cached:'Copie NOAA enregistrée',offline:'Hors ligne',stale:'Données NOAA périmées',missing:'Données NOAA à jour indisponibles',loading:'Mise à jour NOAA…',refresh:'Actualiser NOAA',noValue:'Pas de données',observed:'Observation',estimated:'Estimation préliminaire',predicted:'Prévision',clock:'Heure locale',partial:'Certains intervalles de la NOAA sont indisponibles.',horizon:'La NOAA n’a pas encore publié de prévision pour les intervalles restants.',beyond:'Au-delà de la prévision NOAA actuelle',advice:'Avis du calendrier',adviceScope:'Pour les nouveaux projets selon la tradition du calendrier.',clear:'Aucun Rikta ni Sankranti à cette date.',calendarMissing:'Intervalles du calendrier indisponibles.',rikta:'Rikta',sankranti:'Sankranti'}
  };
  const words=()=>copy[root.NRLocale?.language]||copy.uk;
  const dayKey=(ms,zone)=>root.NRCivilTime.dayKey(ms,zone);
@@ -46,9 +46,12 @@
   }
   return rows;
  }
- function score(rows){
-  if(!rows.length||rows.some(r=>r.kp===null))return null;
-  return Math.max(-3,Math.min(3,Math.trunc(2-Math.max(...rows.map(r=>r.kp)))))||0;
+ function extrema(rows){
+  const available=rows.filter(row=>row.kp!==null);
+  if(!available.length)return null;
+  const peak=available.reduce((a,b)=>b.kp>a.kp?b:a);
+  const calm=available.reduce((a,b)=>b.kp<a.kp?b:a);
+  return {peak,calm};
  }
 
  let pending=null, reading=null, lastAttempt=-Infinity, problem=false, restored=false, skewed=false;
@@ -373,10 +376,9 @@
   const localRange=(start,end)=>dayKey(start,zone)===dayKey(end,zone)
    ?clock.format(start)+'–'+clock.format(end):stamp.format(start)+' → '+stamp.format(end);
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
-  const formatScore=value=>value===null?'—':value>0?'+'+value:String(value).replace('-','−');
   const ready=reading&&reading.validThrough>=now, slots=ready?reading.slots:null;
   const rowsByDay=new Map(days.map(day=>[day,daySlots(day,zone,slots)]));
-  const dayRows=rowsByDay.get(selected), value=score(dayRows);
+  const dayRows=rowsByDay.get(selected), range=extrema(dayRows);
   const rowCount=dayRows.filter(r=>r.kp!==null).length;
   // Distinguish «NOAA has not issued these hours yet» from a gap in the data.
   const horizon=slots?Math.max(...slots.keys()):Infinity, empty=dayRows.filter(r=>r.kp===null);
@@ -385,18 +387,16 @@
   intro.append(node('small','',w.clock+' · '+zone));
   const choices=node('div','sr-3d-choices');choices.setAttribute('role','group');choices.setAttribute('aria-label',w.choose);
   for(const day of days){
-   const s=score(rowsByDay.get(day)), choice=node('button','sr-3d-choice');
+   const choice=node('button','sr-3d-choice',dateFmt.format(dayAnchor(day)));
    choice.type='button';choice.dataset.control=day;choice.setAttribute('aria-pressed',String(day===selected));
-   choice.setAttribute('aria-label',dateFmt.format(dayAnchor(day))+' · '+w.score+' '+(s===null?w.noValue:formatScore(s)));
-   choice.append(node('span','',dateFmt.format(dayAnchor(day))),node('b','',formatScore(s)));
    choice.onclick=()=>{panel.dataset.day=day;render(panel);};
    choices.append(choice);
   }
-  const summary=node('section','sr-3d-score');
-  summary.append(node('h3','',w.score),node('strong','',formatScore(value)),node('small','',value!==null?w.method:beyond?w.horizon:w.partial));
-  if(value!==null){
-   // Name the interval that sets the score and the quietest one of the day.
-   const peak=dayRows.reduce((a,b)=>b.kp>a.kp?b:a), calm=dayRows.reduce((a,b)=>b.kp<a.kp?b:a);
+  const summary=node('section','sr-3d-activity');
+  const coverage=empty.length===0?w.coverage:beyond?w.horizon:rowCount?w.partial:w.noValue;
+  summary.append(node('h3','',w.activity),node('strong','',range?'Kp '+number.format(range.peak.kp):'—'),node('small','',coverage));
+  if(range){
+   const {peak,calm}=range;
    const span=(label,row)=>label+' '+number.format(row.kp)+' · '+localRange(row.start,row.start+SLOT);
    const extremes=node('small','',span(w.peak,peak)+(calm.kp<peak.kp?'. '+span(w.calm,calm):''));
    extremes.dataset.extremes='';
@@ -970,7 +970,7 @@
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
   panchPromise.then(v=>{panch=v;},()=>{panch={error:true};}).then(updateRows);
  }
- const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountHourlySource,mountDayStrip});
+ const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,extrema,hourlyOutlook,archivedDayIntervals,mountHourly,mountHourlySource,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
  root.NRThreeDayForecast=api;
 })(globalThis);

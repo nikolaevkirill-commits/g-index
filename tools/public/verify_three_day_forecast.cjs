@@ -21,12 +21,13 @@ const fixture=process.env.NR3D_FIXTURE?JSON.parse(fs.readFileSync(process.env.NR
   noaa_scale:[15,16].includes(i)?'G1':null,
  }));
 const data=model.parse(fixture);
-assert.deepEqual(days.map(d=>model.score(model.daySlots(d,'Europe/Kyiv',data))),[-1,-2,-2]);
+assert.deepEqual(days.map(d=>model.extrema(model.daySlots(d,'Europe/Kyiv',data)).peak.kp),[3.67,4.67,4.67]);
 const g1=Date.parse('2026-11-17T21:00:00Z'),other=Date.parse('2026-11-18T00:00:00Z');
 assert.equal(data.get(g1).scale,'G1');assert.equal(data.get(other).scale,'G1');
 const conflict=fixture.find(r=>Date.parse(r.time_tag+'Z')===g1);
 assert.equal(model.parse([...fixture,{...conflict,kp:2}]).has(g1),false);
-assert.equal(model.score(model.daySlots(days[1],'Europe/Kyiv',new Map())),null);
+assert.equal(model.extrema(model.daySlots(days[1],'Europe/Kyiv',new Map())),null);
+assert.equal(model.extrema([{kp:null},{kp:4.67},{kp:2}]).peak.kp,4.67);
 assert.equal(model.daySlots(days[1],'America/New_York',data).find(r=>r.start===g1).scale,'G1');
 assert.equal(model.daySlots('2026-10-25','Europe/Kyiv',data).length,9);
 assert.equal(model.daySlots('2026-03-29','Europe/Kyiv',data).length,7);
@@ -518,12 +519,18 @@ async function checkFirstArchiveHandoff(browser,base){
    assert(!/спокійне весь день/i.test(await strip.locator('.sr-ds-summary').innerText()));
    await context.close();
   }
-  for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en']]){
+  for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en'],[390,'es'],[390,'fr']]){
    const t=await setup(browser,base,{width,lang}),{p,panel}=t;
    await p.waitForFunction(selector=>document.querySelector(selector)?.dataset.validSlots==='8',active+panelSelector);
-   assert.equal(await panel.locator('.sr-3d-score strong').innerText(),'−1');
+   assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 3[,.]67$/);
+   assert.equal(await panel.locator('.sr-3d-score, .sr-3d-choices button b').count(),0);
+   assert.equal(await panel.locator('.sr-3d-choices button[aria-label]').count(),0);
+   assert.equal(await panel.locator('.sr-3d-activity h3').innerText(),({uk:'Геомагнітна активність',en:'Geomagnetic activity',es:'Actividad geomagnética',fr:'Activité géomagnétique'})[lang]);
    const captions=await p.locator(active+'[data-p0-forecast-tabs] button').allTextContents();
-   assert.deepEqual(captions,lang==='uk'?['День','3 дні','Тиждень','27 днів']:['Day','3 days','Week','27 days']);
+   assert.deepEqual(captions,({
+    uk:['День','3 дні','Тиждень','27 днів'],en:['Day','3 days','Week','27 days'],
+    es:['Día','3 días','Semana','27 días'],fr:['Jour','3 jours','Semaine','27 jours']
+   })[lang]);
    assert.equal(await panel.locator('.sr-3d-slots li').count(),8);
    if(width===320){
     await p.evaluate(()=>{
@@ -560,7 +567,7 @@ async function checkFirstArchiveHandoff(browser,base){
    await panel.locator('[data-control="'+days[1]+'"]').press('Enter');
    assert.equal(await panel.getAttribute('data-day'),days[1]);
    assert.equal(await p.evaluate(()=>document.activeElement.dataset.control),days[1]);
-   assert.equal(await panel.locator('.sr-3d-score strong').innerText(),'−2');
+   assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 4[,.]67$/);
    const cross=panel.locator('[data-storm="G1"]');
    assert.equal(await cross.count(),1);
    assert.match(await cross.innerText(),/23:00.*02:00.*4[,.]67/s);
@@ -568,7 +575,7 @@ async function checkFirstArchiveHandoff(browser,base){
     await cross.screenshot({path:path.join(process.env.NR3D_EVIDENCE,'3days_17_cross_midnight_390.png')});
    await panel.locator('[data-control="'+days[2]+'"]').click();
    assert.equal(await panel.getAttribute('data-day'),days[2]);
-   assert.equal(await panel.locator('.sr-3d-score strong').innerText(),'−2');
+   assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 4[,.]67$/);
    assert.match(await panel.locator('[data-storm="G1"]').innerText(),/02:00.*05:00/s);
    assert.match(await panel.locator('.sr-3d-advice').innerText(),/02:35.*03:36/s);
    if(process.env.NR3D_EVIDENCE&&width===320&&lang==='uk')
@@ -595,7 +602,7 @@ async function checkFirstArchiveHandoff(browser,base){
     assert.match(await t.panel.locator('[data-storm="G1"]').first().innerText(),/16:00.*19:00/s);
    }else{
     assert.equal(await t.panel.getAttribute('data-valid-slots'),'0');
-    assert.equal(await t.panel.locator('.sr-3d-score strong').innerText(),'—');
+    assert.equal(await t.panel.locator('.sr-3d-activity strong').innerText(),'—');
     assert.match(await t.panel.locator('.sr-3d-status').innerText(),mode==='stale'?/застаріли/:/недоступні/);
     assert.match(await t.panel.locator('.sr-3d-advice').innerText(),/Санкранті/);
    }
@@ -618,12 +625,12 @@ async function checkFirstArchiveHandoff(browser,base){
    await saved.p.locator(active+tabSelector+'"3"]').click();
    await saved.p.waitForFunction(([s,text])=>document.querySelector(s)?.textContent.includes(text)&&
     document.querySelector(s+' [data-control=refresh]')?.getAttribute('aria-disabled')==='false',[selector,text]);
-   return saved.panel.locator('.sr-3d-score strong').innerText();
+   return saved.panel.locator('.sr-3d-activity strong').innerText();
   };
   // A direct NOAA response outranks the device copy at the same observation
   // hour, so a damaged or altered local record cannot hide current data.
   await revise();
-  assert.equal(await reopen('Отримано з NOAA'),'−1');
+  assert.equal(await reopen('Отримано з NOAA'),'Kp 3,67');
   assert.equal(await saved.p.evaluate(()=>JSON.parse(localStorage.getItem('skyrhythm_three_day_noaa_v1')).rows
    .find(row=>row.time_tag==='2026-11-16T21:00:00Z').kp),3.67);
   // The older verified archive cannot replace a newer saved issue.
@@ -635,7 +642,7 @@ async function checkFirstArchiveHandoff(browser,base){
   await saved.context.route(url=>url.href===NOAA,noNoaa);
   await saved.context.route(url=>url.pathname.endsWith('/noaa/receipts/cloud.json'),receipt);
   await saved.context.route(url=>url.pathname.endsWith('/noaa/bodies/'+digest+'.json'),archive);
-  assert.equal(await reopen('Збережена копія NOAA'),'−3');
+  assert.equal(await reopen('Збережена копія NOAA'),'Kp 5');
   // Another tab that saves a fresher copy updates this one without a reload.
   await saved.context.route(url=>url.pathname.endsWith('/noaa/receipts/cloud.json'),route=>route.abort());
   const other=await saved.context.newPage();
@@ -647,16 +654,16 @@ async function checkFirstArchiveHandoff(browser,base){
    snapshot.rows.find(row=>row.time_tag==='2026-11-16T21:00:00Z').kp=4;
    localStorage.setItem(key,JSON.stringify(snapshot));
   });
-  await saved.p.waitForFunction(s=>document.querySelector(s+' .sr-3d-score strong')?.textContent==='−2',selector);
+  await saved.p.waitForFunction(s=>document.querySelector(s+' .sr-3d-activity strong')?.textContent==='Kp 4',selector);
   await other.close();
-  assert.equal(await reopen('Збережена копія NOAA'),'−2');
+  assert.equal(await reopen('Збережена копія NOAA'),'Kp 4');
   assert.equal(await saved.panel.getAttribute('data-valid-slots'),'8');
   await saved.p.clock.setFixedTime(new Date(at+13*3600e3));
   await saved.p.reload({waitUntil:'load'});
   await saved.p.locator(active+tabSelector+'"3"]').click();
   await saved.p.waitForFunction(s=>document.querySelector(s)?.textContent.includes('застаріли'),selector);
   assert.equal(await saved.panel.getAttribute('data-valid-slots'),'0');
-  assert.equal(await saved.panel.locator('.sr-3d-score strong').innerText(),'—');
+  assert.equal(await saved.panel.locator('.sr-3d-activity strong').innerText(),'—');
   assert.deepEqual(saved.errors,[]);
   await saved.context.close();
   // A device clock far behind NOAA rejects every source; the status says why.
