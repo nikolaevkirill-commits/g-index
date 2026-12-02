@@ -56,4 +56,37 @@ test('Nishita must belong to the labeled evening and the following local morning
  }
 });
 
+test('multiple moonrises preserve the legacy first rise and expose different conclusions',()=>{
+ const y=clone(x);
+ y.days[0].moonrise=T('2028-01-01T01:00');
+ y.days[0].moonrises=[y.days[0].moonrise,T('2028-01-01T23:30')];
+ for(const id of ['panchangtime-sankashti','nava-sankashti','shastra-sankashti']){
+  const result=E.decide(y,id);
+  assert.equal(result.selected_date,null);
+  assert.equal(result.reason,'ambiguous_moonrise');
+  assert.equal(result.fallback_used,false);
+  assert.equal(result.publish_as_verified,false);
+  assert.deepEqual(result.days[0].moonrises,y.days[0].moonrises);
+  assert.equal(result.days[0].qualifies,null);
+ }
+ y.start=T('2028-01-01T00:00');
+ assert.equal(pt(y).selected_date,'2028-01-01');
+ y.days[0].moonrises.reverse();
+ assert.throws(()=>pt(y),/INVALID_MOONRISES/);
+});
+test('Nuuk live astronomy keeps the second moonrise in the same civil day',()=>{
+ global.window=global;
+ global.Astronomy=require('../../astronomy-engine-2.1.19.min.js');
+ require('../../panchanga_civil_adapter.js');
+ require('../../festival_astronomy_adapter_v1.js');
+ const place={date:'2027-07-21',lat:64.1835,lon:-51.7216,zone:'America/Nuuk'};
+ const input=global.SRFestivalAstronomy.build(place,'sankashti');
+ const row=input.days.find(d=>d.date===place.date);
+ assert.equal(row.moonrises.length,2);
+ assert.equal(row.moonrise,row.moonrises[0]);
+ assert.ok(row.moonrises[0]<input.start);
+ assert.ok(row.moonrises[1]>=input.start&&row.moonrises[1]<input.end);
+ assert.equal(pt(input).reason,'ambiguous_moonrise');
+ assert.equal(pt(input).selected_date,null);
+});
 const out=path.resolve(process.argv[2]);fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'UNIT.json'),JSON.stringify({status:'PASS',tests,scope:'software correctness, not traditional or forecast validity'},null,2));

@@ -1,7 +1,7 @@
 /* Pure research decisions. No score, calendar-authority, network or storage writes. */
 (function(root){'use strict';
 const NRCivilTime=root.NRCivilTime||(typeof require==='function'?require('./civil_time_v1.js'):null);
-const VERSION='festival-decision-1.0.3';
+const VERSION='festival-decision-1.0.4';
 const rules=Object.freeze({
  'shastra-sankashti':Object.freeze({rule_id:'shastra-sankashti',source_id:'shastra-sankashti-20261019',rule_version:'1.0.0',event:'sankashti',anchor:'moonrise',double:'unresolved',missing:'unresolved',url:'https://shastrapanchangam.com/en/sankashti/'}),
  'panchangtime-sankashti':Object.freeze({rule_id:'panchangtime-sankashti',source_id:'panchangtime-sankashti-20261019',rule_version:'1.0.0',event:'sankashti',anchor:'moonrise',double:'first',missing:'sunrise',url:'https://panchangtime.com/methodology/sankashti-chaturthi'}),
@@ -28,6 +28,8 @@ function valid(x){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||seen.has(d.date))throw Error('DUPLICATE_OR_INVALID_DAY');seen.add(d.date);
   const civilDate=new Date(d.date+'T12:00:00Z');if(!Number.isFinite(+civilDate)||civilDate.toISOString().slice(0,10)!==d.date)throw Error('INVALID_CIVIL_DATE');
   for(const k of ['sunrise','moonrise'])if(d[k]!==null&&(!Number.isFinite(d[k])||civil(d[k],x.place.zone)!==d.date))throw Error('ANCHOR_DATE_MISMATCH');
+  if(d.moonrises!==undefined&&(!Array.isArray(d.moonrises)||d.moonrises.length<2||d.moonrises[0]!==d.moonrise||
+     d.moonrises.some((ms,i)=>!Number.isFinite(ms)||civil(ms,x.place.zone)!==d.date||(i>0&&ms<=d.moonrises[i-1]))))throw Error('INVALID_MOONRISES');
   if(d.nishita!==null&&(!Array.isArray(d.nishita)||d.nishita.length!==2||!d.nishita.every(Number.isFinite)||d.nishita[1]<=d.nishita[0]))throw Error('INVALID_NISHITA');
  }
  for(const d of x.days){
@@ -47,10 +49,24 @@ function decide(input,rule_id,rule_version='1.0.0'){
  const days=x.days.sort((a,b)=>a.date.localeCompare(b.date)),inside=t=>t!==null&&x.start<=t&&t<x.end;
  const overlap=(a,b)=>Math.max(0,Math.min(x.end,b)-Math.max(x.start,a));
  const trace=days.map(d=>{const span=d.nishita;const cover=span?overlap(...span):null;return {...d,qualifies:r.anchor==='moonrise'?inside(d.moonrise):!!span&&(r.majority?cover>(span[1]-span[0])/2:cover>0),coverage_ms:r.anchor==='moonrise'?(d.moonrise===null?null:overlap(d.moonrise,d.moonrise+(r.ghatika_ms||1440000))):cover,anchor_minus_start_ms:r.anchor==='moonrise'?(d.moonrise===null?null:d.moonrise-x.start):(span?span[1]-x.start:null)};});
- let hits=trace.filter(d=>d.qualifies),selected=null,reason='single_anchor',fallback=false;
+ const hits=trace.filter(d=>d.qualifies);
+ let selected=null,reason='single_anchor',fallback=false;
+ if(r.anchor==='moonrise')for(const d of trace){
+  if(!d.moonrises)continue;
+  const eligibility=new Set(d.moonrises.map(inside));
+  if(eligibility.size>1||
+     (r.missing==='prior_moonrise'&&!hits.length&&d.moonrises[0]<x.start&&d.moonrises.at(-1)>=x.end)||
+     (r.double==='ghatika'&&d.qualifies&&hits.length>1&&new Set(d.moonrises.map(ms=>overlap(ms,ms+r.ghatika_ms))).size>1)){
+   d.moonrise_ambiguous=true;
+   d.qualifies=null;
+   d.coverage_ms=null;
+   d.anchor_minus_start_ms=null;
+  }
+ }
  // Missing anchors are not kshaya: a polar/missing event cannot silently trigger a date.
  const incomplete=trace.some(d=>d[r.anchor]===null);
- if(incomplete){reason='missing_anchor';}
+ if(trace.some(d=>d.moonrise_ambiguous)){reason='ambiguous_moonrise';}
+ else if(incomplete){reason='missing_anchor';}
  else if(hits.length===1)selected=hits[0].date;
  else if(hits.length>1){reason='vriddhi_'+r.double;
   if(r.double==='first')selected=hits[0].date;
