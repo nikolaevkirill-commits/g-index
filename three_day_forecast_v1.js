@@ -943,13 +943,15 @@
    summary.replaceChildren(...parts);
   };
   const sky=skyEvents(loc,start,end,w);
-  let kp=null,panch=null;
+  let kp=null,panch=null,drawnKp=kp,drawnPanch=panch;
   draw(kp,panch,sky);
   function updateRows(){
-   if(host.stripRequest!==request)return;
+   if(host.stripRequest!==request||(kp===drawnKp&&panch===drawnPanch))return;
    const gesture=stripGestures.get(host);
    if(gesture){gesture.dirty=true;return;}
+   // Both inputs can settle before either notification reaches this function.
    draw(kp,panch,sky);
+   drawnKp=kp;drawnPanch=panch;
    if(kp!==null&&panch!==null)host.dataset.stripState='ready';
   }
   kpPromise.then(value=>{
