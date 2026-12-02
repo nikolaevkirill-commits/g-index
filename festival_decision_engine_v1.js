@@ -1,7 +1,7 @@
 /* Pure research decisions. No score, calendar-authority, network or storage writes. */
 (function(root){'use strict';
 const NRCivilTime=root.NRCivilTime||(typeof require==='function'?require('./civil_time_v1.js'):null);
-const VERSION='festival-decision-1.0.2';
+const VERSION='festival-decision-1.0.3';
 const rules=Object.freeze({
  'shastra-sankashti':Object.freeze({rule_id:'shastra-sankashti',source_id:'shastra-sankashti-20261019',rule_version:'1.0.0',event:'sankashti',anchor:'moonrise',double:'unresolved',missing:'unresolved',url:'https://shastrapanchangam.com/en/sankashti/'}),
  'panchangtime-sankashti':Object.freeze({rule_id:'panchangtime-sankashti',source_id:'panchangtime-sankashti-20261019',rule_version:'1.0.0',event:'sankashti',anchor:'moonrise',double:'first',missing:'sunrise',url:'https://panchangtime.com/methodology/sankashti-chaturthi'}),
@@ -23,12 +23,22 @@ function valid(x){
  if(!Number.isFinite(x.start)||!Number.isFinite(x.end)||x.end<=x.start||!Array.isArray(x.days)||!x.days.length)throw Error('INVALID_INTERVAL');
  const expected=x.event==='sankashti'?19:29;if(x.tithi!==expected)throw Error('WRONG_TITHI');
  if(!x.astronomy?.engine||!x.astronomy?.convention)throw Error('MISSING_PROVENANCE');
- const seen=new Set();
+ const seen=new Set(),byDate=new Map(x.days.map(d=>[d.date,d]));
  for(const d of x.days){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||seen.has(d.date))throw Error('DUPLICATE_OR_INVALID_DAY');seen.add(d.date);
   const civilDate=new Date(d.date+'T12:00:00Z');if(!Number.isFinite(+civilDate)||civilDate.toISOString().slice(0,10)!==d.date)throw Error('INVALID_CIVIL_DATE');
   for(const k of ['sunrise','moonrise'])if(d[k]!==null&&(!Number.isFinite(d[k])||civil(d[k],x.place.zone)!==d.date))throw Error('ANCHOR_DATE_MISMATCH');
   if(d.nishita!==null&&(!Array.isArray(d.nishita)||d.nishita.length!==2||!d.nishita.every(Number.isFinite)||d.nishita[1]<=d.nishita[0]))throw Error('INVALID_NISHITA');
+ }
+ for(const d of x.days){
+  if(d.nishita===null)continue;
+  const [start,end]=d.nishita,nightEnd=new Date(d.date+'T12:00:00Z');
+  nightEnd.setUTCDate(nightEnd.getUTCDate()+1);
+  const nextDate=nightEnd.toISOString().slice(0,10),nextSunrise=byDate.get(nextDate)?.sunrise;
+  const belongsToNight=ms=>[d.date,nextDate].includes(civil(ms,x.place.zone));
+  // Nishita belongs to the night of the labeled sunset, possibly after midnight.
+  if(!belongsToNight(start)||!belongsToNight(end-1)||
+     (d.sunrise!==null&&start<d.sunrise)||(Number.isFinite(nextSunrise)&&end>nextSunrise))throw Error('NISHITA_DATE_MISMATCH');
  }
 }
 function decide(input,rule_id,rule_version='1.0.0'){
