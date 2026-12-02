@@ -257,6 +257,11 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
   margin:0; line-height:1.1; word-break:normal; hyphens:auto;
  }
  html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) .nr-dv-tone {order:1}
+ #nrRoute-today .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) [data-hourly-toggle] [data-hourly-label] {display:none}
+ #nrRoute-today .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) [data-hourly-toggle] [data-hourly-label-compact] {display:inline!important}
+ /* The neutral heading already communicates this tone. Keep any practical advice. */
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])):has(>.nr-o-verdict [data-score-tone=neutral]) > [data-day-verdict] > .nr-dv-tone,
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])):has(>.nr-o-verdict [data-score-tone=neutral]) > [data-day-verdict]:has(>.nr-dv-tone:only-child) {display:none!important}
 }
 #nrRoute-today [data-p0-source]:has([data-hourly-source]){display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.15em;text-align:start}
 #nrRoute-today [data-p0-source] [data-hourly-source]{display:block;font-size:.85em;line-height:1.25;font-weight:normal;white-space:normal}

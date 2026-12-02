@@ -262,6 +262,10 @@
    });
    panel.append(title,dayButton,document.createElement('div'),link);
    button.type='button';button.dataset.hourlyToggle='';
+   const longLabel=document.createElement('span');longLabel.dataset.hourlyLabel='';
+   const compactLabel=document.createElement('span');compactLabel.dataset.hourlyLabelCompact='';
+   compactLabel.hidden=true;compactLabel.textContent='NOAA · Kp';
+   button.append(longLabel,compactLabel);
    button.setAttribute('aria-controls',panel.id);
    button.setAttribute('aria-expanded','false');
    button.style.cssText='min-height:44px;max-width:100%;padding:4px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 .875rem/1.2 system-ui;cursor:pointer';
@@ -293,7 +297,9 @@
   const words=hourlyCopy();
   panel.firstElementChild.textContent=words[0];panel.lastElementChild.textContent=words[8];
   const dayButton=panel.querySelector('[data-hourly-day-strip]');if(dayButton)dayButton.textContent=stripCopy().openDay;
-  button.textContent=words[0].split(' · ')[0];
+  const label=words[0].split(' · ')[0];
+  button.querySelector('[data-hourly-label]').textContent=label;
+  button.setAttribute('aria-label','NOAA · '+label);
   button.hidden=!active;
   if(!active){panel.hidden=true;button.setAttribute('aria-expanded','false');}
   if(button.parentNode!==triggerHost)triggerHost.append(button);

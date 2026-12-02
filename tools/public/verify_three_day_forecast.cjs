@@ -214,6 +214,11 @@ async function checkDynamicTextScale(browser,base,lang){
     if(event.message?.startsWith('ResizeObserver loop'))window.resizeDeliveryErrors.push(event.message);
    });
   });
+  const hourly=p.locator('#nrRoute-today [data-hourly-toggle]');
+  const fullHourlyName=({
+   uk:'NOAA · Kp кожні 3 години',en:'NOAA · Kp every 3 hours',
+   es:'NOAA · Kp cada 3 horas',fr:'NOAA · Kp toutes les 3 heures',
+  })[lang];
   for(const size of [32,16]){
    await p.evaluate(px=>{document.documentElement.style.fontSize=px+'px';},size);
    await p.waitForFunction(large=>document.querySelector('.sr-p0-sky-preview:not([hidden])')?.hasAttribute('data-large-text')===large,size===32);
@@ -224,7 +229,29 @@ async function checkDynamicTextScale(browser,base,lang){
     const nav=document.getElementById('mobileNav');
     return el.getBoundingClientRect().bottom<=Math.min(innerHeight,nav.getBoundingClientRect().top);
    }),'solar chart must fit above bottom navigation after font changes');
+   assert(await p.getByRole('button',{name:fullHourlyName,exact:true}).isVisible(),lang+': accessible source and interval');
+   assert.equal(await hourly.innerText(),size===32?'NOAA · Kp':fullHourlyName.slice('NOAA · '.length),
+    lang+': the compact label must flip back at the normal text size');
+   assert.equal(await hourly.getAttribute('aria-expanded'),'false');
    if(size===32){
+    const tone=p.locator('#nrRoute-today [data-day-verdict] .nr-dv-tone');
+    await tone.waitFor({state:'attached'});
+    assert.equal(await tone.isVisible(),false,lang+': the repeated neutral tone should stay out of the compact view');
+    const adviceVisible=await p.evaluate(()=>{
+     const read=window.fp469ConsumerForDate;
+     window.fp469ConsumerForDate=input=>{
+      const result=read(input),row=result.feed;
+      if(!row)return result;
+      const source=row.channels.source_formula;
+      return {...result,feed:{...row,channels:{...row.channels,source_formula:{...source,
+       factors:[...source.factors,{factor:'Книги',value:1}]}}}};
+     };
+     try{
+      NRDayVerdict.render();
+      return Boolean(document.querySelector('#nrRoute-today .nr-dv-good')?.getClientRects().length);
+     }finally{window.fp469ConsumerForDate=read;NRDayVerdict.render();}
+    });
+    assert(adviceVisible,lang+': the neutral tone must not hide distinct practical advice');
     const layout=await preview.evaluate(el=>{
      const hero=el.closest('.nr-o-hero'),label=hero.querySelector('.nr-o-verdict h3'),
       weather=hero.querySelector('[data-hourly-toggle]'),nav=document.getElementById('mobileNav');
@@ -234,16 +261,25 @@ async function checkDynamicTextScale(browser,base,lang){
       const r=document.createRange();r.setStart(node,index);r.setEnd(node,index+word.length);
       return [word,[...r.getClientRects()].map(box=>({left:box.left,right:box.right}))];
      });
-     const edges=label.getBoundingClientRect();
+     const edges=label.getBoundingClientRect(), action=weather.getBoundingClientRect();
+     const lines=document.createRange();
+     lines.selectNodeContents(weather.querySelector('[data-hourly-label-compact]'));
+     const source=hero.querySelector('[data-p0-source] [data-hourly-source]');
      return {label:label.textContent,broken:words.filter(([,rects])=>rects.length!==1||rects.some(r=>r.left<edges.left-1||r.right>edges.right+1)),
-      actionInView:weather.getBoundingClientRect().bottom<=limit&&weather.scrollWidth<=weather.clientWidth+1,
+      actionInView:action.bottom<=limit&&action.height>=44&&weather.scrollWidth<=weather.clientWidth+1,
+      lines:new Set([...lines.getClientRects()].map(rect=>rect.top)).size,
+      source:source.textContent,sourceInView:source.getBoundingClientRect().bottom<=limit,
       noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
     });
     assert.deepEqual(layout.broken,[],lang+': verdict words must fit on whole lines: '+JSON.stringify(layout));
     assert(layout.actionInView&&layout.noOverflow,lang+': NOAA action and viewport must fit: '+JSON.stringify(layout));
+    assert(layout.lines>0&&layout.lines<=2,lang+': compact NOAA label should fit in at most two lines: '+JSON.stringify(layout));
+    assert(layout.sourceInView&&layout.source.includes('NOAA'),lang+': NOAA source should stay in the first screen: '+JSON.stringify(layout));
+   }else{
+    assert(await p.locator('#nrRoute-today [data-day-verdict] .nr-dv-tone').isVisible(),lang+': normal text keeps the full verdict');
    }
   }
-  console.log('PASS dynamic text scale 100%→200%→100%, whole verdict words, usable NOAA action ('+lang+')');
+  console.log('PASS dynamic text scale 100%→200%→100%, whole verdict words, compact NOAA action and localized accessible name ('+lang+')');
  }finally{await context.close();}
 }
 
