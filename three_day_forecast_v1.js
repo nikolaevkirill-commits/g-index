@@ -195,10 +195,11 @@
    const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlyPanel.request)return;
    setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',Date.parse(data.generated_at));
-   const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+   const {zone}=stripPlace();
+   const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:zone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
    const number=new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA');
    const header=document.createElement('p');
-   header.textContent=words[1]+' · '+clock.format(new Date(data.generated_at))+' (Europe/Kyiv)';
+   header.textContent=words[1]+' · '+clock.format(new Date(data.generated_at))+' ('+zone+')';
    if(data.forecast_coverage.status!=='complete')header.textContent+=' · '+words[4];
    const list=document.createElement('ul');
    for(const slot of data.slots){
@@ -277,6 +278,7 @@
     }
    });
    document.addEventListener('visibilitychange',update);
+   document.addEventListener('nr:location',update);
    root.addEventListener('pageshow',update);
    root.addEventListener('online',update);
    root.addEventListener('nr:locale',update);

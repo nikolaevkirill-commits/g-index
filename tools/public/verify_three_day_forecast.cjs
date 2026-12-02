@@ -131,6 +131,9 @@ async function checkDelayedCore(browser,base,place){
   assert(gate.requested,'core response must be held during the navigation');
   if(place)assert(await p.locator('#nrRoute-categories').evaluate(route=>route.inert && route.getAttribute('aria-busy')==='true'));
   await panel.locator('li').first().waitFor();
+  assert((await panel.locator('div > p').first().innerText()).includes('('+zone+')'),'NOAA panel must use the selected city timezone');
+  const firstHour=localClock.format(new Date('2026-11-16T09:00:00Z'));
+  assert((await panel.locator('li').first().innerText()).includes(firstHour),'first NOAA interval must display its local start');
   const offsets=await panel.evaluate(el=>[el.shortcutLoadingOffset,el.shortcutLoadedOffset]);
   assert(offsets.every(Number.isFinite) && Math.abs(offsets[0]-offsets[1])<1,
    'hourly shortcut moved when NOAA arrived: '+JSON.stringify(offsets));
