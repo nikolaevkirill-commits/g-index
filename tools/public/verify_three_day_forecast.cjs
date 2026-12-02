@@ -195,7 +195,42 @@ async function checkDelayedCore(browser,base,place){
   console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
  }finally{release();await context.close();}
 }
-async function checkStripRedraw(browser,base,focusOn){
+async function checkHourlyViewport(browser,base,width,height,large,touch){
+ let release;
+ const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
+ const {p,context}=await setup(browser,base,{width,height,mode:'fallback',hourlyState:'fresh',delayedCore:gate});
+ try{
+  const toggle=p.locator('#nrRoute-today [data-hourly-toggle]');
+  const panel=p.locator('#nrRoute-today [data-hourly-noaa]');
+  await toggle.waitFor({state:'visible'});
+  if(large)await p.evaluate(()=>document.documentElement.style.fontSize='32px');
+  if(touch)await toggle.tap();
+  else{await toggle.focus();await p.keyboard.press('Enter');}
+  const within=()=>panel.evaluate(el=>{
+   const h=el.firstElementChild.getBoundingClientRect(),b=el.querySelector('[data-hourly-day-strip]').getBoundingClientRect();
+   return h.top>=0&&b.bottom<=innerHeight;
+  });
+  await panel.locator('li').first().waitFor();
+  await panel.evaluate(el=>{
+   const padding=document.createElement('div');
+   padding.style.height='1350px';
+   // Force the upstream layout shift even on a fast CI runner.
+   el.before(padding);
+   document.scrollingElement.style.overflowAnchor='none';
+  });
+  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-noaa] h3').getBoundingClientRect().top<innerHeight,null,{timeout:3000});
+  assert(await within(),'heading and shortcut must stay inside the viewport after upstream growth');
+  release();
+  await p.waitForFunction(()=>!!window.fp434Go);
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert(await within(),'heading and shortcut must stay visible after releasing core');
+  console.log('PASS hourly viewport '+width+'x'+height+' '+(large?'200%':'100%')+' '+(touch?'touch':'Enter'));
+ }finally{release();await context.close();}
+}
+
+async function checkStripRedraw(browser,base,scenario){
+ const remount=scenario.startsWith('remount-');
+ const focusOn=scenario.replace(/^remount-/,'');
  const {p,context}=await setup(browser,base,{hourlyState:'fresh',mode:'fallback'});
  let releaseKp;
  const gate=new Promise(resolve=>{releaseKp=resolve;});
@@ -227,7 +262,11 @@ async function checkStripRedraw(browser,base,focusOn){
   const at=await target.getAttribute('data-at');
   await target.focus();
   const verify=async stage=>{
-   assert(await target.evaluate(el=>el===document.activeElement),focusOn+' focus lost after '+stage);
+   const state=await p.evaluate(()=>{
+    const el=document.activeElement;
+    return {inside:!!el.closest('#focus-fixture'),at:el.dataset.at||null,summary:el.matches('.sr-ds-past summary'),external:el.matches('[data-hourly-toggle]')};
+   });
+   assert(focusOn==='external'?state.external:state.inside&&(focusOn==='summary'?state.summary:state.at===at),focusOn+' focus lost after '+stage+' '+JSON.stringify(state));
    assert(await disclosure.evaluate(el=>el.open),'earlier intervals collapsed after '+stage);
    assert.equal(await target.getAttribute('data-at'),at);
   };
@@ -235,12 +274,30 @@ async function checkStripRedraw(browser,base,focusOn){
   releaseKp();
   await host.locator('[role=meter]').first().waitFor({state:'attached'});
   await verify('NOAA response');
+  const replace=()=>p.evaluate(day=>{
+   const host=document.querySelector('#focus-fixture');
+   host.dataset.stripAt='0';
+   window.__oldStripButton=host.querySelector('[data-strip-sky]');
+   const getFocus=()=>({tag:document.activeElement.tagName, slot:document.activeElement.closest('[data-slot]')?.dataset.slot,earlier:document.querySelector('#focus-fixture .sr-ds-past details').open});
+   const before=getFocus();
+   NRThreeDayForecast.mountDayStrip(host,day);
+   return {before,after:getFocus()};
+  },days[0]);
+  if(remount&&!['tap','cancel'].includes(focusOn)){
+   const {before,after}=await replace();
+   assert.deepEqual(after,before,'focus and disclosure must survive the synchronous full remount');
+   await verify('full remount');
+  }
   if(['tap','cancel','route','outside'].includes(focusOn)){
    await target.scrollIntoViewIfNeeded();
    const session=await context.newCDPSession(p),rect=await target.boundingBox();
    const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
    if(focusOn==='outside'){await p.mouse.move(point.x,point.y);await p.mouse.down();}
    else await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   if(remount){
+    await replace();
+    assert(await p.evaluate(()=>window.__oldStripButton.isConnected),'full remount removed the button during the gesture');
+   }
    await p.evaluate(()=>window.__releaseCalendar());
    await p.waitForFunction(()=>window.__calendarDelivered);
    assert.equal(await host.getAttribute('data-strip-state'),'loading','ready must wait for the actual redraw');
@@ -249,12 +306,13 @@ async function checkStripRedraw(browser,base,focusOn){
    else await session.send('Input.dispatchTouchEvent',{type:focusOn==='cancel'?'touchCancel':'touchEnd',touchPoints:[]});
    await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
    assert(await host.locator('.sr-ds-expert').first().textContent(),'calendar must be rendered');
+   if(remount&&focusOn==='cancel')assert(await p.evaluate(()=>!window.__oldStripButton.isConnected),'queued remount must run after cancellation');
    if(focusOn==='tap'){
     const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
     await clock.waitFor();
     assert.equal(await clock.getAttribute('datetime'),at);
    }else assert.equal(await p.locator('#nrRoute-panch.active').count(),0);
-   console.log('PASS strip redraw: '+focusOn);return;
+   console.log('PASS strip redraw: '+scenario);return;
   }
   await p.evaluate(()=>window.__releaseCalendar());
   await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
@@ -265,7 +323,7 @@ async function checkStripRedraw(browser,base,focusOn){
    await clock.waitFor();
    assert.equal(await clock.getAttribute('datetime'),at);
   }
-  console.log('PASS strip redraw: '+focusOn);
+  console.log('PASS strip redraw: '+scenario);
  }finally{releaseKp();await context.close();}
 }
 
@@ -384,10 +442,15 @@ async function checkFirstArchiveHandoff(browser,base){
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
+  if(!process.argv.some(value=>['--redraw-only','--handoff-only','--remount-only'].includes(value))){
+   for(const [width,height] of [[320,741],[390,844]])for(const large of [false,true])for(const touch of [false,true])
+    await checkHourlyViewport(browser,base,width,height,large,touch);
+   if(process.argv.includes('--viewport-only'))return;
+  }
   if(!process.argv.includes('--delayed-core-only')){
    if(!process.argv.includes('--handoff-only')){
-    for(const control of ['upcoming','past','summary','external','tap','cancel','route','outside'])await checkStripRedraw(browser,base,control);
-    if(process.argv.includes('--redraw-only'))return;
+    for(const control of (process.argv.includes('--remount-only')?['remount-upcoming','remount-past','remount-summary','remount-tap','remount-cancel']:['upcoming','past','summary','external','tap','cancel','route','outside','remount-upcoming','remount-past','remount-summary','remount-tap','remount-cancel']))await checkStripRedraw(browser,base,control);
+    if(process.argv.some(value=>['--redraw-only','--remount-only'].includes(value)))return;
    }
    await checkFirstArchiveHandoff(browser,base);
    if(process.argv.includes('--handoff-only'))return;

@@ -135,7 +135,7 @@
   return nextHourlySlots(await archivedDayIntervals(),Date.now());
  }
  let receivedHourly=null;
- const stripHandoffs=new WeakMap(),stripIssues=new WeakMap();
+ const stripHandoffs=new WeakMap(),stripIssues=new WeakMap(),stripGestures=new WeakMap();
  function nextHourlySlots(reading,now){
   const end=now+12*3600000, slots=[];
   let expected=0;
@@ -272,7 +272,8 @@
      const selectedDay=document.querySelector('#nrRoute-forecast [data-overview="forecast"] select')?.value;
      if(/^\d{4}-\d{2}-\d{2}$/.test(selectedDay||''))stripPanchanga(selectedDay,stripPlace()).catch(()=>{});
      panel.focus({preventScroll:true});
-     panel.scrollIntoView({block:'center',behavior:'instant'});
+     panel.style.scrollMarginTop='12px';
+     keepHourlyHeadingVisible(panel);
     }
    });
    document.addEventListener('visibilitychange',update);
@@ -635,6 +636,41 @@
  const NATAL_COPY={uk:{you:'Для тебе',tara:'Тара',from:'з {t}'},en:{you:'For you',tara:'Tara',from:'from {t}'},es:{you:'Para ti',tara:'Tara',from:'desde las {t}'},fr:{you:'Pour vous',tara:'Tara',from:'dès {t}'}};
  let natalRev=0;
  root.addEventListener?.('nr:natal',()=>{natalRev++;for(const h of root.document?.querySelectorAll('[data-strip-ds]')||[])if(!h.hidden&&h.isConnected)mountDayStrip(h,h.dataset.stripDs,true);});
+ function keepHourlyHeadingVisible(panel){
+  const route=panel.closest('.nr-route');
+  const title=panel.firstElementChild,button=title.nextElementSibling;
+  const listeners=new AbortController();
+  const options={capture:true,passive:true,signal:listeners.signal};
+  let frame=0;
+  const stop=()=>{
+   listeners.abort();layout.disconnect();visibility.disconnect();
+   root.cancelAnimationFrame(frame);clearTimeout(timeout);
+  };
+  const place=()=>{
+   frame=0;
+   if(!panel.isConnected||panel.hidden||(route&&!route.classList.contains('active'))){stop();return;}
+   const bottom=Math.min(root.innerHeight,root.visualViewport?.height||root.innerHeight);
+   const top=title.getBoundingClientRect().top;
+   if(top<8||button.getBoundingClientRect().bottom>bottom-12)
+    panel.scrollIntoView({block:'start',behavior:'instant'});
+  };
+  const schedule=()=>{if(!frame)frame=root.requestAnimationFrame(place);};
+  const layout=new ResizeObserver(schedule);
+  for(let item=panel;item;item=item.parentElement){
+   layout.observe(item);
+   for(let sibling=item.previousElementSibling;sibling;sibling=sibling.previousElementSibling)layout.observe(sibling);
+   if(item===route||item===document.body)break;
+  }
+  const visibility=new MutationObserver(schedule);
+  visibility.observe(panel,{attributes:true,attributeFilter:['hidden']});
+  if(route)visibility.observe(route,{attributes:true,attributeFilter:['class']});
+  root.addEventListener('scroll',schedule,options);
+  for(const event of ['wheel','touchmove','pagehide'])root.addEventListener(event,stop,options);
+  root.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ','Tab'].includes(e.key))stop();},options);
+  const timeout=setTimeout(stop,60000);
+  panel.scrollIntoView({block:'start',behavior:'instant'});
+  schedule();
+ }
  function mountDayStrip(host,ds,active=true){
   if(!host)return;
   host.hidden=!active;
@@ -643,12 +679,24 @@
   const key=[ds,loc.lat,loc.lon,loc.zone,lang,natalRev].join('|');host.dataset.stripDs=ds;
   const destination=host.closest('#nrRoute-forecast');
   const handoff=stripHandoffs.get(destination);
-  stripHandoffs.delete(destination);
   const verified=handoff?.verified&&performance.now()-handoff.received<15000?handoff.verified:null;
   const sameIssue=verified&&archiveIssues.get(verified)===stripIssues.get(host)
    &&Date.now()-verified.at<=6*3600000&&verified.validThrough>=Date.now();
   const age=Date.now()-Number(host.dataset.stripAt||0);
-  if((!handoff||sameIssue)&&host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000)))return;
+  if((!handoff||sameIssue)&&host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000))){
+   stripHandoffs.delete(destination);
+   return;
+  }
+  const gesture=stripGestures.get(host);
+  if(gesture){
+   gesture.remount=()=>mountDayStrip(host,ds,true);
+   return;
+  }
+  stripHandoffs.delete(destination);
+  const previousList=host.querySelector(':scope > ol.sr-ds-list');
+  const previousFocus=previousList?.contains(document.activeElement)?document.activeElement:null;
+  const previousPast=previousList?.querySelector('.sr-ds-past details');
+  let handover=previousList?{focus:previousFocus,past:previousPast}:null;
   root.dispatchEvent(new Event('sr:prepare-live-sky'));
   host.dataset.stripKey=key;host.dataset.stripState='loading';host.dataset.stripAt=String(Date.now());
   const request=Symbol();host.stripRequest=request;
@@ -694,21 +742,21 @@
   for(const block of blocks)block.clockShift=offsetAt(offsetFormat,block.from)!==offsetAt(offsetFormat,block.to-1);
   const skyNotes=blocks.map(b=>root.NRForecastDayTimeline?.skyNotes(loc,(b.from+b.to)/2)||[]);
   const light=blocks.map(b=>sunLight(loc,(b.from+b.to)/2));
-  let pendingGesture=null;
   list.addEventListener('pointerdown',event=>{
    if(!event.isPrimary||event.button!==0||!event.target.closest('[data-strip-sky]'))return;
-   pendingGesture?.finish();
+   if(stripGestures.has(host))return;
    const listeners=new AbortController(),gesture={};
    const route=host.closest('.nr-route');
-   const observeRoute=new MutationObserver(()=>{if(!route?.classList.contains('active')||host.hidden)finish();});
+   const active=()=>host.isConnected&&!host.hidden&&(!route||route.classList.contains('active'));
+   const observeRoute=new MutationObserver(()=>{if(!active())finish();});
    const finish=()=>{
     listeners.abort();observeRoute.disconnect();
-    if(pendingGesture!==gesture)return;
-    pendingGesture=null;
-    if(gesture.dirty)updateRows();
+    if(stripGestures.get(host)!==gesture)return;
+    stripGestures.delete(host);
+    if(gesture.remount&&active())gesture.remount();
+    else if(gesture.dirty)updateRows();
    };
-   gesture.finish=finish;
-   pendingGesture=gesture;
+   stripGestures.set(host,gesture);
    if(route)observeRoute.observe(route,{attributes:true,attributeFilter:['class']});
    observeRoute.observe(host,{attributes:true,attributeFilter:['hidden']});
    const end=e=>{
@@ -809,9 +857,10 @@
     if(expert.childNodes.length)item.append(expert);
     if(isToday&&b.to<=now)past.push(item);else rows.push(item);
    });
-   const focused=list.contains(document.activeElement)?document.activeElement:null;
+   const focused=handover?handover.focus:(list.contains(document.activeElement)?document.activeElement:null);
    const focusedSlot=focused?.matches('[data-strip-sky]')?focused.closest('[data-slot]').dataset.slot:null;
-   const oldPast=list.querySelector('.sr-ds-past details');
+   const oldPast=handover?handover.past:list.querySelector('.sr-ds-past details');
+   handover=null;
    const focusedPastSummary=focused && focused===oldPast?.firstElementChild;
    const items=[];
    let pastGroup;
@@ -824,10 +873,11 @@
    items.push(...rows);
    list.replaceChildren(...items);
    if(focusedSlot){
-    const button=list.querySelector('[data-slot="'+focusedSlot+'"] [data-strip-sky]');
+    const available=[...list.querySelectorAll('[data-slot] [data-strip-sky]')];
+    const button=available.find(el=>el.closest('[data-slot]').dataset.slot>=focusedSlot)||available.at(-1);
     if(button && pastGroup?.contains(button))pastGroup.open=true;
     button?.focus({preventScroll:true});
-   }else if(focusedPastSummary)pastGroup?.firstElementChild.focus({preventScroll:true});
+   }else if(focusedPastSummary)(pastGroup?.firstElementChild||list.querySelector('[data-strip-sky]'))?.focus({preventScroll:true});
    const kpRows=[...past,...rows].filter(r=>r.dataset.kp!==undefined);
    const kpValues=kpRows.map(r=>Number(r.dataset.kp));
    if(kpRows.length>1&&Math.max(...kpValues)>Math.min(...kpValues)){const top=Math.max(...kpValues);for(const r of kpRows)if(Number(r.dataset.kp)===top){r.classList.add('is-peak');r.querySelector('.sr-ds-kp').append(node('span','sr-ds-peak',' · '+(partial?p.knownPeak:w.peak)));}}
@@ -887,7 +937,8 @@
   draw(kp,panch,sky);
   function updateRows(){
    if(host.stripRequest!==request)return;
-   if(pendingGesture){pendingGesture.dirty=true;return;}
+   const gesture=stripGestures.get(host);
+   if(gesture){gesture.dirty=true;return;}
    draw(kp,panch,sky);
    if(kp!==null&&panch!==null)host.dataset.stripState='ready';
   }
