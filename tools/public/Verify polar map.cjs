@@ -49,6 +49,18 @@ module.exports = async function verifyPolarMap(browser, base) {
    firstLabels.push(await bars.first().getAttribute('aria-label'));
   }
   assert.equal(new Set(firstLabels).size,3,'intervals must show city-local times');
+  const size=await canvas.evaluate(el=>el.getBoundingClientRect().width);
+  await canvas.evaluate(el=>{el.parentElement.style.width='75%';});
+  const checkMapSize=()=>p.waitForFunction(()=>{
+   const el=document.querySelector('[data-kp-pulse] canvas'), box=el.getBoundingClientRect();
+   const ratio=Math.min(2,devicePixelRatio||1);
+   return box.width>0&&el.width===Math.round(box.width*ratio)&&el.height===Math.round(box.height*ratio);
+  },null,{timeout:8000});
+  assert(await canvas.evaluate(el=>el.getBoundingClientRect().width)<size,'map layout must change without changing route or viewport');
+  await checkMapSize();
+  await canvas.evaluate(el=>{el.parentElement.style.removeProperty('width');});
+  await checkMapSize();
+  console.log('PASS polar map canvas resize with reduced motion');
   const before=await p.evaluate(()=>window.nightMaskHash);
   const choice=bars.nth(6);
   await choice.focus();await p.keyboard.press('Enter');

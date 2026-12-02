@@ -744,7 +744,11 @@ function mount(){
  const mapTime=pick.now?Date.now():pick.start+SLOT/2;
  const target=kp;if(!introAt)introAt=performance.now();
  cancelAnimationFrame(raf);
- if(!host.srSeen){host.srSeen=true;host.srVisible=false;new IntersectionObserver(e=>{host.srVisible=e[0].isIntersecting;if(host.srVisible)soon();}).observe(canvas);}
+ if(!host.srSeen){
+  host.srSeen=true;host.srVisible=false;
+  new IntersectionObserver(e=>{host.srVisible=e[0].isIntersecting;if(host.srVisible)soon();}).observe(canvas);
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>{if(host.srVisible)soon();}).observe(canvas);
+ }
  let lastPaint=0;
  const frame=now=>{raf=0;if(!host.isConnected||!route.classList.contains('active')||document.hidden||!host.srVisible)return;
   if(now-lastPaint<45){raf=requestAnimationFrame(frame);return;}lastPaint=now;
