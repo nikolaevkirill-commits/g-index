@@ -199,12 +199,14 @@ async function checkDelayedCore(browser,base,place){
   console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
  }finally{release();await context.close();}
 }
-async function checkDynamicTextScale(browser,base){
- const {p,context}=await setup(browser,base,{width:320,height:741,mode:'fallback',hourlyState:'fresh',
+async function checkDynamicTextScale(browser,base,lang){
+ const {p,context}=await setup(browser,base,{width:320,height:741,lang,mode:'fallback',hourlyState:'fresh',
   place:{cityId:'kyiv',lat:50.4501,lon:30.5234,zone:'Europe/Kyiv',saved_at:new Date(at).toISOString()}});
  try{
   const preview=p.locator('#nrRoute-today .sr-p0-sky-preview:not([hidden])');
   await preview.locator('button[data-at]').waitFor();
+  await p.evaluate(value=>NRLocale.set(value),lang);
+  await p.waitForFunction(value=>document.documentElement.lang===value,lang);
   await p.evaluate(()=>document.fonts.ready);
   await p.evaluate(()=>{
    window.resizeDeliveryErrors=[];
@@ -222,8 +224,26 @@ async function checkDynamicTextScale(browser,base){
     const nav=document.getElementById('mobileNav');
     return el.getBoundingClientRect().bottom<=Math.min(innerHeight,nav.getBoundingClientRect().top);
    }),'solar chart must fit above bottom navigation after font changes');
+   if(size===32){
+    const layout=await preview.evaluate(el=>{
+     const hero=el.closest('.nr-o-hero'),label=hero.querySelector('.nr-o-verdict h3'),
+      weather=hero.querySelector('[data-hourly-toggle]'),nav=document.getElementById('mobileNav');
+     const limit=Math.min(innerHeight,nav.getBoundingClientRect().top);
+     const node=label.firstChild;
+     const words=[...node.textContent.matchAll(/\S+/gu)].map(({0:word,index})=>{
+      const r=document.createRange();r.setStart(node,index);r.setEnd(node,index+word.length);
+      return [word,[...r.getClientRects()].map(box=>({left:box.left,right:box.right}))];
+     });
+     const edges=label.getBoundingClientRect();
+     return {label:label.textContent,broken:words.filter(([,rects])=>rects.length!==1||rects.some(r=>r.left<edges.left-1||r.right>edges.right+1)),
+      actionInView:weather.getBoundingClientRect().bottom<=limit&&weather.scrollWidth<=weather.clientWidth+1,
+      noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+    });
+    assert.deepEqual(layout.broken,[],lang+': verdict words must fit on whole lines: '+JSON.stringify(layout));
+    assert(layout.actionInView&&layout.noOverflow,lang+': NOAA action and viewport must fit: '+JSON.stringify(layout));
+   }
   }
-  console.log('PASS dynamic text scale 100%→200%→100% without diagnostic overlays');
+  console.log('PASS dynamic text scale 100%→200%→100%, whole verdict words, usable NOAA action ('+lang+')');
  }finally{await context.close();}
 }
 
@@ -490,11 +510,11 @@ async function checkFirstArchiveHandoff(browser,base){
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
   if(process.argv.includes('--text-scale-only')){
-   await checkDynamicTextScale(browser,base);
+   for(const lang of ['uk','en','es','fr'])await checkDynamicTextScale(browser,base,lang);
    return;
   }
   if(!process.argv.some(value=>['--redraw-only','--handoff-only','--remount-only'].includes(value))){
-   await checkDynamicTextScale(browser,base);
+   for(const lang of ['uk','en','es','fr'])await checkDynamicTextScale(browser,base,lang);
    for(const [width,height] of [[320,741],[390,844]])for(const large of [false,true])for(const touch of [false,true])
     await checkHourlyViewport(browser,base,width,height,large,touch);
    if(process.argv.includes('--viewport-only'))return;
