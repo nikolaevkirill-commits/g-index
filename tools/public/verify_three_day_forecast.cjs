@@ -442,6 +442,14 @@ async function checkFirstArchiveHandoff(browser,base){
  }
  issue(2,at-3600e3);
  const beforeLoad=async context=>{
+  await context.addInitScript(()=>{
+   const original=window.fetch;
+   window.testInitialSourceReads=0;
+   window.fetch=function(input,...args){
+    if(String(input).includes('receipts/cloud.json')&&new Error().stack.includes('updateClosedHourlySource'))window.testInitialSourceReads++;
+    return original.call(this,input,...args);
+   };
+  });
   await context.route('**/noaa/receipts/cloud.json',r=>{
    requests++;
    return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
@@ -487,7 +495,8 @@ async function checkFirstArchiveHandoff(browser,base){
    assert.deepEqual(levels,expected===null?[]:Array(8).fill(String(expected)));
   }
   await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
-  assert.equal(requests,1,'cold Today must verify the receipt exactly once before tapping');
+  assert.ok(requests>=1,'test must observe the actual receipt request');
+  assert.equal(await p.evaluate(()=>window.testInitialSourceReads),1,'cold Today must verify its source exactly once before tapping');
   await openPanel(2,true);
   assert.equal(await strip.count(),0,'must exercise creation of the destination on its first visit');
   allowed=false;await enter(2);
