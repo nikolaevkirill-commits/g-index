@@ -129,9 +129,12 @@
   return reading;
  }
  // The short alert uses the verified publication, independently of the consumer score.
+ function hourlyFreshUntil(reading){
+  return Math.min(reading.at+6*3600000,reading.validThrough);
+ }
  async function archivedDayIntervals(){
-  const reading=await archived(), now=Date.now();
-  if(now-reading.at>6*3600000||reading.validThrough<now)throw Error('stale');
+  const reading=await archived();
+  if(hourlyFreshUntil(reading)<Date.now())throw Error('stale');
   return reading;
  }
  async function hourlyOutlook(){
@@ -167,6 +170,7 @@
  let hourlySource={state:'unchecked'},hourlySourceRequest=0;
  function mountHourlySource(chip){
   if(!chip)return;
+  if(!hourlySourceRequest&&chip.closest('#nrRoute-today.active'))scheduleSourceCheck();
   const lang=root.NRLocale?.language||'uk',labels=hourlySourceWords[lang]||hourlySourceWords.uk;
   let note=chip.querySelector('[data-hourly-source]');
   if(!note){
@@ -180,9 +184,37 @@
    labels[{unchecked:6,unavailable:1,stale:2,empty:3,partial:4}[state]];
   note.dataset.state=state;note.textContent=labels[0]+' · '+detail;
  }
- function setHourlySource(request,state,at){
+ // The first screen states whether NOAA is usable without waiting for the hourly panel.
+ let sourceCheckScheduled=false,sourceCheckStarted=false,prefetchedHourly=null;
+ const hourlySourceError=error=>error.message==='stale'?'stale':error.message==='missing'?'empty':'unavailable';
+ function scheduleSourceCheck(){
+  if(sourceCheckScheduled)return;sourceCheckScheduled=true;
+  const run=()=>{
+   sourceCheckScheduled=false;
+   sourceCheckStarted=true;
+   if(!hourlySourceRequest)updateClosedHourlySource();
+  };
+  // After the first paint, so the check never competes with the first screen.
+  if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:2500});else setTimeout(run,1200);
+ }
+ async function updateClosedHourlySource(){
+  if(document.hidden||!document.querySelector('#nrRoute-today.active [data-p0-source]'))return;
+  const request=++hourlySourceRequest;
+  prefetchedHourly=null;
+  let verified;
+  try{
+   verified=await archivedDayIntervals();
+   const data=nextHourlySlots(verified,Date.now());
+   if(request!==hourlySourceRequest)return;
+   prefetchedHourly={verified,received:performance.now()};
+   setHourlySource(request,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified));
+  }catch(error){
+   setHourlySource(request,hourlySourceError(error),undefined,verified&&hourlyFreshUntil(verified));
+  }
+ }
+ function setHourlySource(request,state,at,freshUntil){
   if(request!==hourlySourceRequest)return;
-  if(hourlySource.state!==state||hourlySource.at!==at)hourlySource={state,at};
+  if(hourlySource.state!==state||hourlySource.at!==at||hourlySource.freshUntil!==freshUntil)hourlySource={state,at,freshUntil};
   mountHourlySource(root.document?.querySelector('#nrRoute-today [data-p0-source]'));
  }
  const hourlyHosts=new WeakMap();
@@ -193,16 +225,22 @@
   const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
   const body=hourlyPanel.querySelector('div'), words=hourlyCopy();
   body.textContent=words[7];
+  const prepared=prefetchedHourly;
+  prefetchedHourly=null;
+  let verified;
   try{
-   const verified=await archivedDayIntervals();
+   const reusable=prepared&&performance.now()-prepared.received<15000&&hourlyFreshUntil(prepared.verified)>=Date.now();
+   verified=await (reusable?prepared.verified:archivedDayIntervals());
    const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlyPanel.request)return;
-   setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',Date.parse(data.generated_at));
+   setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified));
    const {zone}=stripPlace();
    const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:zone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
    const number=new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA');
    const header=document.createElement('p');
-   header.textContent=words[1]+' · '+clock.format(new Date(data.generated_at))+' ('+zone+')';
+   const received=new Date(data.generated_at);
+   const utc=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(received);
+   header.textContent=words[1]+' · '+clock.format(received)+' '+utcOffsetLabel(zone,received)+' ('+utc+' UTC)';
    if(data.forecast_coverage.status!=='complete')header.textContent+=' · '+words[4];
    const list=document.createElement('ul');
    for(const slot of data.slots){
@@ -214,9 +252,9 @@
    root.dispatchEvent(new Event('sr:prepare-live-sky'));
    body.replaceChildren(header,list);
   }catch(error){if(request===hourlyPanel.request){
-   const state=error.message==='stale'?'stale':error.message==='missing'?'empty':'unavailable';
+   const state=hourlySourceError(error);
    if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
-   setHourlySource(sourceRequest,state);body.textContent=words[state==='stale'?5:6];
+   setHourlySource(sourceRequest,state,undefined,verified&&hourlyFreshUntil(verified));body.textContent=words[state==='stale'?5:6];
   }}
  }
  function mountHourly(anchor,triggerHost,active=true,after=false){
@@ -271,6 +309,10 @@
    button.style.cssText='min-height:44px;max-width:100%;padding:4px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 .875rem/1.2 system-ui;cursor:pointer';
    if(!after)button.style.flex='0 0 76px';
    const update=()=>updateHourly(panel);
+   const resume=()=>{
+    if(!panel.hidden)update();
+    else if(route==='today'&&sourceCheckStarted)updateClosedHourlySource();
+   };
    button.addEventListener('click',()=>{
     panel.hidden=!panel.hidden;
     button.setAttribute('aria-expanded',String(!panel.hidden));
@@ -284,12 +326,15 @@
      keepHourlyHeadingVisible(panel);
     }
    });
-   document.addEventListener('visibilitychange',update);
+   document.addEventListener('visibilitychange',resume);
    document.addEventListener('nr:location',update);
-   root.addEventListener('pageshow',update);
-   root.addEventListener('online',update);
+   root.addEventListener('pageshow',resume);
+   root.addEventListener('online',resume);
    root.addEventListener('nr:locale',update);
-   root.setInterval(update,5*60000);
+   root.setInterval(()=>{
+    if(!panel.hidden)update();
+    else if(route==='today'&&hourlySource.freshUntil<Date.now())updateClosedHourlySource();
+   },5*60000);
    widget={panel,button};hourlyHosts.set(anchor,widget);
    if(after)anchor.after(panel);else anchor.prepend(panel);
   }
@@ -503,6 +548,12 @@
   const loc=root.SRSkyTime?.snapshot?.().loc;
   if(loc&&Number.isFinite(loc.lat)&&Number.isFinite(loc.lon)&&loc.zone)return loc;
   return {cityId:'kyiv',lat:50.454,lon:30.524,zone:'Europe/Kyiv'};
+ }
+ function utcOffsetLabel(zone,at){
+  const wall=new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(at).reduce((o,p)=>(o[p.type]=+p.value,o),{});
+  const minutes=Math.round((Date.UTC(wall.year,wall.month-1,wall.day,wall.hour,wall.minute)-Math.floor(+at/60000)*60000)/60000);
+  const h=Math.trunc(Math.abs(minutes)/60),m=Math.abs(minutes)%60;
+  return 'UTC'+(minutes<0?'−':'+')+h+(m?':'+String(m).padStart(2,'0'):'');
  }
  function offsetAt(formatter,at){
   try{return formatter.formatToParts(at).find(x=>x.type==='timeZoneName')?.value||'';}catch(_){return '';}

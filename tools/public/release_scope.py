@@ -8,7 +8,7 @@ def classify(baseline, root='.'):
         return subprocess.check_output(['git', *args], cwd=root, stderr=subprocess.DEVNULL)
     try:
         git('merge-base', '--is-ancestor', baseline, 'HEAD')
-        paths = git('diff', '--name-only', '-z', baseline, 'HEAD').decode('utf-8').split('\0')
+        paths = git('diff', '--name-only', '--no-renames', '-z', baseline, 'HEAD').decode('utf-8').split('\0')
     except (OSError, subprocess.CalledProcessError, UnicodeError):
         return 'full'
     paths = [p for p in paths if p]

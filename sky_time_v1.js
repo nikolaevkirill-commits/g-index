@@ -52,6 +52,8 @@ const copy={
  moonsetEvent:['Захід Місяця','Moonset','Puesta de la Luna','Coucher de la Lune'],
  tithiEvent:['Новий місячний день','New lunar day','Nuevo día lunar','Nouveau jour lunaire'],
  nakshatraEvent:['Накшатра Місяця','Moon’s nakshatra','Nakshatra lunar','Nakshatra lunaire'],
+ planetEvent:['{p} над горизонтом','{p} above the horizon','{p} sobre el horizonte','{p} au-dessus de l’horizon'],
+ Venus:['Венера','Venus','Venus','Vénus'],Mars:['Марс','Mars','Marte','Mars'],Jupiter:['Юпітер','Jupiter','Júpiter','Jupiter'],Saturn:['Сатурн','Saturn','Saturno','Saturne'],
  unavailable:['Шлях Сонця недоступний','Sun path unavailable','Trayectoria solar no disponible','Trajectoire solaire indisponible']
 };
 const t=k=>copy[k][Math.max(0,language())];
@@ -232,10 +234,26 @@ function nextSkyEvent(loc,now){
    if(next?.utcMs>now)candidates.push({at:next.utcMs,kind:kind+'Event',sector:kind==='nakshatra'?next.to:null});
   }
  }
+ const planet=nextPlanetWindow(observer,now);
+ if(planet)candidates.push(planet);
  const event=candidates.sort((a,b)=>a.at-b.at)[0]||null;
  nextSkyCache={key,event,time:now,until:event?.at||now+60000};
  return event;
 }
+
+// First 10-minute step within 12 h at geometric solar altitude ≤ −6° and apparent planet altitude ≥ 10°.
+function nextPlanetWindow(observer,now){
+ const STEP=600000,END=now+12*3600000,bodies=['Venus','Jupiter','Saturn','Mars'];
+ const alt=(body,date,refraction)=>{const eq=Astronomy.Equator(body,date,observer,true,true);return Astronomy.Horizon(date,observer,eq.ra,eq.dec,refraction).altitude;};
+ for(let at=(Math.floor(now/STEP)+1)*STEP;at<=END;at+=STEP){
+  const date=new Date(at);
+  if(alt('Sun',date)>-6)continue;
+  const seen=bodies.map(body=>({body,mag:Astronomy.Illumination(body,date).mag})).filter(v=>v.mag<=1.5&&alt(v.body,date,'normal')>=10).sort((a,b)=>a.mag-b.mag);
+  if(seen.length)return {at,kind:'planetEvent',planet:seen[0].body};
+ }
+ return null;
+}
+function eventLabel(event){return event.kind==='planetEvent'?t('planetEvent').replace('{p}',t(event.planet)):t(event.kind);}
 
 function usesLargeText(){
  const style=getComputedStyle(document.documentElement);
@@ -294,7 +312,7 @@ function renderFirstSky(s,orbit,x,y){
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
  time.textContent=format.format(moment);
- button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc);
+ button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:eventLabel(event))+' · '+placeLabel(s.loc);
  button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
 
@@ -305,14 +323,14 @@ function paintNextSky(panel,s,loc){
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
  const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();time.textContent=timeText(next.at,s.zone);
- const glyph={sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓'}[next.kind]||'';
- const long=document.createElement('span');long.className='sr-time-next-long';long.textContent=' '+t(next.kind);
+ const glyph={sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓',planetEvent:'✦'}[next.kind]||'';
+ const long=document.createElement('span');long.className='sr-time-next-long';long.textContent=' '+eventLabel(next);
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
  const line=document.createElement('small');line.className='sr-time-next';line.append(short,time,long);
  button.append(line);
  button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);button.dataset.at=time.dateTime;
  const city=placeLabel(loc);
- button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
+ button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+eventLabel(next)+' · '+city);
 }
 function renderToday(s){
  const loc=place(true), panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');

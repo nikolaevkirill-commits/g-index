@@ -325,8 +325,13 @@
     try{localStorage.setItem('gindex_daily_key_v1',JSON.stringify({date:todayKey(),category:id}))}catch(_e){ window.NRDiagnostics?.record('legacy.catch.253','recoverable'); }
     renderCategories();localizeNewShellCopy();showCategory(id);document.getElementById('nrCategoryDetail')?.scrollIntoView({behavior:'smooth',block:'start'});
   };
+  const routeScroll=new Map();
   window.fp434Go=function(name,scroll,historyMode){
     if(!ROUTES.includes(name)||(window.GINDEX_PLAY_CHANNEL&&name==='expert')){name='today';historyMode='replace';}
+    // Browser Back returns to the place the person left, not to the top of the route.
+    const leaving=document.querySelector('.nr-route.active')?.dataset.route;
+    if(leaving&&leaving!==name)routeScroll.set(leaving,window.scrollY);
+    const restoreTop=historyMode==='none'&&leaving!==name?routeScroll.get(name):undefined;
     // URL is the visible route, including internal links; browser traversal never adds entries.
     if(historyMode!=='none'&&location.hash!=='#'+name){const url=new URL(location.href);url.hash=name;history[historyMode==='replace'?'replaceState':'pushState'](null,'',url);}
 
@@ -341,7 +346,7 @@
     if(name==='forecast'){setTimeout(()=>requestProductRender('forecast'),80);setTimeout(()=>requestProductRender('independent'),120)}
     if(name==='today'){setTimeout(()=>requestProductRender('cover'),80);setTimeout(renderCosmicConcept,120)}
     if(['profile','match','reports','plan'].includes(name))setTimeout(enhanceFunctionalRoutes,80);
-    if(scroll){const focusAtNavigation=document.activeElement;window.scrollTo({top:0,behavior:'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;const currentHeading=activeRoute.querySelector('h1,h2');if(currentHeading){currentHeading.setAttribute('tabindex','-1');currentHeading.focus({preventScroll:true})}},120)}
+    if(scroll){const focusAtNavigation=document.activeElement;if(Number.isFinite(restoreTop)){window.scrollTo({top:restoreTop,behavior:'instant'});setTimeout(()=>{if(document.getElementById('nrRoute-'+name)?.classList.contains('active')&&Math.abs(window.scrollY-restoreTop)>2)window.scrollTo({top:restoreTop,behavior:'instant'})},160)}else window.scrollTo({top:0,behavior:'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;const currentHeading=activeRoute.querySelector('h1,h2');if(currentHeading){currentHeading.setAttribute('tabindex','-1');currentHeading.focus({preventScroll:true})}},120)}
   };
   window.fp435SavePlan=function(event){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));data.date=todayKey();try{localStorage.setItem('gindex_day_plan_v1',JSON.stringify(data));window.fp466CancelReminder();document.getElementById('nrPlanStatus').textContent='✓ План збережено на цьому пристрої';renderPlanResult()}catch(_e){ globalThis.NRDiagnostics?.record('catch.286','recoverable'); document.getElementById('nrPlanStatus').textContent='Не вдалося зберегти локально'}return false};
   window.fp466CancelReminder=function(){window.clearTimeout(window.__nrPlanReminderTimer);window.__nrPlanReminderTimer=null;try{localStorage.removeItem('gindex_plan_reminder_v1')}catch(_e){ window.NRDiagnostics?.record('legacy.catch.255','recoverable'); }const form=document.getElementById('nrPlanForm');if(form)delete form.dataset.reminder;const status=document.getElementById('nrReminderStatus');if(status)status.textContent='Нагадування скасовано.'};

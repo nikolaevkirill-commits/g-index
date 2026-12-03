@@ -46,7 +46,7 @@ const server=http.createServer((request,response)=>{
 const panelSelector='[data-forecast-three-days]';
 const tabSelector='[data-p0-forecast-tabs] [data-horizon=';
 const active='#nrRoute-forecast ';
-async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture,delayedCore=null,place=null}={}){
+async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture,delayedCore=null,place=null,beforeLoad=null}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:!!hourlyState,isMobile:!!hourlyState,locale:({uk:'uk-UA',en:'en-GB',es:'es-ES',fr:'fr-FR'})[lang],
   timezoneId:'Europe/Kyiv',serviceWorkers:'block',reducedMotion:'reduce'});
  await context.addInitScript(url=>{
@@ -94,6 +94,7 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
   if(['missing','stale'].includes(mode)&&url.includes('/noaa/receipts/cloud.json'))return route.abort();
   return url.startsWith(base)?route.continue():route.abort();
  });
+ await beforeLoad?.(context);
  const p=await context.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(String(e)));
  await p.clock.setFixedTime(mode==='live'?new Date():new Date(at));
@@ -132,7 +133,9 @@ async function checkDelayedCore(browser,base,place){
   assert(gate.requested,'core response must be held during the navigation');
   if(place)assert(await p.locator('#nrRoute-categories').evaluate(route=>route.inert && route.getAttribute('aria-busy')==='true'));
   await panel.locator('li').first().waitFor();
-  assert((await panel.locator('div > p').first().innerText()).includes('('+zone+')'),'NOAA panel must use the selected city timezone');
+  const offset=({'Europe/Kyiv':'UTC+2','Europe/Madrid':'UTC+1'})[zone];
+  const header=await panel.locator('div > p').first().innerText();
+  assert(offset&&header.includes(' '+offset+' (')&&/\(\d\d:\d\d UTC\)/.test(header)&&!header.includes(zone),'NOAA panel must use the selected city timezone with a readable offset');
   const firstHour=localClock.format(new Date('2026-11-16T09:00:00Z'));
   assert((await panel.locator('li').first().innerText()).includes(firstHour),'first NOAA interval must display its local start');
   const offsets=await panel.evaluate(el=>[el.shortcutLoadingOffset,el.shortcutLoadedOffset]);
@@ -431,9 +434,6 @@ async function checkStripRedraw(browser,base,scenario){
 }
 
 async function checkFirstArchiveHandoff(browser,base){
- const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh'});
- const today=p.locator('#nrRoute-today'),panel=today.locator('[data-hourly-noaa]');
- const strip=p.locator('#nrRoute-forecast [data-day-strip]');
  let allowed=true,requests=0;
  let body,digest,issued;
  function issue(level,time){
@@ -441,25 +441,34 @@ async function checkFirstArchiveHandoff(browser,base){
   digest=createHash('sha256').update(body).digest('hex');issued=new Date(time).toISOString();
  }
  issue(2,at-3600e3);
- await context.route('**/noaa/receipts/cloud.json',r=>{
-  requests++;
-  return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
- });
- await context.route('**/noaa/bodies/*.json',r=>r.request().url().endsWith(digest+'.json')?r.fulfill({body,contentType:'application/json'}):r.abort());
+ const beforeLoad=async context=>{
+  await context.route('**/noaa/receipts/cloud.json',r=>{
+   requests++;
+   return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
+  });
+  await context.route('**/noaa/bodies/*.json',r=>r.request().url().endsWith(digest+'.json')?r.fulfill({body,contentType:'application/json'}):r.abort());
+ };
+ const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',beforeLoad});
+ const today=p.locator('#nrRoute-today'),panel=today.locator('[data-hourly-noaa]');
+ const strip=p.locator('#nrRoute-forecast [data-day-strip]');
  try{
   await p.evaluate(()=>{
    const original=window.fetch,monotonic=performance.now.bind(performance);
-   window.testStripReads=0;window.testHandoffAge=0;
+   window.testStripReads=0;window.testPanelReads=0;window.testHandoffAge=0;
    Object.defineProperty(performance,'now',{value:()=>monotonic()+window.testHandoffAge});
    window.fetch=function(input,...args){
-    if(String(input).includes('receipts/cloud.json')&&new Error().stack.includes('stripKp'))window.testStripReads++;
+    if(String(input).includes('receipts/cloud.json')){
+     const stack=new Error().stack;
+     if(stack.includes('stripKp'))window.testStripReads++;
+     if(stack.includes('updateHourly'))window.testPanelReads++;
+    }
     return original.call(this,input,...args);
    };
   });
-  async function openPanel(level){
+  async function openPanel(level,prefetched=false){
    await p.evaluate(()=>fp434Go('today',false));
    const toggle=today.locator('[data-hourly-toggle]');
-   const before=requests;
+   const before=await p.evaluate(()=>window.testPanelReads);
    if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
    await toggle.click();
    await p.waitForFunction(([level,issued])=>{
@@ -467,7 +476,8 @@ async function checkFirstArchiveHandoff(browser,base){
     const stamp=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(issued));
     return box?.querySelector('li')?.textContent.includes('Kp '+level)&&box.querySelector('div > p')?.textContent.includes(stamp);
    },[level,issued]);
-   assert(requests>before,'test must observe a fresh panel fetch');
+   assert.equal(await p.evaluate(()=>window.testPanelReads),before+(prefetched?0:1),
+    prefetched?'first tap repeated the verified receipt GET':'next opening must request the current issue once');
   }
   async function enter(expected){
    await panel.locator('[data-hourly-day-strip]').click();
@@ -476,7 +486,9 @@ async function checkFirstArchiveHandoff(browser,base){
    const levels=await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow')));
    assert.deepEqual(levels,expected===null?[]:Array(8).fill(String(expected)));
   }
-  await openPanel(2);
+  await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
+  assert.equal(requests,1,'cold Today must verify the receipt exactly once before tapping');
+  await openPanel(2,true);
   assert.equal(await strip.count(),0,'must exercise creation of the destination on its first visit');
   allowed=false;await enter(2);
   assert.equal(await p.evaluate(()=>window.testStripReads),0,'first strip repeated the verified receipt GET');
@@ -819,12 +831,22 @@ async function checkFirstArchiveHandoff(browser,base){
      assert.ok(await note.isVisible());assert.ok((await note.innerText()).startsWith(prefix+' · '));
      assert.equal(await chip.evaluate(b=>b.firstChild.textContent),daily);assert.equal(await score.textContent(),dailyScore);
     };
-    await expectState('unchecked');
-    assert.match(await note.innerText(),({uk:/ще не перевірено/,en:/not checked yet/,es:/aún sin comprobar/,fr:/pas encore vérifié/})[lang]);
+    // The first screen verifies the receipt in the background, before any tap.
+    await expectState('verified');
+    assert.match(await note.innerText(),/UTC/);
     const refresh=()=>p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-    await context.route(receiptURL,r=>r.fulfill({status:503,body:''}));
-    await toggle.click();await expectState('unavailable');
+    let numberOfRequests=0;
+    const rejected=r=>{numberOfRequests++;return r.fulfill({status:503,body:''});};
+    await context.route(receiptURL,rejected);
+    await toggle.click();
+    await p.locator('#nrRoute-today [data-hourly-noaa] li').first().waitFor();
+    assert.equal(numberOfRequests,0,'first tap must reuse the verification that just finished');
+    await toggle.click();
+    await refresh();await expectState('unavailable');
+    assert.ok(numberOfRequests>0,'closed panel must actually try the source when the page returns');
     await context.unroute(receiptURL);
+    await p.evaluate(()=>dispatchEvent(new Event('online')));await expectState('verified');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     const body=JSON.stringify(fixture),sha=createHash('sha256').update(body).digest('hex');
     await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
     await refresh();await expectState('stale');
@@ -849,14 +871,15 @@ async function checkFirstArchiveHandoff(browser,base){
      for(let i=0;i<3;i++)NRThreeDayForecast.mountHourlySource(button);
      const count=observer.takeRecords().length;observer.disconnect();return count;
     }),0,'same source status must not mutate the DOM on remount');
-    await toggle.click();await p.clock.setFixedTime(new Date(at+9*3600e3));await refresh();
-    assert.equal(await note.innerText(),timestamped,'closed panel retains the dated receipt');
+    await p.clock.setFixedTime(new Date(at+9*3600e3));await refresh();
+    await expectState('stale');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     await toggle.click();
     await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-source]')?.dataset.state==='stale');
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
-  console.log('PASS overview hourly source: HTTP 503, stale receipt, digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
+  console.log('PASS overview hourly source: reuse on first tap, closed-panel HTTP 503, stale receipt, digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
   console.log('PASS hourly NOAA: 8 cold first-screen touch checks, Today and Forecast Day, fresh/stale, 320x741 and 390x844, verified receipt, no scroll before tap, corruption and resume');
   if(process.env.NR3D_LIVE==='1'){
    const t=await setup(browser,base,{mode:'live'});

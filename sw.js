@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-compact-noaa-festival-shell-20261202';
+const CACHE_VERSION = 'fp578-chronological-source-20261203';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -97,7 +97,7 @@ const SHELL_ASSETS = [
   './civil_time_v1.js?v=fp569f-global',
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
-  './sky_time_v1.js?v=fp577-font-frame',
+  './sky_time_v1.js?v=fp578-chronological-sky',
   './sky_live_loader_v1.js?v=fp569r-cosmos',
   './sky_live_v1.js?v=fp569r-cosmos',
   './sky_ovation_v1.js?v=1',
@@ -150,13 +150,13 @@ const SHELL_ASSETS = [
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
   './preview-v4/consumer_overview_v1.js?v=fp577-fast-handoff',
-  './preview-v4/core_runtime_v1.js?v=fp577-yield-horizons',
+  './preview-v4/core_runtime_v1.js?v=fp578-receipt-zone',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js',
   './preview-v4/locale_bridge_v1.js?v=fp569r-release',
   './preview-v4/locale_overview_v1.js?v=fp573-terms',
-  './preview-v4/product_shell_v1.js?v=fp577-early-routes',
+  './preview-v4/product_shell_v1.js?v=fp578-back-scroll',
   './preview-v4/design_b/integration.css?v=v7-2',
   './preview-v4/design_b/palette/palette.css?v=v7-2',
   './preview-v4/design_b/palette/palette.js',
@@ -207,7 +207,7 @@ const SHELL_ASSETS = [
   './preview-b17/design_scale.js',
   './preview-b17/locale_bridge_v1.js?v=fp569r-release',
   './preview-b17/locale_overview_v1.js?v=fp573-terms',
-  './preview-b17/product_shell_v1.js?v=fp577-fast-handoff',
+  './preview-b17/product_shell_v1.js?v=fp578-back-scroll-c',
   './preview-b17/design_b/integration.css',
   './preview-b17/design_b/assets/field-lines.svg',
   './preview-b17/design_b/assets/icon-forecast.svg',
@@ -245,8 +245,8 @@ const SHELL_ASSETS = [
   './product_render_queue_v1.js',
   './moon_phase_v1.js',
   './expert_start_advice_v1.js?v=1',
-  './p0_layout_v1.js?v=fp577-tap-focus',
-  './three_day_forecast_v1.js?v=fp577-compact-noaa',
+  './p0_layout_v1.js?v=fp578-calc-time',
+  './three_day_forecast_v1.js?v=fp578-source-refresh',
   './forecast_day_timeline_v1.js?v=fp573-day-strip',
   './p0_layout_v1.css',
   './wow_reviewed_v1.css',
@@ -260,9 +260,9 @@ const SHELL_ASSETS = [
   './consumer_authority_v1.js',
   './forecast_journal_v1.js',
   './push_client_v1.js?v=fp577-permission',
-  './core_runtime_v1.js?v=fp572-hourly-receipt',
+  './core_runtime_v1.js?v=fp578-receipt-zone-c',
   './mobile_navigation_v1.js',
-  './product_shell_v1.js?v=fp577-fast-handoff',
+  './product_shell_v1.js?v=fp578-back-scroll-c',
   './plan_calendar_v1.js',
   './native_reminder_v1.js',
   './native_reminder_ui_v1.js',
@@ -306,11 +306,11 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': '2547f2894d4565375341cbf6cf07231944a35063523ba64c35e91d60b6084cf9',
-  './product_shell_v1.js': '850fbdb5b60e32550e827d1b8eb7be731f0ab3bc64d4807115679e3461ec77f7',
-  './core_runtime_v1.js': '4718d0b9f1bff19d78148c672ebc07cbfbefc7d6d79428f79f043a667be070e6',
+  './preview-v4/product_shell_v1.js': 'db02498178ae97b9cca8f71aa905603b1646dbf2f567a4be84caa8db35214b63',
+  './product_shell_v1.js': '925ac9e11ab24333ca3cd9e20a2dd6f4520f6d7c80212c011c5aec6e24d3d206',
+  './core_runtime_v1.js': 'f9e68e9ca94b7fb9bf17d64e9f7349c02a9acd32d6535c0e89fe87289e32e586',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
-  './preview-v4/core_runtime_v1.js': 'c79daa7ac6910f3cfb5b68c39fd1ac86162c8da77e0358258088d5a5bae2702a',
+  './preview-v4/core_runtime_v1.js': '280ea267be74a090d9f6a4f1e43c22b62e1b781e5531fa80a01e54b5bd230580',
   './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';

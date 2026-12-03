@@ -20,6 +20,11 @@ class ReleaseScope(unittest.TestCase):
     def test_failed_runtime_then_data_does_not_hide_runtime(self):
         self.commit('index.html','changed');self.commit('consumer_cloud/forecast.json','{}')
         self.assertEqual(classify(self.base,self.root),'full')
+    def test_rename_into_data_path_requires_full(self):
+        # A moved runtime file must count as removed from its old path.
+        self.commit('consumer_cloud/noaa/body.json','{}');base=self.git('rev-parse','HEAD').strip()
+        self.git('mv','index.html','consumer_cloud/noaa/index.html');self.git('commit','-qm','move')
+        self.assertEqual(classify(base,self.root),'full')
     def test_missing_api_result_and_unknown_commit(self):
         for b in ['', 'null', 'bad', '0'*40]:self.assertEqual(classify(b,self.root),'full')
     def test_same_revision_rerun_requires_full(self):self.assertEqual(classify(self.base,self.root),'full')
