@@ -442,24 +442,27 @@ async function checkFirstArchiveHandoff(browser,base){
  }
  issue(2,at-3600e3);
  const beforeLoad=async context=>{
-  await context.addInitScript(()=>{
-   const original=window.fetch;
-   window.testInitialSourceReads=0;
-   window.fetch=function(input,...args){
-    if(String(input).includes('receipts/cloud.json')&&new Error().stack.includes('updateClosedHourlySource'))window.testInitialSourceReads++;
-    return original.call(this,input,...args);
-   };
-  });
   await context.route('**/noaa/receipts/cloud.json',r=>{
    requests++;
    return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
   });
   await context.route('**/noaa/bodies/*.json',r=>r.request().url().endsWith(digest+'.json')?r.fulfill({body,contentType:'application/json'}):r.abort());
  };
- const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',beforeLoad});
+ // Keep the core's independent hourly alert out of the receipt count.
+ let releaseCore;
+ const delayedCore={requested:false,promise:new Promise(resolve=>{releaseCore=resolve;})};
+ const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',beforeLoad,delayedCore});
  const today=p.locator('#nrRoute-today'),panel=today.locator('[data-hourly-noaa]');
  const strip=p.locator('#nrRoute-forecast [data-day-strip]');
  try{
+  await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
+  assert(delayedCore.requested,'the core alert must be held before counting the first receipt');
+  assert.equal(requests,1,'cold Today must verify the receipt exactly once before tapping');
+  await p.evaluate(async()=>{
+   dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false}));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal(requests,1,'initial pageshow must not repeat the verified receipt GET');
   await p.evaluate(()=>{
    const original=window.fetch,monotonic=performance.now.bind(performance);
    window.testStripReads=0;window.testPanelReads=0;window.testHandoffAge=0;
@@ -494,11 +497,8 @@ async function checkFirstArchiveHandoff(browser,base){
    const levels=await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow')));
    assert.deepEqual(levels,expected===null?[]:Array(8).fill(String(expected)));
   }
-  await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
-  await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false})));
-  assert.ok(requests>=1,'test must observe the actual receipt request');
-  assert.equal(await p.evaluate(()=>window.testInitialSourceReads),1,'cold Today must verify its source exactly once before tapping');
   await openPanel(2,true);
+  assert.equal(requests,1,'first tap must reuse the verified receipt');
   assert.equal(await strip.count(),0,'must exercise creation of the destination on its first visit');
   allowed=false;await enter(2);
   assert.equal(await p.evaluate(()=>window.testStripReads),0,'first strip repeated the verified receipt GET');
@@ -559,7 +559,7 @@ async function checkFirstArchiveHandoff(browser,base){
   assert((await p.evaluate(()=>window.testStripReads))>0,'expired handoff must request the receipt');
   assert.deepEqual(errors,[]);
   console.log('PASS first NOAA handoff, changed digest, changed receipt time, identical issue and expired handoff with HTTP 503');
- }finally{await context.close();}
+ }finally{releaseCore();await context.close();}
 }
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
