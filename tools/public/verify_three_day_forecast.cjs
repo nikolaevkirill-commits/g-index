@@ -881,7 +881,8 @@ async function checkFirstArchiveHandoff(browser,base){
      for(let i=0;i<3;i++)NRThreeDayForecast.mountHourlySource(button);
      const count=observer.takeRecords().length;observer.disconnect();return count;
     }),0,'same source status must not mutate the DOM on remount');
-    await p.clock.setFixedTime(new Date(at+9*3600e3));await refresh();
+    // NOAA's hourly receipt expires first. Keep the independent daily source inside its eight-hour window.
+    await p.clock.setFixedTime(new Date(at+5*3600e3+1));await refresh();
     await expectState('stale');
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     await toggle.click();
