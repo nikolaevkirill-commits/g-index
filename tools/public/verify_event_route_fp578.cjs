@@ -99,6 +99,10 @@ async function open(browser,base,city,{noaa,at=daylight}){
      await time.waitFor({timeout:20000});
      assert.equal(await time.getAttribute('datetime'),offered,city+': Sky opens the exact offered UTC');
      assert.equal(await time.innerText(),localClock.format(Date.parse(offered)));
+     const guide=p.locator('#nrRoute-panch.active [data-look-body]').first();
+     await guide.waitFor({timeout:15000});
+     assert.equal(await guide.getAttribute('data-look-body'),test.clock===daylight?'Sun':'Saturn');
+     assert(await guide.getAttribute('data-event-body')!==null,'the guide must mark the event body at the selected moment');
      await p.goBack();
      await p.waitForFunction(()=>location.hash==='#today'&&document.querySelector('#nrRoute-today.active')&&
       Math.abs(window.scrollY-120)<=2,null,{timeout:10000});

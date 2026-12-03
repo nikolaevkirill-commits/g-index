@@ -185,6 +185,10 @@ jobs:
         run: node tools/public/verify_three_day_forecast.cjs
       - name: Verify chronological sky event, exact UTC, Back scroll and NOAA state
         run: node tools/public/verify_event_route_fp578.cjs
+      - name: Verify opt-in cloud cover under the first-screen event
+        run: node tools/public/verify_cloud_cover_fp579.cjs
+      - name: Verify reminder before the selected sky moment
+        run: node tools/public/verify_event_reminder_fp579.cjs
       # FP571: published personal day line (calculation contracts, Swiss references, page in browser)
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_personal_activity.cjs

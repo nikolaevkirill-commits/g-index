@@ -282,18 +282,21 @@ function renderFirstSky(s,orbit,x,y){
   firstSky.className='sr-p0-sky-preview';
   firstSky.dataset.placement='after-hero';
   firstSky.setAttribute('translate','no');
-  firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg>';
+  firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg><div data-sky-cloud hidden></div>';
   skyTextObserver?.disconnect();
   skyTextObserver?.observe(firstSky);
-  const button=firstSky.querySelector('button');
+  const button=firstSky.querySelector('[data-p0-next-sky]');
   button.onclick=()=>{
-   if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
+   if(!button.dataset.at)return;
+   window.SRLastSkyEvent={at:button.dataset.at,label:button.firstElementChild.textContent,body:button.dataset.body||'',loc:{...place(true)}};
+   if(selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
  positionFirstSky(hero,usesLargeText());
  firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
- const button=firstSky.querySelector('button'),time=button.querySelector('time');
+ const button=firstSky.querySelector('[data-p0-next-sky]'),time=button.querySelector('time');
+ const cloud=firstSky.querySelector('[data-sky-cloud]');
  const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):{at:s.at,kind:'selected'};
  const preview=firstSky.querySelector('svg');
  preview.setAttribute('aria-label',t('title'));
@@ -304,16 +307,25 @@ function renderFirstSky(s,orbit,x,y){
  button.disabled=!event;
  if(!event){
   delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');time.textContent='';
-  button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
+  button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');
+  if(cloud){cloud.hidden=true;cloud.cloudKey='';cloud.cloudToken=null;}
+  return;
  }
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
  const format=new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
  button.dataset.at=moment.toISOString();
+ button.dataset.body=event.planet||(/^(sun|evNoon)/.test(event.kind)?'Sun':/^moon/.test(event.kind)?'Moon':'');
  time.dateTime=button.dataset.at;
  time.textContent=format.format(moment);
  button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:eventLabel(event))+' · '+placeLabel(s.loc);
  button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
+ const cover=window.SRCloudCover;
+ if(cloud&&cover){
+  const [lat,lon]=cover.cell(s.loc.lat,s.loc.lon);
+  const key=[button.dataset.at,lat,lon,s.zone,language(),cover.enabled()].join('|');
+  if(cloud.cloudKey!==key){cloud.cloudKey=key;cover.render(cloud,s.loc,event.at);}
+ }
 }
 
 function paintNextSky(panel,s,loc){

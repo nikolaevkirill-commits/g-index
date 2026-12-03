@@ -2,7 +2,7 @@
 // The service worker may precache these small scripts; GPU resources are created only in Sky.
 (function(){
 'use strict';
-const liveScript='sky_live_v1.js?v=fp569r-cosmos';
+const liveScript='sky_live_v1.js?v=fp579-look';
 let loading=false,moonQueued=false;
 function script(src,priority,onload,onerror){
  const s=document.createElement('script');

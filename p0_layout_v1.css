@@ -265,3 +265,16 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 }
 #nrRoute-today [data-p0-source]:has([data-hourly-source]){display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.15em;text-align:start}
 #nrRoute-today [data-p0-source] [data-hourly-source]{display:block;font-size:.85em;line-height:1.25;font-weight:normal;white-space:normal}
+
+/* FP579: cloud cover under the first-screen sky event (opt-in, Open-Meteo). */
+.sr-p0-sky-preview [data-sky-cloud] { display: block; padding: 2px 1px 0; font: 500 .74rem/1.3 system-ui; opacity: .9; overflow-wrap: anywhere; }
+.sr-p0-sky-preview [data-sky-cloud][hidden] { display: none; }
+.sr-p0-sky-preview [data-sky-cloud] button { min-height: 44px; display: block; width: 100%; padding: 4px 1px; font: 600 .76rem/1.25 system-ui; text-decoration: underline; text-underline-offset: 3px; }
+.sr-p0-sky-preview [data-sky-cloud] button small { display: block; font-weight: 400; opacity: .85; text-decoration: none; }
+.sr-p0-sky-preview [data-sky-cloud] button[data-cloud-off] { display: inline-block; width: auto; min-height: 24px; min-width: 24px; padding: 2px 4px; font-weight: 500; }
+/* FP579: reminder before the selected sky moment. */
+[data-event-reminder] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+[data-event-reminder][hidden] { display: none; }
+[data-event-reminder] button { min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 .82rem/1.2 system-ui; }
+[data-event-reminder] button[aria-pressed="true"] { background: rgba(127,180,255,.18); }
+[data-event-reminder] small { flex: 1 1 12rem; font-size: .76rem; }

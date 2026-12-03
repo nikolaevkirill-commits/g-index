@@ -178,23 +178,52 @@ const DIRECTIONS=[
  ['nord','nord-est','est','sud-est','sud','sud-ouest','ouest','nord-ouest']
 ];
 const observingCopy=[
- {look:'Куди дивитися',sunCare:'Не дивіться прямо на Сонце.',low:'низько',high:'високо',map:'Карта горизонту',shadow:'Місяць під горизонтом'},
- {look:'Where to look',sunCare:'Do not look directly at the Sun.',low:'low',high:'high',map:'Horizon map',shadow:'Moon below the horizon'},
- {look:'Dónde mirar',sunCare:'No mires directamente al Sol.',low:'bajo',high:'alto',map:'Mapa del horizonte',shadow:'Luna bajo el horizonte'},
- {look:'Où regarder',sunCare:'Ne regardez pas directement le Soleil.',low:'bas',high:'haut',map:'Carte de l’horizon',shadow:'Lune sous l’horizon'}
+ {look:'Куди дивитися',sunCare:'Не дивіться прямо на Сонце.',low:'низько',high:'високо',map:'Карта горизонту',shadow:'Місяць під горизонтом',below:'під горизонтом',fist:['кулак','кулаки','кулаків'],about:'приблизно',overhead:'майже над головою',event:'ваша подія',ruler:'Ширина кулака на витягнутій руці становить близько 10°.'},
+ {look:'Where to look',sunCare:'Do not look directly at the Sun.',low:'low',high:'high',map:'Horizon map',shadow:'Moon below the horizon',below:'below the horizon',fist:['fist','fists','fists'],about:'about',overhead:'almost overhead',event:'your event',ruler:'A fist held at arm’s length spans about 10°.'},
+ {look:'Dónde mirar',sunCare:'No mires directamente al Sol.',low:'bajo',high:'alto',map:'Mapa del horizonte',shadow:'Luna bajo el horizonte',below:'bajo el horizonte',fist:['puño','puños','puños'],about:'aproximadamente',overhead:'casi sobre la cabeza',event:'tu evento',ruler:'Un puño con el brazo extendido abarca unos 10°.'},
+ {look:'Où regarder',sunCare:'Ne regardez pas directement le Soleil.',low:'bas',high:'haut',map:'Carte de l’horizon',shadow:'Lune sous l’horizon',below:'sous l’horizon',fist:['poing','poings','poings'],about:'environ',overhead:'presque au zénith',event:'votre événement',ruler:'Un poing à bout de bras couvre environ 10°.'}
 ];
 const direction=az=>DIRECTIONS[li()][Math.round(az/45+8)%8];
-function horizonSummary(c){
- const words=plainSky[li()],guide=observingCopy[li()];
- const up=BODIES.filter(body=>c.hz[body].altitude>0).sort((a,b)=>c.hz[b].altitude-c.hz[a].altitude);
- const rows=up.map(body=>{
+
+function selectedEventBody(c,mode){
+ const event=window.SRLastSkyEvent,place=event?.loc;
+ if(mode!=='selected'||!place||Date.parse(event.at)!==+c.time||!BODIES.includes(event.body))return '';
+ const loc=c.loc;
+ const matches=place.lat===loc.lat&&place.lon===loc.lon&&place.zone===loc.zone&&
+  place.cityId===loc.cityId&&(place.elevation??0)===(loc.elevation??0);
+ return matches?event.body:'';
+}
+
+function horizonSummary(c,mode){
+ const words=plainSky[li()],guide=observingCopy[li()],focus=selectedEventBody(c,mode);
+ const above=BODIES.filter(body=>c.hz[body].altitude>0).sort((a,b)=>c.hz[b].altitude-c.hz[a].altitude);
+ const bodies=focus?[focus,...above.filter(body=>body!==focus)]:above;
+ const locale=['uk','en','es','fr'][li()],plural=new Intl.PluralRules(locale);
+ const angle=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
+ let showRuler=false;
+ const rows=bodies.map(body=>{
   const {azimuth,altitude}=c.hz[body];
-  const height=altitude<15?guide.low:altitude>=45?guide.high:'';
-  return '<li data-look-body="'+body+'"><strong>'+esc(name(body))+'</strong><span>'+esc([direction(azimuth),height].filter(Boolean).join(' · '))+'</span></li>';
+  const height=altitude<0?guide.below:altitude<15?guide.low:altitude>=45?guide.high:'';
+  const where=direction(azimuth)+' '+(Math.round(azimuth)%360)+'°';
+  const degrees=angle.format(Math.abs(altitude)<1?altitude:Math.round(altitude))+'°';
+  let reach='';
+  if(body!=='Sun'&&altitude>=10){
+   if(altitude>=80)reach=guide.overhead;
+   else{
+    const count=Math.round(altitude/10),form=plural.select(count),forms=guide.fist;
+    const unit=form==='one'?forms[0]:form==='few'?forms[1]:forms[2];
+    reach=guide.about+' '+count+' '+unit;
+    showRuler=true;
+   }
+  }
+  const mark=body===focus?' data-event-body=""':'';
+  const label=name(body)+(body===focus?' · '+guide.event:'');
+  return '<li data-look-body="'+body+'"'+mark+'><strong>'+esc(label)+'</strong><span>'+esc([where,height].filter(Boolean).join(' · '))+'</span><small>'+esc([degrees,reach].filter(Boolean).join(' · '))+'</small></li>';
  }).join('');
- const above=rows?'<ul class="nr-sl-above">'+rows+'</ul>':'<p class="nr-sl-none">'+esc(words.none)+'</p>';
- const safety=up.includes('Sun')?' '+guide.sunCare:'';
- return '<h3 class="nr-sl-horizon-summary">'+esc(words.up+' · '+guide.look)+'</h3>'+above+'<p class="nr-sl-chart-note">'+esc(words.note+safety)+'</p>';
+ const list=rows?'<ul class="nr-sl-above">'+rows+'</ul>':'<p class="nr-sl-none">'+esc(words.none)+'</p>';
+ const title=focus&&!above.includes(focus)?guide.look:words.up+' · '+guide.look;
+ const safety=bodies.includes('Sun')?' '+guide.sunCare:'';
+ return '<h3 class="nr-sl-horizon-summary">'+esc(title)+'</h3>'+list+'<p class="nr-sl-chart-note">'+esc(words.note+safety+(showRuler?' '+guide.ruler:''))+'</p>';
 }
 function sunCard(c){
  const {altitude,azimuth}=c.hz.Sun;
@@ -250,6 +279,7 @@ body:has(#nrRoute-panch.active .nr-sl[data-state=ready]) .wow-header-moon{displa
 .nr-sl-above{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px;margin:5px 0 0;padding:0}
 .nr-sl-above li{min-width:0;padding:3px 5px;background:#101d35;border-radius:6px;line-height:1.25}
 .nr-sl-above strong{display:block;font-size:.86rem}.nr-sl-above span{display:block;color:#cfddf3;font-size:.76rem}
+.nr-sl-above small{display:block;color:#cfddf3;font-size:.72rem}.nr-sl-above li[data-event-body]{grid-column:1/-1;outline:1px solid #7fb4ff;background:#14284a}
 @media(max-width:400px){.nr-sl{padding:12px}.nr-sl .sr-time-controls{padding:6px 10px}.nr-sl .sr-time-controls button{padding-inline:7px}.nr-sl .nr-sl-sky{margin-top:4px}}
 .nr-sl-foot{margin:.5rem 0 0;font-size:.78rem;opacity:.8}.nr-sl-noloc{margin:0;font-size:.92rem}`;
 let host=null,retry=null,last=null,moonCanvas=null,updateControls;
@@ -340,7 +370,7 @@ function render(state){
  <div data-aurora-content>${s.mode==='now'?auroraHtml(c):''}</div>
  <p class="nr-sl-foot">${esc(tr('Розрахунок'))}: astronomy-engine 2.1.19 · ${esc(t)} ${esc(zone)}${c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):''}. ${esc(tr('Звичайна атмосферна рефракція; погода й рельєф не враховані.'))}</p>`;
  const summary=host.querySelector('.nr-sl-summary');
- const nextSummary=c.loc?horizonSummary(c):'';
+ const nextSummary=c.loc?horizonSummary(c,s.mode):'';
  if(summary.dataset.content!==nextSummary){summary.innerHTML=nextSummary;summary.dataset.content=nextSummary;}
  // Stable interactive links live outside the refreshed numeric content. Dot identity survives every tick.
  let content=host.querySelector('[data-live-content]');
