@@ -495,6 +495,7 @@ async function checkFirstArchiveHandoff(browser,base){
    assert.deepEqual(levels,expected===null?[]:Array(8).fill(String(expected)));
   }
   await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
+  await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false})));
   assert.ok(requests>=1,'test must observe the actual receipt request');
   assert.equal(await p.evaluate(()=>window.testInitialSourceReads),1,'cold Today must verify its source exactly once before tapping');
   await openPanel(2,true);
@@ -843,7 +844,7 @@ async function checkFirstArchiveHandoff(browser,base){
     // The first screen verifies the receipt in the background, before any tap.
     await expectState('verified');
     assert.match(await note.innerText(),/UTC/);
-    const refresh=()=>p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+    const refresh=()=>p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
     let numberOfRequests=0;
     const rejected=r=>{numberOfRequests++;return r.fulfill({status:503,body:''});};
     await context.route(receiptURL,rejected);

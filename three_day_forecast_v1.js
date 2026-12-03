@@ -309,7 +309,8 @@
    button.style.cssText='min-height:44px;max-width:100%;padding:4px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 .875rem/1.2 system-ui;cursor:pointer';
    if(!after)button.style.flex='0 0 76px';
    const update=()=>updateHourly(panel);
-   const resume=()=>{
+   const resume=event=>{
+    if(event.type==='pageshow'&&event.persisted===false)return;
     if(!panel.hidden)update();
     else if(route==='today'&&sourceCheckStarted)updateClosedHourlySource();
    };
