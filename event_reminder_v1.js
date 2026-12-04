@@ -19,7 +19,7 @@
   generic:['подія неба о {t}','sky event at {t}','evento del cielo a las {t}','événement céleste à {t}'],
  };
  const lang=()=>Math.max(0,['uk','en','es','fr'].indexOf(root.NRLocale?.language||'uk'));
- const t=(k,v={})=>copy[k][lang()].replace(/\{(\w)\}/g,(_,x)=>v[x]??'');
+ const t=(k,v={})=>copy[k][lang()].replace(/\{(\w+)\}/g,(_,x)=>v[x]??'');
  const record=()=>{try{return JSON.parse(root.localStorage.getItem(KEY));}catch(_){return null;}};
  const read=()=>{const saved=record();return saved?.status==='missed'?null:saved;};
  const save=value=>{
