@@ -21,12 +21,13 @@ const fixture=process.env.NR3D_FIXTURE?JSON.parse(fs.readFileSync(process.env.NR
   noaa_scale:[15,16].includes(i)?'G1':null,
  }));
 const data=model.parse(fixture);
-assert.deepEqual(days.map(d=>model.score(model.daySlots(d,'Europe/Kyiv',data))),[-1,-2,-2]);
+assert.deepEqual(days.map(d=>model.extrema(model.daySlots(d,'Europe/Kyiv',data)).peak.kp),[3.67,4.67,4.67]);
 const g1=Date.parse('2026-11-17T21:00:00Z'),other=Date.parse('2026-11-18T00:00:00Z');
 assert.equal(data.get(g1).scale,'G1');assert.equal(data.get(other).scale,'G1');
 const conflict=fixture.find(r=>Date.parse(r.time_tag+'Z')===g1);
 assert.equal(model.parse([...fixture,{...conflict,kp:2}]).has(g1),false);
-assert.equal(model.score(model.daySlots(days[1],'Europe/Kyiv',new Map())),null);
+assert.equal(model.extrema(model.daySlots(days[1],'Europe/Kyiv',new Map())),null);
+assert.equal(model.extrema([{kp:null},{kp:4.67},{kp:2}]).peak.kp,4.67);
 assert.equal(model.daySlots(days[1],'America/New_York',data).find(r=>r.start===g1).scale,'G1');
 assert.equal(model.daySlots('2026-10-25','Europe/Kyiv',data).length,9);
 assert.equal(model.daySlots('2026-03-29','Europe/Kyiv',data).length,7);
@@ -45,8 +46,8 @@ const server=http.createServer((request,response)=>{
 const panelSelector='[data-forecast-three-days]';
 const tabSelector='[data-p0-forecast-tabs] [data-horizon=';
 const active='#nrRoute-forecast ';
-async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture}={}){
- const context=await browser.newContext({viewport:{width,height},hasTouch:!!hourlyState,isMobile:!!hourlyState,locale:lang==='uk'?'uk-UA':'en-GB',
+async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',mode='fixture',hourlyState=null,routeName='today',receiptSlots=fixture,delayedCore=null,place=null,beforeLoad=null}={}){
+ const context=await browser.newContext({viewport:{width,height},hasTouch:!!hourlyState,isMobile:!!hourlyState,locale:({uk:'uk-UA',en:'en-GB',es:'es-ES',fr:'fr-FR'})[lang],
   timezoneId:'Europe/Kyiv',serviceWorkers:'block',reducedMotion:'reduce'});
  await context.addInitScript(url=>{
   localStorage.setItem('gidx_onboard_done_v2','1');
@@ -58,6 +59,10 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    return fetchOriginal.call(this,input,...extra);
   };
  },NOAA);
+ if(place&&delayedCore)await context.addInitScript(date=>{
+  localStorage.setItem('gindex_daily_key_v1',JSON.stringify({date,category:'business'}));
+ },days[0]);
+ if(place)await context.addInitScript(value=>localStorage.setItem('gindex_local_context_v1',JSON.stringify(value)),place);
  const body=JSON.stringify(receiptSlots), digest=createHash('sha256').update(body).digest('hex');
  const receiptTime=new Date(at-(hourlyState==='stale'?9:1)*3600e3).toISOString();
  let testFeed;
@@ -70,6 +75,10 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  }
  await context.route('**/*',route=>{
   const url=route.request().url();
+  if(delayedCore&&new URL(url).pathname==='/preview-v4/core_runtime_v1.js'){
+   delayedCore.requested=true;
+   return delayedCore.promise.then(()=>route.continue());
+  }
   if(hourlyState&&url.includes('/consumer_cloud/forecast.json'))return route.fulfill({json:testFeed});
   if(hourlyState&&url.includes('/consumer_cloud/final_score_decisions.json'))return route.fulfill({json:{schema:'consumer-final-decisions-v1',decisions:[]}});
   if(url===NOAA){
@@ -85,15 +94,472 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
   if(['missing','stale'].includes(mode)&&url.includes('/noaa/receipts/cloud.json'))return route.abort();
   return url.startsWith(base)?route.continue():route.abort();
  });
+ await beforeLoad?.(context);
  const p=await context.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(String(e)));
  await p.clock.setFixedTime(mode==='live'?new Date():new Date(at));
- await p.goto(base+'/index.html?channel=play#'+routeName,{waitUntil:'load'});
+ await p.goto(base+'/index.html?channel=play#'+routeName,{waitUntil:delayedCore?'commit':'load'});
+ if(delayedCore)return {p,context,errors};
  await p.waitForFunction(()=>typeof window.fp434Go==='function');
  if(hourlyState)return {p,context,errors};
  await p.evaluate(()=>fp434Go('forecast',false));
  await p.locator(active+tabSelector+'"3"]').click();
  return {p,context,panel:p.locator(active+panelSelector),errors};
+}
+async function checkDelayedCore(browser,base,place){
+ let release;
+ const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
+ const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',delayedCore:gate,place});
+ const zone=place?.zone||'Europe/Kyiv';
+ const localClock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ try{
+  const today=p.locator('#nrRoute-today');
+  const panel=today.locator('[data-hourly-noaa]');
+  await panel.waitFor({state:'attached',timeout:10000});
+  await panel.evaluate(el=>{
+   const button=el.querySelector('[data-hourly-day-strip]');
+   const observer=new MutationObserver(()=>{
+    if(el.hidden)return;
+    const offset=button.getBoundingClientRect().top-el.getBoundingClientRect().top;
+    if(!el.querySelector('li'))el.shortcutLoadingOffset=offset;
+    else if(el.shortcutLoadingOffset!==undefined){
+     el.shortcutLoadedOffset=offset;
+     observer.disconnect();
+    }
+   });
+   observer.observe(el,{attributes:true,childList:true,subtree:true});
+  });
+  await today.locator('[data-hourly-toggle]').click({timeout:10000});
+  assert(gate.requested,'core response must be held during the navigation');
+  if(place)assert(await p.locator('#nrRoute-categories').evaluate(route=>route.inert && route.getAttribute('aria-busy')==='true'));
+  await panel.locator('li').first().waitFor();
+  const offset=({'Europe/Kyiv':'UTC+2','Europe/Madrid':'UTC+1'})[zone];
+  const header=await panel.locator('div > p').first().innerText();
+  assert(offset&&header.includes(' '+offset+' (')&&/\(\d\d:\d\d UTC\)/.test(header)&&!header.includes(zone),'NOAA panel must use the selected city timezone with a readable offset');
+  const firstHour=localClock.format(new Date('2026-11-16T09:00:00Z'));
+  assert((await panel.locator('li').first().innerText()).includes(firstHour),'first NOAA interval must display its local start');
+  const offsets=await panel.evaluate(el=>[el.shortcutLoadingOffset,el.shortcutLoadedOffset]);
+  assert(offsets.every(Number.isFinite) && Math.abs(offsets[0]-offsets[1])<1,
+   'hourly shortcut moved when NOAA arrived: '+JSON.stringify(offsets));
+  console.log('PASS hourly shortcut offset before and after NOAA ('+zone+'): '+offsets.join(' -> ')+' px');
+  await today.locator('[data-hourly-day-strip]').click();
+  const strip=p.locator('#nrRoute-forecast.active [data-day-three][data-strip-state=ready]');
+  await strip.waitFor({timeout:15000});
+  assert((await strip.locator('.sr-ds-place').innerText()).includes(zone),'saved zone must be available before core');
+  const timeline=p.locator('#nrRoute-forecast [data-day-three]');
+  const readRows=()=>timeline.locator('li[data-slot]').evaluateAll(items=>items.map(item=>({
+   slot:item.dataset.slot,kp:item.dataset.kp||null,light:item.dataset.light,
+   from:item.querySelector('.sr-ds-time time').dateTime,at:item.querySelector('[data-strip-sky]').dataset.at,
+   skyName:item.querySelector('[data-strip-sky]').getAttribute('aria-label'),
+   meter:item.querySelector('[role=meter]')?.getAttribute('aria-valuenow')??null,
+   sky:item.querySelector('.sr-ds-sky')?.textContent,
+   jyotish:item.querySelector('.sr-ds-expert')?.textContent,
+   current:item.getAttribute('aria-current')
+  })));
+  const rows=await readRows();
+  assert.equal(rows.length,9);
+  const firstSlot=first-STEP;
+  const dayStart=Date.parse(place?'2026-11-15T23:00:00Z':'2026-11-15T22:00:00Z');
+  const current=rows.findIndex(row=>row.current==='time');
+  assert(current>=0&&current<rows.length-1);
+  for(const [i,row] of rows.entries()){
+   const slot=firstSlot+i*STEP;
+   assert.equal(Date.parse(row.slot),slot);
+   const source=data.get(slot);
+   assert.equal(row.kp,source?String(source.kp):null);
+   assert.equal(row.meter,row.kp);
+   assert.match(row.light,/^(day|twilight|night)$/);
+   assert.match(row.jyotish||'',/тітхі.+йога/iu);
+   assert((row.sky||'').trim().length>'Небо:'.length,'missing sky content at '+row.slot+': '+row.sky);
+   assert.equal(Date.parse(row.from),Math.max(slot,dayStart));
+   const expected=i===current?at:Math.max(slot,dayStart);
+   assert.equal(Date.parse(row.at),expected);
+   assert.equal(row.skyName,'Відкрити небо о '+localClock.format(expected));
+  }
+  const target=rows[current+1].at;
+  await strip.locator('[data-strip-sky][data-at="'+target+'"]').tap();
+  const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+  await clock.waitFor({timeout:10000});
+  const verify=async()=>{
+   assert.equal(await clock.getAttribute('datetime'),target);
+   assert.equal(await clock.innerText(),localClock.format(Date.parse(target)));
+   assert.equal(await p.locator('#nrRoute-panch.active [data-sky-live]').getAttribute('data-time'),target);
+   assert.equal(await p.evaluate(()=>SRSkyTime.snapshot().zone),zone);
+  };
+  await verify();
+  release();
+  await p.waitForLoadState('load',{timeout:30000});
+  await verify();
+  await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast [data-day-three]')?.dataset.stripState==='ready',null,{timeout:10000});
+  assert.deepEqual(await readRows(),rows,'late core must preserve all nine interval layers');
+  if(place){
+   const categories=p.locator('#nrRoute-categories');
+   assert.equal(await categories.evaluate(route=>route.inert || route.hasAttribute('aria-busy')),false);
+   assert.equal(await categories.locator('#nrCategoryGrid button[onclick*="business"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await categories.locator('#nrCategoryDetail').evaluate(detail=>detail.hidden),false);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
+ }finally{release();await context.close();}
+}
+async function checkDynamicTextScale(browser,base,lang){
+ const {p,context}=await setup(browser,base,{width:320,height:741,lang,mode:'fallback',hourlyState:'fresh',
+  place:{cityId:'kyiv',lat:50.4501,lon:30.5234,zone:'Europe/Kyiv',saved_at:new Date(at).toISOString()}});
+ try{
+  const preview=p.locator('#nrRoute-today .sr-p0-sky-preview:not([hidden])');
+  await preview.locator('button[data-at]').waitFor();
+  await p.evaluate(value=>NRLocale.set(value),lang);
+  await p.waitForFunction(value=>document.documentElement.lang===value,lang);
+  await p.evaluate(()=>document.fonts.ready);
+  await p.evaluate(()=>{
+   window.resizeDeliveryErrors=[];
+   addEventListener('error',event=>{
+    if(event.message?.startsWith('ResizeObserver loop'))window.resizeDeliveryErrors.push(event.message);
+   });
+  });
+  const hourly=p.locator('#nrRoute-today [data-hourly-toggle]');
+  const fullHourlyName=({
+   uk:'NOAA · Kp кожні 3 години',en:'NOAA · Kp every 3 hours',
+   es:'NOAA · Kp cada 3 horas',fr:'NOAA · Kp toutes les 3 heures',
+  })[lang];
+  for(const size of [32,16]){
+   await p.evaluate(px=>{document.documentElement.style.fontSize=px+'px';},size);
+   await p.waitForFunction(large=>document.querySelector('.sr-p0-sky-preview:not([hidden])')?.hasAttribute('data-large-text')===large,size===32);
+   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.deepEqual(await p.evaluate(()=>window.resizeDeliveryErrors),[],'font reflow must not re-enter ResizeObserver delivery');
+   assert.equal(await p.locator('#__errOverlay').isVisible(),false,'font changes must leave the first screen free of diagnostic overlays');
+   assert(await preview.evaluate(el=>{
+    const nav=document.getElementById('mobileNav');
+    return el.getBoundingClientRect().bottom<=Math.min(innerHeight,nav.getBoundingClientRect().top);
+   }),'solar chart must fit above bottom navigation after font changes');
+   assert(await p.getByRole('button',{name:fullHourlyName,exact:true}).isVisible(),lang+': accessible source and interval');
+   assert.equal(await hourly.innerText(),size===32?'NOAA · Kp':fullHourlyName.slice('NOAA · '.length),
+    lang+': the compact label must flip back at the normal text size');
+   assert.equal(await hourly.getAttribute('aria-expanded'),'false');
+   if(size===32){
+    const tone=p.locator('#nrRoute-today [data-day-verdict] .nr-dv-tone');
+    await tone.waitFor({state:'attached'});
+    assert.equal(await tone.isVisible(),false,lang+': the repeated neutral tone should stay out of the compact view');
+    const adviceVisible=await p.evaluate(()=>{
+     const read=window.fp469ConsumerForDate;
+     window.fp469ConsumerForDate=input=>{
+      const result=read(input),row=result.feed;
+      if(!row)return result;
+      const source=row.channels.source_formula;
+      return {...result,feed:{...row,channels:{...row.channels,source_formula:{...source,
+       factors:[...source.factors,{factor:'Книги',value:1}]}}}};
+     };
+     try{
+      NRDayVerdict.render();
+      return Boolean(document.querySelector('#nrRoute-today .nr-dv-good')?.getClientRects().length);
+     }finally{window.fp469ConsumerForDate=read;NRDayVerdict.render();}
+    });
+    assert(adviceVisible,lang+': the neutral tone must not hide distinct practical advice');
+    const layout=await preview.evaluate(el=>{
+     const hero=el.closest('.nr-o-hero'),label=hero.querySelector('.nr-o-verdict h3'),
+      weather=hero.querySelector('[data-hourly-toggle]'),nav=document.getElementById('mobileNav');
+     const limit=Math.min(innerHeight,nav.getBoundingClientRect().top);
+     const node=label.firstChild;
+     const words=[...node.textContent.matchAll(/\S+/gu)].map(({0:word,index})=>{
+      const r=document.createRange();r.setStart(node,index);r.setEnd(node,index+word.length);
+      return [word,[...r.getClientRects()].map(box=>({left:box.left,right:box.right}))];
+     });
+     const edges=label.getBoundingClientRect(), action=weather.getBoundingClientRect();
+     const lines=document.createRange();
+     lines.selectNodeContents(weather.querySelector('[data-hourly-label-compact]'));
+     const source=hero.querySelector('[data-p0-source] [data-hourly-source]');
+     return {label:label.textContent,broken:words.filter(([,rects])=>rects.length!==1||rects.some(r=>r.left<edges.left-1||r.right>edges.right+1)),
+      actionInView:action.bottom<=limit&&action.height>=44&&weather.scrollWidth<=weather.clientWidth+1,
+      lines:new Set([...lines.getClientRects()].map(rect=>rect.top)).size,
+      source:source.textContent,sourceInView:source.getBoundingClientRect().bottom<=limit,
+      noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+    });
+    assert.deepEqual(layout.broken,[],lang+': verdict words must fit on whole lines: '+JSON.stringify(layout));
+    assert(layout.actionInView&&layout.noOverflow,lang+': NOAA action and viewport must fit: '+JSON.stringify(layout));
+    assert(layout.lines>0&&layout.lines<=2,lang+': compact NOAA label should fit in at most two lines: '+JSON.stringify(layout));
+    assert(layout.sourceInView&&layout.source.includes('NOAA'),lang+': NOAA source should stay in the first screen: '+JSON.stringify(layout));
+   }else{
+    assert(await p.locator('#nrRoute-today [data-day-verdict] .nr-dv-tone').isVisible(),lang+': normal text keeps the full verdict');
+   }
+  }
+  console.log('PASS dynamic text scale 100%→200%→100%, whole verdict words, compact NOAA action and localized accessible name ('+lang+')');
+ }finally{await context.close();}
+}
+
+async function checkHourlyViewport(browser,base,width,height,large,touch){
+ let release;
+ const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
+ const {p,context}=await setup(browser,base,{width,height,mode:'fallback',hourlyState:'fresh',delayedCore:gate});
+ try{
+  const toggle=p.locator('#nrRoute-today [data-hourly-toggle]');
+  const panel=p.locator('#nrRoute-today [data-hourly-noaa]');
+  await toggle.waitFor({state:'visible'});
+  if(large)await p.evaluate(()=>document.documentElement.style.fontSize='32px');
+  if(touch)await toggle.tap();
+  else{await toggle.focus();await p.keyboard.press('Enter');}
+  const within=()=>panel.evaluate(el=>{
+   const h=el.firstElementChild.getBoundingClientRect(),b=el.querySelector('[data-hourly-day-strip]').getBoundingClientRect();
+   return h.top>=0&&b.bottom<=innerHeight;
+  });
+  await panel.locator('li').first().waitFor();
+  await panel.evaluate(el=>{
+   const padding=document.createElement('div');
+   padding.style.height='1350px';
+   // Force the upstream layout shift even on a fast CI runner.
+   el.before(padding);
+   document.scrollingElement.style.overflowAnchor='none';
+  });
+  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-noaa] h3').getBoundingClientRect().top<innerHeight,null,{timeout:3000});
+  assert(await within(),'heading and shortcut must stay inside the viewport after upstream growth');
+  release();
+  await p.waitForFunction(()=>!!window.fp434Go);
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert(await within(),'heading and shortcut must stay visible after releasing core');
+  console.log('PASS hourly viewport '+width+'x'+height+' '+(large?'200%':'100%')+' '+(touch?'touch':'Enter'));
+ }finally{release();await context.close();}
+}
+
+async function checkStripRedraw(browser,base,scenario){
+ const remount=scenario.startsWith('remount-');
+ const delayed=scenario==='remount-delayed-tap';
+ const focusOn=delayed?'tap':scenario.replace(/^remount-/,'');
+ const {p,context}=await setup(browser,base,{hourlyState:'fresh',mode:'fallback'});
+ let releaseKp;
+ const gate=new Promise(resolve=>{releaseKp=resolve;});
+ try{
+  await p.route('**/noaa/bodies/*.json',async route=>{await gate;await route.fallback();});
+  await p.evaluate(day=>{
+   const original=window.SRDayLineAsync;
+   let release;
+   const gate=new Promise(resolve=>{release=resolve;});
+   window.__releaseCalendar=release;
+   window.SRDayLineAsync={...original,existingCivil:async input=>{
+    await gate;
+    const value=await original?.existingCivil?.(input) || window.SkyRhythmDayLine.build(input).civil;
+    window.__calendarDelivered=true;
+    return value;
+   }};
+   const host=document.createElement('section');
+   host.id='focus-fixture';
+   document.querySelector('#nrRoute-today').prepend(host);
+   NRThreeDayForecast.mountDayStrip(host,day);
+  },days[0]);
+  const host=p.locator('#focus-fixture');
+  const disclosure=host.locator('.sr-ds-past details');
+  await disclosure.locator('summary').click();
+  const target=focusOn==='external'?p.locator('#nrRoute-today [data-hourly-toggle]'):
+   focusOn==='summary'?disclosure.locator('summary'):
+   focusOn==='past'?disclosure.locator('[data-strip-sky]').nth(1):
+   host.locator(':scope > ol > li[data-slot] [data-strip-sky]').nth(1);
+  const at=await target.getAttribute('data-at');
+  await target.focus();
+  const verify=async stage=>{
+   const state=await p.evaluate(()=>{
+    const el=document.activeElement;
+    return {inside:!!el.closest('#focus-fixture'),at:el.dataset.at||null,summary:el.matches('.sr-ds-past summary'),external:el.matches('[data-hourly-toggle]')};
+   });
+   assert(focusOn==='external'?state.external:state.inside&&(focusOn==='summary'?state.summary:state.at===at),focusOn+' focus lost after '+stage+' '+JSON.stringify(state));
+   assert(await disclosure.evaluate(el=>el.open),'earlier intervals collapsed after '+stage);
+   assert.equal(await target.getAttribute('data-at'),at);
+  };
+  await verify('setup');
+  releaseKp();
+  await host.locator('[role=meter]').first().waitFor({state:'attached'});
+  await verify('NOAA response');
+  const replace=()=>p.evaluate(day=>{
+   const host=document.querySelector('#focus-fixture');
+   host.dataset.stripAt='0';
+   window.__oldStripButton=host.querySelector('[data-strip-sky]');
+   const getFocus=()=>({tag:document.activeElement.tagName, slot:document.activeElement.closest('[data-slot]')?.dataset.slot,earlier:document.querySelector('#focus-fixture .sr-ds-past details').open});
+   const before=getFocus();
+   NRThreeDayForecast.mountDayStrip(host,day);
+   return {before,after:getFocus()};
+  },days[0]);
+  if(remount&&!['tap','cancel'].includes(focusOn)){
+   const {before,after}=await replace();
+   assert.deepEqual(after,before,'focus and disclosure must survive the synchronous full remount');
+   await verify('full remount');
+  }
+  if(['tap','cancel','route','outside'].includes(focusOn)){
+   await target.scrollIntoViewIfNeeded();
+   const session=await context.newCDPSession(p),rect=await target.boundingBox();
+   const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+   if(delayed)await p.evaluate(()=>{
+    const defer=e=>{
+     const button=e.target.closest('#focus-fixture [data-strip-sky]');
+     if(!button)return;
+     window.removeEventListener('click',defer,true);
+     e.stopImmediatePropagation();
+     setTimeout(()=>{
+      window.__deferredClickTargetAlive=button.isConnected;
+      button.click();
+     },90);
+    };
+    window.addEventListener('click',defer,true);
+   });
+   if(focusOn==='outside'){await p.mouse.move(point.x,point.y);await p.mouse.down();}
+   else await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   if(remount){
+    await replace();
+    assert(await p.evaluate(()=>window.__oldStripButton.isConnected),'full remount removed the button during the gesture');
+   }
+   await p.evaluate(()=>window.__releaseCalendar());
+   await p.waitForFunction(()=>window.__calendarDelivered);
+   assert.equal(await host.getAttribute('data-strip-state'),'loading','ready must wait for the actual redraw');
+   if(focusOn==='route')await p.evaluate(()=>fp434Go('forecast',false));
+   if(focusOn==='outside'){await p.mouse.move(1,1);await p.mouse.up();}
+   else await session.send('Input.dispatchTouchEvent',{type:focusOn==='cancel'?'touchCancel':'touchEnd',touchPoints:[]});
+   await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
+   assert(await host.locator('.sr-ds-expert').first().textContent(),'calendar must be rendered');
+   if(remount&&focusOn==='cancel')assert(await p.evaluate(()=>!window.__oldStripButton.isConnected),'queued remount must run after cancellation');
+   if(focusOn==='tap'){
+    const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+    await clock.waitFor();
+    assert.equal(await clock.getAttribute('datetime'),at);
+    if(delayed)assert.equal(await p.evaluate(()=>window.__deferredClickTargetAlive),true);
+   }else assert.equal(await p.locator('#nrRoute-panch.active').count(),0);
+   console.log('PASS strip redraw: '+scenario);return;
+  }
+  await p.evaluate(()=>window.__releaseCalendar());
+  await p.waitForFunction(()=>document.querySelector('#focus-fixture')?.dataset.stripState==='ready');
+  await verify('calendar response');
+  if(at){
+   await p.keyboard.press('Enter');
+   const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+   await clock.waitFor();
+   assert.equal(await clock.getAttribute('datetime'),at);
+  }
+  console.log('PASS strip redraw: '+scenario);
+ }finally{releaseKp();await context.close();}
+}
+
+async function checkFirstArchiveHandoff(browser,base){
+ let allowed=true,requests=0;
+ let body,digest,issued;
+ function issue(level,time){
+  body=JSON.stringify(fixture.map(row=>({...row,kp:level})));
+  digest=createHash('sha256').update(body).digest('hex');issued=new Date(time).toISOString();
+ }
+ issue(2,at-3600e3);
+ const beforeLoad=async context=>{
+  await context.route('**/noaa/receipts/cloud.json',r=>{
+   requests++;
+   return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
+  });
+  await context.route('**/noaa/bodies/*.json',r=>r.request().url().endsWith(digest+'.json')?r.fulfill({body,contentType:'application/json'}):r.abort());
+ };
+ // Keep the core's independent hourly alert out of the receipt count.
+ let releaseCore;
+ const delayedCore={requested:false,promise:new Promise(resolve=>{releaseCore=resolve;})};
+ const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',beforeLoad,delayedCore});
+ const today=p.locator('#nrRoute-today'),panel=today.locator('[data-hourly-noaa]');
+ const strip=p.locator('#nrRoute-forecast [data-day-strip]');
+ try{
+  await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
+  assert(delayedCore.requested,'the core alert must be held before counting the first receipt');
+  assert.equal(requests,1,'cold Today must verify the receipt exactly once before tapping');
+  await p.evaluate(async()=>{
+   dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false}));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal(requests,1,'initial pageshow must not repeat the verified receipt GET');
+  await p.evaluate(()=>{
+   const original=window.fetch,monotonic=performance.now.bind(performance);
+   window.testStripReads=0;window.testPanelReads=0;window.testHandoffAge=0;
+   Object.defineProperty(performance,'now',{value:()=>monotonic()+window.testHandoffAge});
+   window.fetch=function(input,...args){
+    if(String(input).includes('receipts/cloud.json')){
+     const stack=new Error().stack;
+     if(stack.includes('stripKp'))window.testStripReads++;
+     if(stack.includes('updateHourly'))window.testPanelReads++;
+    }
+    return original.call(this,input,...args);
+   };
+  });
+  async function openPanel(level,prefetched=false){
+   await p.evaluate(()=>fp434Go('today',false));
+   const toggle=today.locator('[data-hourly-toggle]');
+   const before=await p.evaluate(()=>window.testPanelReads);
+   if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+   await toggle.click();
+   await p.waitForFunction(([level,issued])=>{
+    const box=document.querySelector('#nrRoute-today [data-hourly-noaa]');
+    const stamp=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(issued));
+    return box?.querySelector('li')?.textContent.includes('Kp '+level)&&box.querySelector('div > p')?.textContent.includes(stamp);
+   },[level,issued]);
+   assert.equal(await p.evaluate(()=>window.testPanelReads),before+(prefetched?0:1),
+    prefetched?'first tap repeated the verified receipt GET':'next opening must request the current issue once');
+  }
+  async function enter(expected){
+   await panel.locator('[data-hourly-day-strip]').click();
+   await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast.active [data-day-strip]')?.dataset.stripState==='ready');
+   assert.equal(await strip.locator('[data-slot]').count(),9);
+   const levels=await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow')));
+   assert.deepEqual(levels,expected===null?[]:Array(8).fill(String(expected)));
+  }
+  await openPanel(2,true);
+  assert.equal(requests,1,'first tap must reuse the verified receipt');
+  assert.equal(await strip.count(),0,'must exercise creation of the destination on its first visit');
+  allowed=false;await enter(2);
+  assert.equal(await p.evaluate(()=>window.testStripReads),0,'first strip repeated the verified receipt GET');
+  allowed=true;issue(4,at-3600e3);await openPanel(4);
+  allowed=false;await enter(4);
+  await strip.evaluate(el=>{window.testStripRequest=el.stripRequest;});
+  allowed=true;issue(4,at-1800e3);await openPanel(4);
+  allowed=false;await enter(4);
+  assert(await strip.evaluate(el=>el.stripRequest!==window.testStripRequest),'same bytes with a new receipt time must refresh');
+  await strip.evaluate(el=>{window.testStripRequest=el.stripRequest;});
+  allowed=true;await openPanel(4);allowed=false;await enter(4);
+  assert(await strip.evaluate(el=>el.stripRequest===window.testStripRequest),'same verified issue must reuse ready rows');
+  assert.equal(await p.evaluate(()=>window.testStripReads),0);
+
+  allowed=true;issue(3,at-1500e3);await openPanel(3);
+  await p.evaluate(()=>{
+   const original=window.SRDayLineAsync;
+   window.testCivilGate=new Promise(resolve=>{window.releaseOldCivil=resolve;});
+   let once=true;
+   window.SRDayLineAsync={...original,async existingCivil(input){
+    const result=original.existingCivil(input);
+    if(once&&new Error().stack.includes('mountDayStrip')){
+     once=false;window.testCivilBlocked=true;await window.testCivilGate;
+    }
+    return result;
+   }};
+  });
+  await panel.locator('[data-hourly-day-strip]').click();
+  await p.waitForFunction(()=>window.testCivilBlocked&&document.querySelector('[data-day-strip]')?.dataset.stripState==='loading');
+  issue(4,at-1200e3);await openPanel(4);allowed=false;await enter(4);
+  await p.evaluate(async()=>{window.releaseOldCivil();await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));});
+  assert.deepEqual(await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow'))),Array(8).fill('4'));
+  assert.equal(await strip.getAttribute('data-strip-state'),'ready');
+  console.log('PASS newer issue survives late settlement of previous strip');
+
+  await p.evaluate(()=>fp434Go('today',false));
+  const toggle=today.locator('[data-hourly-toggle]');
+  if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+  allowed=true;issue(3,at-1000e3);
+  let release;
+  const held=new Promise(ok=>{release=ok;});
+  const hold=async route=>{await held;await route.fallback();};
+  await context.route('**/noaa/receipts/cloud.json',hold);
+  try{
+   await Promise.all([p.waitForRequest(req=>req.url().endsWith('/noaa/receipts/cloud.json'),{timeout:10000}),toggle.click()]);
+   await panel.locator('[data-hourly-day-strip]').click();
+   await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast.active [data-day-strip]')?.dataset.stripState==='loading');
+   assert.equal(await strip.locator('[role=meter]').count(),0,'a previous issue must not be handed off while a recheck is pending');
+   const before=requests;
+   release();
+   await p.waitForFunction(()=>document.querySelector('[data-day-strip]')?.dataset.stripState==='ready');
+   assert.equal(requests-before,1,'panel and strip should share the pending receipt request');
+   assert.deepEqual(await strip.locator('[data-slot] [role=meter]').evaluateAll(items=>items.map(el=>el.getAttribute('aria-valuenow'))),Array(8).fill('3'));
+  }finally{release();await context.unroute('**/noaa/receipts/cloud.json',hold);}
+  allowed=true;await openPanel(3);
+  await p.evaluate(()=>{window.testHandoffAge=15001;});
+  allowed=false;await enter(null);
+  assert((await p.evaluate(()=>window.testStripReads))>0,'expired handoff must request the receipt');
+  assert.deepEqual(errors,[]);
+  console.log('PASS first NOAA handoff, changed digest, changed receipt time, identical issue and expired handoff with HTTP 503');
+ }finally{releaseCore();await context.close();}
 }
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -101,6 +567,27 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
+  if(process.argv.includes('--text-scale-only')){
+   for(const lang of ['uk','en','es','fr'])await checkDynamicTextScale(browser,base,lang);
+   return;
+  }
+  if(!process.argv.some(value=>['--redraw-only','--handoff-only','--remount-only'].includes(value))){
+   for(const lang of ['uk','en','es','fr'])await checkDynamicTextScale(browser,base,lang);
+   for(const [width,height] of [[320,741],[390,844]])for(const large of [false,true])for(const touch of [false,true])
+    await checkHourlyViewport(browser,base,width,height,large,touch);
+   if(process.argv.includes('--viewport-only'))return;
+  }
+  if(!process.argv.includes('--delayed-core-only')){
+   if(!process.argv.includes('--handoff-only')){
+    for(const control of (process.argv.includes('--remount-only')?['remount-upcoming','remount-past','remount-summary','remount-tap','remount-delayed-tap','remount-cancel']:['upcoming','past','summary','external','tap','cancel','route','outside','remount-upcoming','remount-past','remount-summary','remount-tap','remount-delayed-tap','remount-cancel']))await checkStripRedraw(browser,base,control);
+    if(process.argv.some(value=>['--redraw-only','--remount-only'].includes(value)))return;
+   }
+   await checkFirstArchiveHandoff(browser,base);
+   if(process.argv.includes('--handoff-only'))return;
+  }
+  await checkDelayedCore(browser,base,null);
+  await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
+  if(process.argv.includes('--delayed-core-only'))return;
   {
    const {p,context}=await setup(browser,base,{width:320,mode:'fallback',hourlyState:'fresh',routeName:'forecast',receiptSlots:fixture.slice(0,2)});
    await p.locator('#nrRoute-forecast [data-horizon="1"]').click();
@@ -110,12 +597,18 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    assert(!/спокійне весь день/i.test(await strip.locator('.sr-ds-summary').innerText()));
    await context.close();
   }
-  for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en']]){
+  for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en'],[390,'es'],[390,'fr']]){
    const t=await setup(browser,base,{width,lang}),{p,panel}=t;
    await p.waitForFunction(selector=>document.querySelector(selector)?.dataset.validSlots==='8',active+panelSelector);
-   assert.equal(await panel.locator('.sr-3d-score strong').innerText(),'−1');
+   assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 3[,.]67$/);
+   assert.equal(await panel.locator('.sr-3d-score, .sr-3d-choices button b').count(),0);
+   assert.equal(await panel.locator('.sr-3d-choices button[aria-label]').count(),0);
+   assert.equal(await panel.locator('.sr-3d-activity h3').innerText(),({uk:'Геомагнітна активність',en:'Geomagnetic activity',es:'Actividad geomagnética',fr:'Activité géomagnétique'})[lang]);
    const captions=await p.locator(active+'[data-p0-forecast-tabs] button').allTextContents();
-   assert.deepEqual(captions,lang==='uk'?['День','3 дні','Тиждень','27 днів']:['Day','3 days','Week','27 days']);
+   assert.deepEqual(captions,({
+    uk:['День','3 дні','Тиждень','27 днів'],en:['Day','3 days','Week','27 days'],
+    es:['Día','3 días','Semana','27 días'],fr:['Jour','3 jours','Semaine','27 jours']
+   })[lang]);
    assert.equal(await panel.locator('.sr-3d-slots li').count(),8);
    if(width===320){
     await p.evaluate(()=>{
@@ -152,7 +645,7 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    await panel.locator('[data-control="'+days[1]+'"]').press('Enter');
    assert.equal(await panel.getAttribute('data-day'),days[1]);
    assert.equal(await p.evaluate(()=>document.activeElement.dataset.control),days[1]);
-   assert.equal(await panel.locator('.sr-3d-score strong').innerText(),'−2');
+   assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 4[,.]67$/);
    const cross=panel.locator('[data-storm="G1"]');
    assert.equal(await cross.count(),1);
    assert.match(await cross.innerText(),/23:00.*02:00.*4[,.]67/s);
@@ -160,7 +653,7 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
     await cross.screenshot({path:path.join(process.env.NR3D_EVIDENCE,'3days_17_cross_midnight_390.png')});
    await panel.locator('[data-control="'+days[2]+'"]').click();
    assert.equal(await panel.getAttribute('data-day'),days[2]);
-   assert.equal(await panel.locator('.sr-3d-score strong').innerText(),'−2');
+   assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 4[,.]67$/);
    assert.match(await panel.locator('[data-storm="G1"]').innerText(),/02:00.*05:00/s);
    assert.match(await panel.locator('.sr-3d-advice').innerText(),/02:35.*03:36/s);
    if(process.env.NR3D_EVIDENCE&&width===320&&lang==='uk')
@@ -187,7 +680,7 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
     assert.match(await t.panel.locator('[data-storm="G1"]').first().innerText(),/16:00.*19:00/s);
    }else{
     assert.equal(await t.panel.getAttribute('data-valid-slots'),'0');
-    assert.equal(await t.panel.locator('.sr-3d-score strong').innerText(),'—');
+    assert.equal(await t.panel.locator('.sr-3d-activity strong').innerText(),'—');
     assert.match(await t.panel.locator('.sr-3d-status').innerText(),mode==='stale'?/застаріли/:/недоступні/);
     assert.match(await t.panel.locator('.sr-3d-advice').innerText(),/Санкранті/);
    }
@@ -210,12 +703,12 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    await saved.p.locator(active+tabSelector+'"3"]').click();
    await saved.p.waitForFunction(([s,text])=>document.querySelector(s)?.textContent.includes(text)&&
     document.querySelector(s+' [data-control=refresh]')?.getAttribute('aria-disabled')==='false',[selector,text]);
-   return saved.panel.locator('.sr-3d-score strong').innerText();
+   return saved.panel.locator('.sr-3d-activity strong').innerText();
   };
   // A direct NOAA response outranks the device copy at the same observation
   // hour, so a damaged or altered local record cannot hide current data.
   await revise();
-  assert.equal(await reopen('Отримано з NOAA'),'−1');
+  assert.equal(await reopen('Отримано з NOAA'),'Kp 3,67');
   assert.equal(await saved.p.evaluate(()=>JSON.parse(localStorage.getItem('skyrhythm_three_day_noaa_v1')).rows
    .find(row=>row.time_tag==='2026-11-16T21:00:00Z').kp),3.67);
   // The older verified archive cannot replace a newer saved issue.
@@ -227,7 +720,7 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
   await saved.context.route(url=>url.href===NOAA,noNoaa);
   await saved.context.route(url=>url.pathname.endsWith('/noaa/receipts/cloud.json'),receipt);
   await saved.context.route(url=>url.pathname.endsWith('/noaa/bodies/'+digest+'.json'),archive);
-  assert.equal(await reopen('Збережена копія NOAA'),'−3');
+  assert.equal(await reopen('Збережена копія NOAA'),'Kp 5');
   // Another tab that saves a fresher copy updates this one without a reload.
   await saved.context.route(url=>url.pathname.endsWith('/noaa/receipts/cloud.json'),route=>route.abort());
   const other=await saved.context.newPage();
@@ -239,16 +732,16 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
    snapshot.rows.find(row=>row.time_tag==='2026-11-16T21:00:00Z').kp=4;
    localStorage.setItem(key,JSON.stringify(snapshot));
   });
-  await saved.p.waitForFunction(s=>document.querySelector(s+' .sr-3d-score strong')?.textContent==='−2',selector);
+  await saved.p.waitForFunction(s=>document.querySelector(s+' .sr-3d-activity strong')?.textContent==='Kp 4',selector);
   await other.close();
-  assert.equal(await reopen('Збережена копія NOAA'),'−2');
+  assert.equal(await reopen('Збережена копія NOAA'),'Kp 4');
   assert.equal(await saved.panel.getAttribute('data-valid-slots'),'8');
   await saved.p.clock.setFixedTime(new Date(at+13*3600e3));
   await saved.p.reload({waitUntil:'load'});
   await saved.p.locator(active+tabSelector+'"3"]').click();
   await saved.p.waitForFunction(s=>document.querySelector(s)?.textContent.includes('застаріли'),selector);
   assert.equal(await saved.panel.getAttribute('data-valid-slots'),'0');
-  assert.equal(await saved.panel.locator('.sr-3d-score strong').innerText(),'—');
+  assert.equal(await saved.panel.locator('.sr-3d-activity strong').innerText(),'—');
   assert.deepEqual(saved.errors,[]);
   await saved.context.close();
   // A device clock far behind NOAA rejects every source; the status says why.
@@ -336,6 +829,68 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
+  for(const [lang,prefix] of Object.entries({uk:'Погодинний NOAA',en:'Hourly NOAA',es:'NOAA por horas',fr:'NOAA horaire'})){
+   const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',lang});
+   try{
+    const chip=p.locator('#nrRoute-today [data-p0-source]'),note=chip.locator('[data-hourly-source]');
+    const toggle=p.locator('#nrRoute-today [data-hourly-toggle]'),receiptURL='**/noaa/receipts/cloud.json';
+    await toggle.waitFor({state:'visible'});const daily=await chip.evaluate(b=>b.firstChild.textContent),score=p.locator('#nrRoute-today .nr-o-score').first(),dailyScore=await score.textContent();
+
+    const expectState=async state=>{
+     await p.waitForFunction(state=>document.querySelector('#nrRoute-today [data-p0-source] [data-hourly-source]')?.dataset.state===state,state);
+     assert.ok(await note.isVisible());assert.ok((await note.innerText()).startsWith(prefix+' · '));
+     assert.equal(await chip.evaluate(b=>b.firstChild.textContent),daily);assert.equal(await score.textContent(),dailyScore);
+    };
+    // The first screen verifies the receipt in the background, before any tap.
+    await expectState('verified');
+    assert.match(await note.innerText(),/UTC/);
+    const refresh=()=>p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+    let numberOfRequests=0;
+    const rejected=r=>{numberOfRequests++;return r.fulfill({status:503,body:''});};
+    await context.route(receiptURL,rejected);
+    await toggle.click();
+    await p.locator('#nrRoute-today [data-hourly-noaa] li').first().waitFor();
+    assert.equal(numberOfRequests,0,'first tap must reuse the verification that just finished');
+    await toggle.click();
+    await refresh();await expectState('unavailable');
+    assert.ok(numberOfRequests>0,'closed panel must actually try the source when the page returns');
+    await context.unroute(receiptURL);
+    await p.evaluate(()=>dispatchEvent(new Event('online')));await expectState('verified');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    const body=JSON.stringify(fixture),sha=createHash('sha256').update(body).digest('hex');
+    await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
+    await refresh();await expectState('stale');
+    await context.unroute(receiptURL);
+    const bodyURL=url=>url.pathname.endsWith('/noaa/bodies/'+sha+'.json');
+    await context.route(bodyURL,r=>r.fulfill({body:'[]',contentType:'application/json'}));
+    await refresh();await expectState('unavailable');
+    await context.unroute(bodyURL);
+    for(const [length,state] of [[3,'empty'],[4,'partial']]){
+     const subset=JSON.stringify(fixture.slice(0,length)),hash=createHash('sha256').update(subset).digest('hex');
+     const url='**/noaa/bodies/'+hash+'.json';
+     await context.route(url,r=>r.fulfill({body:subset,contentType:'application/json'}));
+     await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+hash+'.json',sha256:hash,retrieved_at:new Date(at-3600e3).toISOString()}}));
+     await refresh();await expectState(state);
+     await context.unroute(receiptURL);await context.unroute(url);
+    }
+    await refresh();await expectState('verified');
+    const timestamped=await note.innerText();assert.match(timestamped,/UTC/);
+    assert.equal(await chip.evaluate(button=>{
+     const observer=new MutationObserver(()=>{});
+     observer.observe(button,{subtree:true,attributes:true,characterData:true,childList:true});
+     for(let i=0;i<3;i++)NRThreeDayForecast.mountHourlySource(button);
+     const count=observer.takeRecords().length;observer.disconnect();return count;
+    }),0,'same source status must not mutate the DOM on remount');
+    // NOAA's hourly receipt expires first. Keep the independent daily source inside its eight-hour window.
+    await p.clock.setFixedTime(new Date(at+5*3600e3+1));await refresh();
+    await expectState('stale');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    await toggle.click();
+    await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-source]')?.dataset.state==='stale');
+    assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+  console.log('PASS overview hourly source: reuse on first tap, closed-panel HTTP 503, stale receipt, digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
   console.log('PASS hourly NOAA: 8 cold first-screen touch checks, Today and Forecast Day, fresh/stale, 320x741 and 390x844, verified receipt, no scroll before tap, corruption and resume');
   if(process.env.NR3D_LIVE==='1'){
    const t=await setup(browser,base,{mode:'live'});

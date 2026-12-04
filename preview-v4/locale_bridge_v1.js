@@ -5,9 +5,13 @@ const records=new WeakMap(),attributes=new WeakMap();
 // identifiers, values and the historical/research surface are excluded.
 const roots='.nr-route:not(#nrRoute-expert),#headerTitle,#headerSub,#mobileNav,#nrTopNav,footer,a.skip-link,#nrRuntimeState,#nrQaStateFixture,#swStaleBar,#offlineBanner';
 function translate(root){
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
- while((node=walker.nextNode())){
-  if(node.parentElement.closest('script,style,svg,textarea,input,.nr-legacy-details,#nrProfileLive,[translate="no"],#nrLocaleControl'))continue;
+ const excluded='script,style,svg,textarea,input,.nr-legacy-details,#nrProfileLive,[translate="no"],#nrLocaleControl';
+ // Reject an excluded subtree once instead of visiting every protected text
+ // node and repeatedly traversing its ancestors. Root ancestry is separate:
+ // TreeWalker filters descendants, not the root itself.
+ const textRootExcluded=!!root.closest(excluded);
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode(n){return n.nodeType===1?(n.matches(excluded)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_SKIP):NodeFilter.FILTER_ACCEPT;}});let node;
+ while(!textRootExcluded&&(node=walker.nextNode())){
   let old=records.get(node);if(!old||node.nodeValue!==old.output)old={source:node.nodeValue};
   const output=NRLocale.text(old.source);records.set(node,{source:old.source,output});if(node.nodeValue!==output)node.nodeValue=output;
  }
@@ -31,21 +35,22 @@ function mount(){
  label.querySelector('select').prepend(new Option('Auto · мова пристрою','auto'));
  document.addEventListener('click',e=>{if(e.target.closest('#btnLang')){e.preventDefault();e.stopImmediatePropagation();const all=NRLocale.supported;NRLocale.set(all[(all.indexOf(NRLocale.language)+1)%all.length])}},true);
 }
-let queued=false;const pending=new Set();
-function refresh(targets){mount();document.documentElement.lang=NRLocale.language;(Array.isArray(targets)?targets:document.querySelectorAll(roots)).forEach(root=>{if(root.isConnected)translate(root)});for(const c of document.querySelectorAll('#nrLocaleControl select,#nrSettingsLanguage')){c.value=NRLocale.choice;const autoLabel={uk:'Авто · мова пристрою',en:'Auto · device language',es:'Auto · idioma del dispositivo',fr:'Auto · langue de l’appareil'}[NRLocale.language];const option=c.querySelector('[value="auto"]');if(option.textContent!==autoLabel)option.textContent=autoLabel;const label={uk:'Мова',en:'Language',es:'Idioma',fr:'Langue'}[NRLocale.language];if(c.closest('#nrLocaleControl')&&c.previousElementSibling.textContent!==label)c.previousElementSibling.textContent=label;c.setAttribute('aria-label',{uk:'Мова інтерфейсу',en:'Interface language',es:'Idioma de la interfaz',fr:'Langue de l’interface'}[NRLocale.language]);}}
-// Translate changed application roots only. CSS classes and our own translated
-// characterData do not require another walk over every (including hidden) screen.
-function queue(changes){
- for(const r of changes){
-  if(r.type==='characterData'&&records.get(r.target)?.output===r.target.nodeValue)continue;
-  const el=r.target.nodeType===1?r.target:r.target.parentElement,owner=el?.closest?.(roots);
-  if(owner)pending.add(owner);
-  else for(const n of r.addedNodes||[]){if(n.nodeType!==1)continue;if(n.matches(roots))pending.add(n);n.querySelectorAll(roots).forEach(x=>pending.add(x))}
- }
- if(pending.size&&!queued){queued=true;queueMicrotask(()=>{queued=false;const targets=[...pending];pending.clear();refresh(targets)})}
-}
-window.addEventListener('nr:locale',refresh);
-function start(){refresh();new MutationObserver(queue).observe(document.body,{subtree:true,childList:true,characterData:true});}
+let queued=false,fullPending=true;const dirtyNodes=new Set();
+// FP542 (F1): a mutation used to re-walk every route on each DOM change. Now only the changed
+// subtrees inside translated roots are walked; a language change or start still walks everything.
+function refresh(){const full=fullPending;queued=false;fullPending=false;mount();if(document.documentElement.lang!==NRLocale.language)document.documentElement.lang=NRLocale.language;
+ if(full){dirtyNodes.clear();document.querySelectorAll(roots).forEach(translate);}
+ else{const nodes=[...dirtyNodes].filter(el=>el?.isConnected);dirtyNodes.clear();const selected=new Set(nodes);for(const el of nodes){let parent=el.parentElement,covered=false;while(parent){if(selected.has(parent)){covered=true;break;}parent=parent.parentElement;}if(covered)continue;if(el.closest(roots))translate(el);else el.querySelectorAll(roots).forEach(translate);}}for(const c of document.querySelectorAll('#nrLocaleControl select,#nrSettingsLanguage')){if(c.value!==NRLocale.choice)c.value=NRLocale.choice;const autoLabel={uk:'Авто · мова пристрою',en:'Auto · device language',es:'Auto · idioma del dispositivo',fr:'Auto · langue de l’appareil'}[NRLocale.language];const option=c.querySelector('[value="auto"]');if(option.textContent!==autoLabel)option.textContent=autoLabel;const label={uk:'Мова',en:'Language',es:'Idioma',fr:'Langue'}[NRLocale.language];if(c.closest('#nrLocaleControl')&&c.previousElementSibling.textContent!==label)c.previousElementSibling.textContent=label;const aria={uk:'Мова інтерфейсу',en:'Interface language',es:'Idioma de la interfaz',fr:'Langue de l’interface'}[NRLocale.language];if(c.getAttribute('aria-label')!==aria)c.setAttribute('aria-label',aria);}}
+// Translate content changes, not animation/visibility classes. All routes, including hidden
+// ones, are translated at mount; visual state changes cannot introduce new source text.
+// Ignore our own writes and visit each dirty subtree once to avoid observer feedback work.
+function enqueue(el){if(!el?.isConnected||el.closest('.nr-legacy-details,#nrProfileLive,[translate="no"],#nrLocaleControl'))return;if(el.closest(roots))dirtyNodes.add(el);else el.querySelectorAll(roots).forEach(root=>dirtyNodes.add(root));}
+function queue(changes){if(Array.isArray(changes))for(const r of changes){if(r.type==='characterData'){if(records.get(r.target)?.output===r.target.nodeValue)continue;enqueue(r.target.parentElement);}else if(r.type==='childList'){for(const n of r.addedNodes)enqueue(n.nodeType===1?n:n.parentElement);}else{if(attributes.get(r.target)?.[r.attributeName]?.output===r.target.getAttribute(r.attributeName))continue;enqueue(r.target);}}
+ else fullPending=true;
+ if(!fullPending&&!dirtyNodes.size)return;
+ if(!queued){queued=true;queueMicrotask(refresh)}}
+window.addEventListener('nr:locale',()=>{fullPending=true;refresh();});
+function start(){fullPending=true;refresh();new MutationObserver(queue).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','placeholder']});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-window.NRLocaleOverviewRefresh=refresh;
+window.NRLocaleOverviewRefresh=()=>{fullPending=true;refresh();};
 })();

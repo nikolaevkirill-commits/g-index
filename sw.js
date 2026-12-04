@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-sky-note-contrast-20261128';
+const CACHE_VERSION = 'fp579-android-https-20261204';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -97,9 +97,11 @@ const SHELL_ASSETS = [
   './civil_time_v1.js?v=fp569f-global',
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
-  './sky_time_v1.js?v=fp577-map',
-  './sky_live_loader_v1.js?v=fp569r-cosmos',
-  './sky_live_v1.js?v=fp569r-cosmos',
+  './cloud_cover_v1.js?v=fp579-cloud-optin',
+  './sky_time_v1.js?v=fp579-cloud',
+  './event_reminder_v1.js?v=fp579-reminders-android-https',
+  './sky_live_loader_v1.js?v=fp579-look',
+  './sky_live_v1.js?v=fp579-look',
   './sky_ovation_v1.js?v=1',
   './moon_gl_v1.js?v=fp569n-integrated',
   './sky_evening_v1.js?v=fp569o-horizon',
@@ -117,7 +119,7 @@ const SHELL_ASSETS = [
   './personal_dayline_scene.js',
   './personal_dayline_election.js',
   './personal_dayline_snapshot.js',
-  './personal_dayline_ui.js',
+  './personal_dayline_ui.js?v=fp577-travel-intervals',
   './meeus_core_v1.js',
   './lunar_core_v1.js?v=fp572-lunar-display',
   './dayline_view_v1.js?v=fp573-names',
@@ -149,14 +151,14 @@ const SHELL_ASSETS = [
   './classic.html',
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
-  './preview-v4/consumer_overview_v1.js?v=fp573-terms',
-  './preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt',
+  './preview-v4/consumer_overview_v1.js?v=fp577-fast-handoff',
+  './preview-v4/core_runtime_v1.js?v=fp578-receipt-zone',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js',
   './preview-v4/locale_bridge_v1.js?v=fp569r-release',
   './preview-v4/locale_overview_v1.js?v=fp573-terms',
-  './preview-v4/product_shell_v1.js?v=fp573-health-read',
+  './preview-v4/product_shell_v1.js?v=fp578-back-scroll',
   './preview-v4/design_b/integration.css?v=v7-2',
   './preview-v4/design_b/palette/palette.css?v=v7-2',
   './preview-v4/design_b/palette/palette.js',
@@ -201,13 +203,13 @@ const SHELL_ASSETS = [
   './shared_day_v1.js?v=sd1',
 
   './design-b17.html',
-  './preview-b17/consumer_overview_v1.js?v=fp573-terms',
+  './preview-b17/consumer_overview_v1.js?v=fp577-fast-handoff',
   './preview-b17/design_candidate.css',
   './preview-b17/design_candidate.js',
   './preview-b17/design_scale.js',
   './preview-b17/locale_bridge_v1.js?v=fp569r-release',
   './preview-b17/locale_overview_v1.js?v=fp573-terms',
-  './preview-b17/product_shell_v1.js?v=fp573-health-read',
+  './preview-b17/product_shell_v1.js?v=fp578-back-scroll-c',
   './preview-b17/design_b/integration.css',
   './preview-b17/design_b/assets/field-lines.svg',
   './preview-b17/design_b/assets/icon-forecast.svg',
@@ -245,8 +247,8 @@ const SHELL_ASSETS = [
   './product_render_queue_v1.js',
   './moon_phase_v1.js',
   './expert_start_advice_v1.js?v=1',
-  './p0_layout_v1.js?v=fp576-glass',
-  './three_day_forecast_v1.js?v=fp577-natal-strip',
+  './p0_layout_v1.js?v=fp578-calc-time',
+  './three_day_forecast_v1.js?v=fp578-source-refresh',
   './forecast_day_timeline_v1.js?v=fp573-day-strip',
   './p0_layout_v1.css',
   './wow_reviewed_v1.css',
@@ -259,10 +261,10 @@ const SHELL_ASSETS = [
   './score_semantics_v1.js',
   './consumer_authority_v1.js',
   './forecast_journal_v1.js',
-  './push_client_v1.js',
-  './core_runtime_v1.js?v=fp572-hourly-receipt',
+  './push_client_v1.js?v=fp577-permission',
+  './core_runtime_v1.js?v=fp578-receipt-zone-c',
   './mobile_navigation_v1.js',
-  './product_shell_v1.js?v=fp573-health-read',
+  './product_shell_v1.js?v=fp578-back-scroll-c',
   './plan_calendar_v1.js',
   './native_reminder_v1.js',
   './native_reminder_ui_v1.js',
@@ -273,8 +275,8 @@ const SHELL_ASSETS = [
   './privacy_accessibility_v1.js',
   './notification_runtime_v1.js',
   './transition_runtime_v1.js',
-  './transition_client_v1.js',
-  './consumer_overview_v1.js?v=fp573-terms',
+  './transition_client_v1.js?v=fp577-permission',
+  './consumer_overview_v1.js?v=fp577-fast-handoff',
   './calendar_context_v1.js',
   './consumer_overview_v1.css',
   './local_storage_v1.js',
@@ -306,11 +308,11 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': '7abfd15b00d53e414fa20a7d3f4e251b88c228607715e46a1f1b31230a19013d',
-  './product_shell_v1.js': 'cf09d30e2879f9467357d70b0101a6744381272c5a099c3f18f1e05890251d3d',
-  './core_runtime_v1.js': '4c022c547ded9d8a2e5da93ada2d481abaebc1781ca4fb7b8562771e539721eb',
+  './preview-v4/product_shell_v1.js': 'db02498178ae97b9cca8f71aa905603b1646dbf2f567a4be84caa8db35214b63',
+  './product_shell_v1.js': '925ac9e11ab24333ca3cd9e20a2dd6f4520f6d7c80212c011c5aec6e24d3d206',
+  './core_runtime_v1.js': 'f9e68e9ca94b7fb9bf17d64e9f7349c02a9acd32d6535c0e89fe87289e32e586',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
-  './preview-v4/core_runtime_v1.js': '68185facccf9186a2cecb448f1e21954904e7799fd960e11641fa68a40d2c78e',
+  './preview-v4/core_runtime_v1.js': '280ea267be74a090d9f6a4f1e43c22b62e1b781e5531fa80a01e54b5bd230580',
   './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';
@@ -358,7 +360,7 @@ self.addEventListener('install', (event) => {
       .then(async (cache) => {
         const optional = (u) => /^\.\/preview-(?:v4|b17)\/.*\.svg(?:\?|$)/.test(u);
         const lazy = (u) => u === './design-b17.html' || u.startsWith('./preview-b17/');
-        const fresh = (u) => new Request(new URL(u,self.registration.scope),{cache:'reload'});
+        const fresh = (u) => new Request(new URL(u,self.registration.scope),{cache:'reload',priority:'low'});
         const required = SHELL_ASSETS.filter((u) => !optional(u) && !lazy(u)).map((asset) => {
           const original = new URL(asset, self.registration.scope).href;
           return fresh(packedShellScripts.get(original)?.url || original);

@@ -37,4 +37,56 @@ test('Maha profile is explicitly research only',()=>{assert.equal(E.rules['panch
 
 test('Maha cannot publish even with synthetic approval in isolated test VM',()=>{const vm=require('node:vm');const src=fs.readFileSync(path.join(__dirname,'../../festival_decision_engine_v1.js'),'utf8');const needle='const approvedDecisionReviews=Object.freeze({});';assert.ok(src.includes(needle));const ctx={NRCivilTime:require('../../civil_time_v1.js')};vm.runInNewContext(src.replace(needle,'const approvedDecisionReviews=new Proxy({}, {get:()=>true});'),ctx);const y={...clone(x),event:'maha_shivaratri',tithi:29};const r=ctx.SRFestivalDecision.decide(y,'panchangtime-maha');assert.ok(r.selected_date);assert.equal(r.decision_status,'RESEARCH_ONLY');assert.notEqual(r.status,'VERIFIED');assert.equal(r.publish_as_verified,false);});
 
+test('Nishita must belong to the labeled evening and the following local morning',()=>{
+ const input={...clone(x),event:'masik_shivaratri',tithi:29,start:T('2025-05-01T14:00'),end:T('2025-05-02T13:00'),days:[1,2,3].map(d=>({
+  date:'2025-05-0'+d,sunrise:T('2025-05-0'+d+'T06:00'),moonrise:null,nishita:[T('2025-05-0'+d+'T23:30'),T('2025-05-0'+(d+1)+'T00:30')]
+ }))};
+ for(const id of ['panchangtime-monthly','shastra-monthly']){
+  assert.equal(E.decide(input,id).selected_date,'2025-05-01');
+  const misdated=clone(input);
+  [misdated.days[0].nishita,misdated.days[2].nishita]=[misdated.days[2].nishita,misdated.days[0].nishita];
+  assert.throws(()=>E.decide(misdated,id),/NISHITA_DATE_MISMATCH/);
+  assert.throws(()=>E.compare(input,[id],[{id:'misdated',source_url:'https://example.org',rationale:'test',input:misdated}]),/NISHITA_DATE_MISMATCH/);
+  const early=clone(input);
+  early.days[0].nishita=[T('2025-05-02T00:10'),T('2025-05-02T00:50')];
+  assert.equal(E.decide(early,id).selected_date,'2025-05-01');
+  const daytime=clone(input);
+  daytime.days[0].nishita=[T('2025-05-02T13:00'),T('2025-05-02T14:00')];
+  assert.throws(()=>E.decide(daytime,id),/NISHITA_DATE_MISMATCH/);
+ }
+});
+
+test('multiple moonrises preserve the legacy first rise and expose different conclusions',()=>{
+ const y=clone(x);
+ y.days[0].moonrise=T('2028-01-01T01:00');
+ y.days[0].moonrises=[y.days[0].moonrise,T('2028-01-01T23:30')];
+ for(const id of ['panchangtime-sankashti','nava-sankashti','shastra-sankashti']){
+  const result=E.decide(y,id);
+  assert.equal(result.selected_date,null);
+  assert.equal(result.reason,'ambiguous_moonrise');
+  assert.equal(result.fallback_used,false);
+  assert.equal(result.publish_as_verified,false);
+  assert.deepEqual(result.days[0].moonrises,y.days[0].moonrises);
+  assert.equal(result.days[0].qualifies,null);
+ }
+ y.start=T('2028-01-01T00:00');
+ assert.equal(pt(y).selected_date,'2028-01-01');
+ y.days[0].moonrises.reverse();
+ assert.throws(()=>pt(y),/INVALID_MOONRISES/);
+});
+test('Nuuk live astronomy keeps the second moonrise in the same civil day',()=>{
+ global.window=global;
+ global.Astronomy=require('../../astronomy-engine-2.1.19.min.js');
+ require('../../panchanga_civil_adapter.js');
+ require('../../festival_astronomy_adapter_v1.js');
+ const place={date:'2027-07-21',lat:64.1835,lon:-51.7216,zone:'America/Nuuk'};
+ const input=global.SRFestivalAstronomy.build(place,'sankashti');
+ const row=input.days.find(d=>d.date===place.date);
+ assert.equal(row.moonrises.length,2);
+ assert.equal(row.moonrise,row.moonrises[0]);
+ assert.ok(row.moonrises[0]<input.start);
+ assert.ok(row.moonrises[1]>=input.start&&row.moonrises[1]<input.end);
+ assert.equal(pt(input).reason,'ambiguous_moonrise');
+ assert.equal(pt(input).selected_date,null);
+});
 const out=path.resolve(process.argv[2]);fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'UNIT.json'),JSON.stringify({status:'PASS',tests,scope:'software correctness, not traditional or forecast validity'},null,2));

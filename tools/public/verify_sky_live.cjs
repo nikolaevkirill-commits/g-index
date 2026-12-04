@@ -47,6 +47,32 @@ try{
   assert(got.mlat>46&&got.mlat<49,'Kyiv geomagnetic latitude ~47.6°: '+got.mlat);
   assert.deepEqual(got.ag,['no_numeric_limit','historical_extent','historical_extent','historical_extent','historical_extent','no_kp']);
   assert(got.transitions.every(d=>d==='0s'),'reduced motion: no transitions');assert.equal(got.anims,0);
+  const replay=await p.evaluate(()=>{
+   const base=SRSkyTime.snapshot();
+   const at=Date.parse('2026-11-06T21:00:00Z');
+   const draw=(moment,loc)=>NRSkyLive.render({detail:{...base,at:moment,loc,mode:'selected'}});
+   const original=Astronomy.Equator;
+   let calls=0;
+   Astronomy.Equator=function(...args){calls++;return original.apply(this,args)};
+   try{
+    draw(at,base.loc);
+    const first=calls;
+    const position=NRSkyLive.snapshot().hz.Sun.altitude;
+    const label='Exact observer';
+    draw(at,{...base.loc,label,cityId:null,example:false});
+    const repeated=calls-first;
+    const place=document.querySelector('[data-sky-place-label]').textContent;
+    draw(at,{...base.loc,lon:base.loc.lon+60});
+    const moved=calls-first-repeated;
+    const otherPosition=NRSkyLive.snapshot().hz.Sun.altitude;
+    draw(at+1,base.loc);
+    return {first,repeated,moved,changed:calls-first-repeated-moved,position,otherPosition,place,label,
+     stamp:document.querySelector('[data-sky-live]').dataset.time};
+   }finally{Astronomy.Equator=original;NRSkyLive.render();}
+  });
+  assert.equal(replay.first,7);assert.equal(replay.repeated,0,'an unchanged moment and observer reuse exact geometry');
+  assert.equal(replay.moved,7);assert.equal(replay.changed,7);assert.notEqual(replay.position,replay.otherPosition);
+  assert.equal(replay.place,replay.label);assert.equal(replay.stamp,'2026-11-06T21:00:00.001Z');
   // FP569k policy (Claude, mobile brief 09.11): no saved place → the sky of Kyiv, named as the default place
   // («Небо над Києвом» + «Типове місце — Київ…»), exactly like «Шлях Сонця» on Today. Never the user's own coordinates.
   await p.evaluate(()=>{document.querySelector('#nrLocalContext [data-clear]').click();window.NRSkyLive.render()});

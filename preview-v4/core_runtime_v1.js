@@ -855,7 +855,7 @@ async function loadKpHourlyAlert(){
         '<thead><tr><th style="text-align:left;padding:5px">Час Київ</th><th style="text-align:left;padding:5px">Kp</th><th style="text-align:left;padding:5px">Тип даних</th></tr></thead><tbody>'+
         slots.slice(0,12).map(x=>{const v=Number(x.kp),c=v>=5?'#ff7070':v>=4?'#ffd37a':'#9fd1ff';return '<tr style="border-top:1px solid var(--border)"><td style="padding:5px">'+new Date(x.time_utc).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',hour12:false})+'</td><td style="padding:5px;color:'+c+';font-weight:700">'+v.toFixed(1)+'</td><td style="padding:5px">'+(x.source==='estimated'?'ПОПЕРЕДНЯ ОЦІНКА NOAA':'ПРОГНОЗ NOAA НА 3 ГОДИНИ')+'</td></tr>'}).join('')+
         '</tbody></table></div>'+
-      '<div style="margin-top:7px;color:var(--dim)">Отримано з NOAA: '+generatedLabel+' · <span style="color:#9fd1ff">синій = Kp нижче 4, лише геомагнітний показник</span>; Kp≥4 — підвищена активність; Kp≥5 — поріг G1. Колір Kp не означає сприятливий день. Погодинний прогноз не переписує денний PDF-reference або оперативний стан; він може лише активувати окремий safety-veto після досягнення визначеного порога.</div>';
+      '<div style="margin-top:7px;color:var(--dim)">Отримано з NOAA: '+generatedLabel+' · за київським часом · <span style="color:#9fd1ff">синій = Kp нижче 4, лише геомагнітний показник</span>; Kp≥4 — підвищена активність; Kp≥5 — поріг G1. Колір Kp не означає сприятливий день. Погодинний прогноз не переписує денний PDF-reference або оперативний стан; він може лише активувати окремий safety-veto після досягнення визначеного порога.</div>';
     if(level>0){const panel=document.getElementById('kpHourlyPanel');if(panel)panel.open=true;}
   }catch(e){ globalThis.NRDiagnostics?.record('catch.46','recoverable');
     sum.textContent='🛰 Погодинний Kp тимчасово недоступний';
@@ -14832,6 +14832,8 @@ async function loadAll(){
       kPrev3h:null, kp24hAgo:null, _cached:cached, _synthetic:!cached};
     _setSrcStatus('srcKpObs', cached?'cache':'synthetic');
   }
+  // Notify already mounted consumers after the final observation or fallback is selected.
+  window.dispatchEvent(new Event('nr:kp-observation'));
 
   // Kp прогноз 3 дні
   if(kpFcstR.status === 'fulfilled'){
@@ -20020,6 +20022,10 @@ const NoaaEvents = (function(){
 // Корінь зависань виправлено guard-ом у _renderHeroHierarchy (див. рядок ~12913).
 // Kill-switch на випадок неочікуваного: ?verdict=off
 setTimeout(async function _dayVerdictLoad(){
+  // Let input and a frame run between legacy horizon updates on a cold boot.
+  const yieldToBrowser = () => globalThis.scheduler?.yield
+    ? globalThis.scheduler.yield()
+    : new Promise(resolve => setTimeout(resolve, 0));
   try {
     if (/[?&](verdict=off|diag=1)/.test(location.search)) return; // diag має власний завантажувач
     await loadExpertOverrides();
@@ -20042,6 +20048,7 @@ setTimeout(async function _dayVerdictLoad(){
     try { if (typeof syncV702UI === 'function') syncV702UI(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.238','recoverable'); }
     try { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.239','recoverable'); }
     try { if (typeof renderHeroBulletin === 'function') renderHeroBulletin(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.240','recoverable'); }
+    await yieldToBrowser();
     // fp391: refresh every horizon after the delayed Підсумковий бал loaders.
     // render3Day normally runs before this block, so without this refresh a
     // verified reference could update Hero while 3/7/27-day views retained
@@ -20052,15 +20059,18 @@ setTimeout(async function _dayVerdictLoad(){
         render3Day(last3D);
       }
     } catch(e) { globalThis.NRDiagnostics?.record('catch.278','recoverable');  console.warn('[fp391 boot horizon refresh: 3-day]', e); }
+    await yieldToBrowser();
     try {
       if (typeof renderWeekSummary === 'function') renderWeekSummary();
     } catch(e) { globalThis.NRDiagnostics?.record('catch.279','recoverable');  console.warn('[fp391 boot horizon refresh: week]', e); }
+    await yieldToBrowser();
     try {
       if (typeof render27Day === 'function' && typeof _last27Rows !== 'undefined' &&
           Array.isArray(_last27Rows) && _last27Rows.length) {
         render27Day(_last27Rows, (typeof last3D !== 'undefined' ? last3D : null));
       }
     } catch(e) { globalThis.NRDiagnostics?.record('catch.280','recoverable');  console.warn('[fp391 boot horizon refresh: 27-day]', e); }
+    await yieldToBrowser();
     // fp424: horizon rendering can finish after the first current-surface pass.
     // Repaint Hero/timing/day-plan last so every "now" surface observes the
     // same final Panchanga window, Kp guard and reference freshness state.

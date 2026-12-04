@@ -80,8 +80,12 @@ function renderWeatherBrief(root,status,full){
   const L=Math.max(0,['uk','en','es','fr'].indexOf(window.NRLocale?.language||'uk'));
   const strongest=status.forecasts.reduce((a,b)=>!a||b.g>a.g?b:a,null);
   const observed=status.current;
-  const local=NRPresentation.dateFormatter(window.NRLocale?.locale||'uk-UA',
-   {timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(status.stamp));
+  const locale=window.NRLocale?.locale||'uk-UA';
+  const local=NRPresentation.dateFormatter(locale,{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(status.stamp));
+  const dateUTC=NRPresentation.dateFormatter(locale,{timeZone:'UTC',day:'numeric',month:'short'});
+  const dates=[...new Set(status.forecasts.map(item=>item.date))].sort().map(day=>new Date(day+'T12:00:00Z'));
+  const continuous=dates.every((day,i)=>!i||day-dates[i-1]===86400000);
+  const period=dates.length>1&&continuous?dateUTC.formatRange(dates[0],dates.at(-1)):dates.map(day=>dateUTC.format(day)).join(', ');
   const now=observed.G>0
    ?['Спостерігається геомагнітна буря','Geomagnetic storm observed','Tormenta geomagnética observada','Orage géomagnétique observé'][L]+' G'+observed.G+'.'
    :['Геомагнітної бурі не спостерігається.','No geomagnetic storm observed.','No se observa una tormenta geomagnética.','Aucun orage géomagnétique observé.'][L];
@@ -96,7 +100,8 @@ function renderWeatherBrief(root,status,full){
   const forecastInBody=forecastSummary&&(observed.G>0||extra.length>0);
   body='<span>'+esc(now)+'</span>'+(forecastInBody?'<span>'+esc(forecastSummary)+'</span>':'')+
    extra.map(x=>'<span>'+esc(x)+'</span>').join('')+'<small>'+
-   esc(['NOAA · оновлено','NOAA · updated','NOAA · actualizado','NOAA · mis à jour'][L]+' '+local+' · '+['Київ','Kyiv','Kyiv','Kyiv'][L])+'</small>';
+   esc(['NOAA · стан на','NOAA · conditions at','NOAA · estado a','NOAA · situation au'][L]+' '+local+' · '+['Київ','Kyiv','Kyiv','Kyiv'][L])+
+   (period?'<br>'+esc(['Дати прогнозу','Forecast dates','Fechas del pronóstico','Dates de prévision'][L]+' · '+period+' UTC'):'')+'</small>';
  }
  brief.dataset.g=status.state==='available'&&Number.isInteger(status.current?.G)?String(status.current.G):'';
  brief.dataset.active=String(status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0)));
@@ -165,7 +170,10 @@ const dateLabel=ds=>{const locale=window.NRLocale?.locale||'uk-UA';let formatter
 const time=s=>Number.isFinite(Date.parse(s))?timeFormatter.format(new Date(s)):'не вказано';
 const stateLabel=(r,ds)=>r.state==='fresh'&&rows[ds]?.channels?.source_formula?.kp_source==='NOAA_27day_outlook'?'Орієнтир · outlook NOAA від '+String(rows[ds].channels.source_formula.kp_input?.issued_at||'').slice(0,10):states[r.state];
 const states={expert:'Оцінка експерта (має пріоритет над формулою)',fresh:'Дані актуальні',offline:'Офлайн · збережені дані',stale:'Дані застаріли',missing:'Недостатньо даних',invalid:'Час джерела не підтверджено'};
-const dayRange=()=>Array.from({length:27},(_,i)=>{const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10)});
+function dayRange(){
+ const noon=Date.parse(today()+'T12:00:00Z');
+ return Array.from({length:27},(_,i)=>new Date(noon+i*86400000).toISOString().slice(0,10));
+}
 function resolve(ds){return NRConsumerAuthority.resolveFinal(rows[ds],ds,Date.now(),!navigator.onLine||window.__nrConsumerCached===true);}
 function factorName(f){if(f==='Kp')return 'Геомагнітна складова (2 − Kp максимум)';if(f==='Moon')return 'Пурніма (за календарем)';if(f==='Eclipse')return 'Складова затемнення';const reviewedLegend={"Серце":["позначка підтримки нових починань у трактуванні джерела",15],"Екадаші":["традиційний день пожертви й посту; не рекомендація обмежувати харчування",14],"Пітру Пакша":["період вшанування предків; джерело застерігає від нових матеріальних справ",17],"Наваратрі":["свято вшанування Богині-Матері",17],"1 місячний день":["планування й постановка цілей",14],"Мішень":["планування й постановка цілей",14],"Амавасья, день мертвих":["30-й місячний день; вшанування померлих родичів",14],"День порожні руки, несприятливий":["застереження джерела щодо нових справ; тема прибирання й очищення",14],"Сурья Санкранті Перехід Сонця із знаку в інший":["перехід Сонця між знаками; застереження джерела щодо нових проєктів",14],"Тричі  трикутник":["застереження джерела про повторення роботи тричі",15],"Ромб":["застереження джерела про повторення роботи",15],"Зелена печатка":["позначка нових починань у трактуванні джерела",15],"День Божого провидіння":["позначка нових починань у трактуванні джерела; заявлену ним імовірність успіху не підтверджено",15],"Рука":["увага до подій дня",15],"Гучномовець":["реклама й маркетингові проєкти",15],"Віджая дашамі":["свято, пов’язане в джерелі з починаннями",14],"Акаша трітья":["позначка починань у трактуванні джерела",14],"Гуру Пурніма":["вшанування вчителів і вдячність",16],"Прадош врат":["традиційний піст і вшанування Шиви",16],"Санкашті":["традиційне вшанування Ганеші",16],"Ганеша чатуртхі":["свято народження Ганеші",16],"Вінаяка":["традиційне вшанування Ганеші",17],"Діпавалі":["свято світла й добра",17],"Махашиваратрі":["ніч вшанування Шиви",16],"Масік Шиваратрі":["традиційний піст на честь Шиви",16],"Савана Сомвара":["цикл шістнадцяти понеділків; назву зіставлено з Солах Сомвара Врат",16],"Шприц":["позначка хірургічних втручань у джерелі; не медична рекомендація",16]};if(Object.hasOwn(reviewedLegend,f)){const [text,page]=reviewedLegend[f];return f+' — '+text+' (легенда джерела, с. '+page+')';}const legend={'Хрест':'відвідування лікаря й початок лікування; позначка календаря, не медична рекомендація','Книги':'початок навчання','Сукня':'перше вдягання нового одягу','Таблетка':'лікування; позначка календаря, не обіцянка одужання'};if(Object.hasOwn(legend,f))return f+' — '+legend[f]+' (легенда джерела, с. '+(f==='Книги'?'15':'16')+')';return f;}
 
@@ -461,8 +469,13 @@ function snapshot(ds){
   factors:(own.factors||[]).map(f=>pick(f,['factor','value'])),
   scope:'Saved calculation inputs; not verified predictive accuracy. No personal notes or plans.'};
 }
-function update(next){if(next){rows=next;rememberForecast();}if(!mount())return;document.querySelectorAll('[data-overview]').forEach(render);window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
-window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName};
+function update(next,route){
+ if(next&&(!route||rows!==next)){rows=next;rememberForecast();}
+ if(!mount())return;
+ const views=document.querySelectorAll('[data-overview]');
+ for(const view of views)if(!route||view.dataset.overview===route)render(view);
+ window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
+window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName,loadPanchangaFeed:panchFeed};
 window.addEventListener('nr:locale',()=>update());
 window.addEventListener('nr:outcome',()=>update());
 window.addEventListener('storage',e=>{if([changeKey,'gindex_day_plan_v1','gindex_plan_outcomes_v1'].includes(e.key)||e.key===null)update();});

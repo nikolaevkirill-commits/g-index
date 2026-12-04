@@ -31,6 +31,25 @@ const server=http.createServer((q,s)=>{const f=path.join(root,decodeURI(q.url.sp
   await p.evaluate(()=>localStorage.setItem('gindex_local_context_v1',JSON.stringify({lat:50.45,lon:30.52,zone:'Europe/Kyiv',saved_at:'2026-10-19T00:00:00Z'})));
   await box.locator('[data-cases]').selectOption('live');await box.locator('input').fill('2028-03-12');await box.locator('[data-run]').click();assert.ok(await box.evaluate(el=>el._decision?.input.astronomy.engine==='Astronomy Engine 2.1.19'));assert.equal(await box.locator('[data-result]').getAttribute('data-status'),'INSUFFICIENT_EVIDENCE');
 
+  await p.evaluate(()=>localStorage.setItem('gindex_local_context_v1',JSON.stringify({lat:64.1835,lon:-51.7216,zone:'America/Nuuk',saved_at:'2026-10-19T00:00:00Z'})));
+  await box.locator('input').fill('2027-07-21');
+  await box.locator('[data-run]').click();
+  const warnings={uk:'За місцеву добу',en:'There is more than one moonrise',es:'Hay más de una salida',fr:'Il y a plusieurs levers'};
+  for(const [lang,warning] of Object.entries(warnings)){
+   await p.evaluate(lang=>NRLocale.set(lang),lang);
+   assert.equal(await box.locator('[data-result] > p').filter({hasText:warning}).count(),1);
+   const decisions=await box.evaluate(el=>el._decision.result.decisions);
+   assert.equal(decisions.length,3);
+   assert.ok(decisions.every(d=>d.reason==='ambiguous_moonrise'&&d.selected_date===null));
+  }
+  await p.evaluate(()=>NRLocale.set('uk'));
+  const nuukTrace=box.locator('.sr-festival-rule details').first();
+  await nuukTrace.evaluate(el=>el.open=true);
+  const shown=nuukTrace.locator('p').filter({hasText:'2027-07-21T01:05'});
+  assert.ok((await shown.textContent()).includes('2027-07-22T00:58'));
+  await shown.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await p.screenshot({path:path.join(out,entry+'-double-moonrise.png')});
+
   await p.addScriptTag({path:path.join(__dirname,'vendor/axe.min.js')});
   for(const theme of ['light','dark'])for(const route of (entry==='index.html'?['panch']:['today','panch'])){
    await p.evaluate(({theme,route})=>{const choice=document.getElementById('nrThemeChoice');choice.value=theme;choice.dispatchEvent(new Event('change',{bubbles:true}));location.hash=route;},{theme,route});
@@ -46,5 +65,5 @@ const server=http.createServer((q,s)=>{const f=path.join(root,decodeURI(q.url.sp
 
   assert.deepEqual(errors,[]);await c.close();
  }
- fs.writeFileSync(path.join(out,'UI.json'),JSON.stringify({status:'PASS',cases:rows.length,liveAdapters:2,accessibilityPanels:8,DST:[23,25],rows},null,2));console.log('PASS '+rows.length+' source-to-display cases, 2 live adapters, DST 23/25h');
+ fs.writeFileSync(path.join(out,'UI.json'),JSON.stringify({status:'PASS',cases:rows.length,liveAdapters:2,accessibilityPanels:8,moonriseWarnings:8,DST:[23,25],rows},null,2));console.log('PASS '+rows.length+' source-to-display cases, 2 live adapters, DST 23/25h');
 }finally{await b.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

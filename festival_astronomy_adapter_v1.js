@@ -19,9 +19,16 @@ function build({date,lat,lon,zone,elevation_m=null,horizon_convention='level_no_
  const observer=new A.Observer(lat,lon,0);
  for(let d=from;d<=to;d=shift(d,1)){
   const iv=C.dayIntervals(d,zone),sr=C.sunrise(d,lat,lon,zone);
-  const rise=(body,direction)=>{const r=A.SearchRiseSet(body,observer,direction,iv.start,(iv.end-iv.start)/864e5);return r&&+r.date<+iv.end?+r.date:null;};
+  const rise=(body,direction,from=iv.start)=>{
+   if(+from>=+iv.end)return null;
+   const r=A.SearchRiseSet(body,observer,direction,from,(+iv.end-+from)/864e5);
+   return r&&+r.date<+iv.end?+r.date:null;
+  };
   const ss=rise('Sun',-1),next=C.sunrise(shift(d,1),lat,lon,zone);
-  days.push({date:d,sunrise:sr?+sr:null,moonrise:rise('Moon',1),nishita:ss!==null&&next&&+next>ss?[ss+(+next-ss)*7/15,ss+(+next-ss)*8/15]:null});
+  const moonrises=[];
+  for(let ms=rise('Moon',1);ms!==null;ms=rise('Moon',1,new Date(ms+60000)))moonrises.push(ms);
+  days.push({date:d,sunrise:sr?+sr:null,moonrise:moonrises[0]??null,...(moonrises.length>1?{moonrises}:{}),
+   nishita:ss!==null&&next&&+next>ss?[ss+(+next-ss)*7/15,ss+(+next-ss)*8/15]:null});
  }
  return {event,tithi,place:{lat,lon,zone,elevation_m,elevation_status:elevation_m===null?'UNSPECIFIED':'PROVIDED',calculation_elevation_m:0,horizon_convention},start:+start,end:+end,days,astronomy:{regime_id:'astronomy_engine_2_1_19_live_v1',nishita_profile,horizon_convention,elevation_effect:'not_applied_no_horizon_dip_model',engine:'Astronomy Engine 2.1.19',convention:'Apparent upper limb / standard refraction / sea level; Nishita 7/15..8/15 of sunset-to-next-sunrise night',physical_uncertainty_ms:null,time_limit:'Library time model; no independently established physical error budget'},search_date:date};
 }

@@ -238,13 +238,12 @@
     window.__srConsumerLoadState='loading';window.dispatchEvent(new Event('sr:consumer-load'));
     _consumerFeedPending=fetchConsumerFeeds().then(feed=>{
       window.__nrConsumerLoadState='loaded';window.__srConsumerLoadState='ready';window.__nrConsumerCached=false;_sourceForecastRows=feed.days;window.__nrExpertModels=feed.expertModels||{};window.__nrFormulaFeedStamp=(window.__nrFormulaFeedStamp||0)+1;
-      window.NRConsumerOverview?.update(_sourceForecastRows);
       window.NRForecastJournal?.record(_sourceForecastRows);
       retry=!consumerFeedUsable(feed);
       if(!retry)_consumerFeedRetries=0;
       return feed;
     }).catch(error=>{window.__srConsumerLoadState='error';window.__nrConsumerLoadState='error';window.NRConsumerOverview?.update();window.__nrConsumerCached=true;window.NRDiagnostics.record('consumer.feed','recoverable',error);retry=true;return null;}).finally(()=>{
-      _consumerFeedPending=null;window.dispatchEvent(new Event('sr:consumer-load'));renderSourceSummary();requestProductRender('cover','calendar','forecast');try{window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){}
+      _consumerFeedPending=null;renderSourceSummary();window.dispatchEvent(new Event('sr:consumer-load'));requestProductRender('cover','calendar','forecast');try{window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){}
       if(retry)retryConsumerForecast();
     });return _consumerFeedPending;
   }
@@ -265,7 +264,7 @@
     const fmt=n=>n===null?'—':n<0?'−'+Math.abs(n):n>0?'+'+n:'0';
     return r.state==='expert'?`Оцінка дня: ${fmt(r.score)} — експертна правка (PDF). Точність щодо подій не підтверджена.`:r.state==='expert_conflict'?'Оцінка дня: — . Експертні рішення для цієї дати суперечать одне одному, тому оцінку не показано.':r.state==='invalid'?'Оцінка дня: — . Час пристрою не збігається з часом джерела більш ніж на 5 хв. Перевірте годинник пристрою.':`Оцінка моделі: ${fmt(r.score)}. Розрахунок за формулою джерела; точність щодо подій не підтверджена. Стан: ${r.state}.`;
   }
-  function renderSourceSummary(){window.NRConsumerOverview?.update(_sourceForecastRows);const node=document.getElementById('nrOwnForecastToday');if(node)node.textContent=sourceSummary(todayKey());}
+  function renderSourceSummary(route){window.NRConsumerOverview?.update(_sourceForecastRows,route);const node=document.getElementById('nrOwnForecastToday');if(node)node.textContent=sourceSummary(todayKey());}
   window.fp468SourceSummary=sourceSummary;
   async function renderIndependentForecasts(){
     const grid=document.getElementById('nrIndependentGrid');if(!grid)return;
@@ -326,12 +325,17 @@
     try{localStorage.setItem('gindex_daily_key_v1',JSON.stringify({date:todayKey(),category:id}))}catch(_e){ window.NRDiagnostics?.record('legacy.catch.253','recoverable'); }
     renderCategories();localizeNewShellCopy();showCategory(id);document.getElementById('nrCategoryDetail')?.scrollIntoView({behavior:'smooth',block:'start'});
   };
+  const routeScroll=new Map();
   window.fp434Go=function(name,scroll,historyMode){
     if(!ROUTES.includes(name)||(window.GINDEX_PLAY_CHANNEL&&name==='expert')){name='today';historyMode='replace';}
+    // Browser Back returns to the place the person left, not to the top of the route.
+    const leaving=document.querySelector('.nr-route.active')?.dataset.route;
+    if(leaving&&leaving!==name)routeScroll.set(leaving,window.scrollY);
+    const restoreTop=historyMode==='none'&&leaving!==name?routeScroll.get(name):undefined;
     // URL is the visible route, including internal links; browser traversal never adds entries.
     if(historyMode!=='none'&&location.hash!=='#'+name){const url=new URL(location.href);url.hash=name;history[historyMode==='replace'?'replaceState':'pushState'](null,'',url);}
 
-    renderSourceSummary();
+    renderSourceSummary(name==='forecast'&&document.querySelector('.nr-route.active')?'forecast':undefined);
     document.querySelectorAll('.nr-route').forEach(n=>{const active=n.dataset.route===name;n.classList.toggle('active',active);n.setAttribute('aria-hidden',String(!active))});
     document.querySelectorAll('.mnav-btn').forEach(n=>{n.classList.remove('active');n.removeAttribute('aria-current')});
     const mobileCurrent=document.getElementById('mnav'+ROUTE_NAV[name]);mobileCurrent?.classList.add('active');mobileCurrent?.setAttribute('aria-current','page');
@@ -342,7 +346,7 @@
     if(name==='forecast'){setTimeout(()=>requestProductRender('forecast'),80);setTimeout(()=>requestProductRender('independent'),120)}
     if(name==='today'){setTimeout(()=>requestProductRender('cover'),80);setTimeout(renderCosmicConcept,120)}
     if(['profile','match','reports','plan'].includes(name))setTimeout(enhanceFunctionalRoutes,80);
-    if(scroll){const focusAtNavigation=document.activeElement;window.scrollTo({top:0,behavior:'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;const currentHeading=activeRoute.querySelector('h1,h2');if(currentHeading){currentHeading.setAttribute('tabindex','-1');currentHeading.focus({preventScroll:true})}},120)}
+    if(scroll){const focusAtNavigation=document.activeElement;if(Number.isFinite(restoreTop)){window.scrollTo({top:restoreTop,behavior:'instant'});setTimeout(()=>{if(document.getElementById('nrRoute-'+name)?.classList.contains('active')&&Math.abs(window.scrollY-restoreTop)>2)window.scrollTo({top:restoreTop,behavior:'instant'})},160)}else window.scrollTo({top:0,behavior:'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;const currentHeading=activeRoute.querySelector('h1,h2');if(currentHeading){currentHeading.setAttribute('tabindex','-1');currentHeading.focus({preventScroll:true})}},120)}
   };
   window.fp435SavePlan=function(event){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));data.date=todayKey();try{localStorage.setItem('gindex_day_plan_v1',JSON.stringify(data));window.fp466CancelReminder();document.getElementById('nrPlanStatus').textContent='✓ План збережено на цьому пристрої';renderPlanResult()}catch(_e){ globalThis.NRDiagnostics?.record('catch.286','recoverable'); document.getElementById('nrPlanStatus').textContent='Не вдалося зберегти локально'}return false};
   window.fp466CancelReminder=function(){window.clearTimeout(window.__nrPlanReminderTimer);window.__nrPlanReminderTimer=null;try{localStorage.removeItem('gindex_plan_reminder_v1')}catch(_e){ window.NRDiagnostics?.record('legacy.catch.255','recoverable'); }const form=document.getElementById('nrPlanForm');if(form)delete form.dataset.reminder;const status=document.getElementById('nrReminderStatus');if(status)status.textContent='Нагадування скасовано.'};
@@ -400,6 +404,7 @@
     }
   };
   async function loadPanchGuideFeed(){
+    if(window.NRConsumerOverview?.loadPanchangaFeed)return window.NRConsumerOverview.loadPanchangaFeed();
     if(panchGuideFeed)return panchGuideFeed;
     if(!panchGuideRequest)panchGuideRequest=fetch('panchanga_shadow_feed_v1.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>panchGuideFeed=d).finally(()=>panchGuideRequest=null);
     return panchGuideRequest;
@@ -451,7 +456,14 @@
       const timelineSection=box.querySelector('.nr-panch-timeline')?.closest('section');
       if(timelineSection){const details=document.createElement('details');details.className='nr-panch-section sr-panch-transitions';details.dataset.panchTransitions='';const summary=document.createElement('summary');summary.textContent=({uk:'Усі переходи сьогодні',en:'All transitions today',es:'Todas las transiciones de hoy',fr:'Toutes les transitions du jour'})[lang];details.append(summary);timelineSection.before(details);details.append(timelineSection.querySelector('.nr-panch-timeline'));timelineSection.remove();}
       const note=document.createElement('p');note.className='nr-panch-boundary';note.textContent='Час переходів і календарна доба — за часовим поясом пристрою. Схід Сонця — в окремому блоці за координатами. Оцінка дня й час планів залишаються за Києвом.';box.append(note);
-      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(s=>localDate(s.start_utc)<=localDay&&localDate(Date.parse(s.end_utc)-1)>=localDay)));
+      // A local day in any IANA zone lies within these three UTC days.
+      // Keep the zone-aware check for segments intersecting this coarse window.
+      const utcMidnight=Date.parse(localDay+'T00:00:00Z');
+      const earliest=utcMidnight-86400000,latest=utcMidnight+2*86400000;
+      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(segment=>{
+        const start=Date.parse(segment.start_utc),end=Date.parse(segment.end_utc);
+        return start<latest&&end>earliest&&localDate(start)<=localDay&&localDate(end-1)>=localDay;
+      })));
       box.append(window.NRPanchProvenance.element(feed,provenanceDays.length?provenanceDays:[day]));
       const live=box.querySelector('.nr-panch-live');if(next){live.setAttribute('translate','no');live.textContent=(window.NRLocale?.text(({Tithi:'Тітхі',Vara:'Вара',Nakshatra:'Накшатра',Yoga:'Йога',Karana:'Карана'})[next.label]||next.label)||next.label)+' · '+remaining+' · '+fmtTime(next.at);live.dataset.nextUtc=next.at;}
       const today=document.querySelector('[data-overview="today"] .nr-o-hero');if(today){let hint=today.querySelector('[data-panch-countdown]');if(!hint){hint=document.createElement('button');hint.type='button';hint.dataset.panchCountdown='';hint.setAttribute('translate','no');hint.className='nr-btn secondary';hint.style.cssText='grid-column:1 / -1;width:100%;margin-top:6px;padding:8px 10px;text-align:left;font:inherit;font-size:13px;line-height:1.4';hint.onclick=()=>window.fp434Go('panch',true);today.append(hint)}hint.hidden=!next;if(next){hint.textContent=(window.NRLocale?.text('Найближча зміна панчанги: ')||'Найближча зміна панчанги: ')+(window.NRLocale?.text(({Tithi:'Тітхі',Vara:'Вара',Nakshatra:'Накшатра',Yoga:'Йога',Karana:'Карана'})[next.label]||next.label)||next.label)+' · '+remaining;hint.dataset.nextUtc=next.at}}

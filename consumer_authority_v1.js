@@ -97,19 +97,30 @@ function resolveFinal(row,date,now=Date.now(),offline=false){
  if(expertConflicts[date])return Object.freeze({...formula,authority:'expert_pdf',score:null,lastScore:null,available:false,state:'expert_conflict',formula,expert:null,
   independence:'expert_verdict_not_independent_validation'});
  const expert=expertFor(date);
- if(!expert)return Object.freeze({...formula,formula,expert:null});
+ if(!expert)return Object.freeze({...formula,formula,expert:null,registry:registryState.status});
  return Object.freeze({...formula,authority:'expert_pdf',score:expert.score,lastScore:expert.score,available:true,state:'expert',formula,expert,
   independence:'expert_verdict_not_independent_validation'});
 }
+const registryFallbackCopy=Object.freeze({
+ uk:'Реєстр експертних рішень недоступний. Показано оцінку за формулою.',
+ en:'The expert decision registry is unavailable. The formula score is shown.',
+ es:'El registro de decisiones expertas no está disponible. Se muestra la puntuación de la fórmula.',
+ fr:'Le registre des décisions expertes est indisponible. La note affichée provient de la formule.'
+});
+function registryNotice(r,language=host.NRLocale?.language){
+ if(!r?.available||r.authority!=='source_formula'||(r.registry!=='unavailable'&&r.registry!=='not_loaded'))return '';
+ return registryFallbackCopy[language]||registryFallbackCopy.uk;
+}
 function present(r){
+ const notice=registryNotice(r);
  const n=r.score,key=!r.available?null:n>=2?'favorable':n>=1?'good':n===0?'neutral':n===-1?'unstable':'tense';
  const label=!r.available?'Немає актуальної оцінки':n>0?'Позитивна оцінка':n<0?'Негативна оцінка':'Нейтральна оцінка';
  const fmt=n===null?'—':n<0?'−'+Math.abs(n):n>0?'+'+n:'0';
  return {available:r.available,opKey:key,bucket:!r.available?'none':n>0?'act':n<0?'hold':'check',
  className:!r.available?'state-none':n>0?'state-act':n<0?'state-hold':'state-check',
  coverState:!r.available?'none':n>0?'act':n<0?'hold':'check',symbol:fmt,label,title:'Оцінка моделі '+fmt,
- summary:r.state==='expert'?'Експертна правка (PDF '+r.expert.source_pdf+'): '+fmt+'. Точність щодо подій не підтверджена.':r.state==='stale'?(Number.isInteger(r.lastScore)&&r.lastScore>=-3&&r.lastScore<=3?'Дані застаріли. Остання збережена оцінка: '+(r.lastScore>0?'+'+r.lastScore:r.lastScore<0?'−'+Math.abs(r.lastScore):r.lastScore)+'.':'Дані застаріли.'):r.state==='missing'?'Недостатньо даних для розрахунку.':r.state==='invalid'?'Час пристрою не збігається з часом джерела більш ніж на 5 хв. Перевірте годинник пристрою.':r.state==='expert_conflict'?'Експертні рішення для цієї дати суперечать одне одному, тому оцінку не показано.':
- (r.state==='offline'?'Офлайн: збережений розрахунок. ':'')+'Розрахунок за формулою джерела. Точність щодо подій не підтверджена.',
+ summary:(notice?notice+' ':'')+(r.state==='expert'?'Експертна правка (PDF '+r.expert.source_pdf+'): '+fmt+'. Точність щодо подій не підтверджена.':r.state==='stale'?(Number.isInteger(r.lastScore)&&r.lastScore>=-3&&r.lastScore<=3?'Дані застаріли. Остання збережена оцінка: '+(r.lastScore>0?'+'+r.lastScore:r.lastScore<0?'−'+Math.abs(r.lastScore):r.lastScore)+'.':'Дані застаріли.'):r.state==='missing'?'Недостатньо даних для розрахунку.':r.state==='invalid'?'Час пристрою не збігається з часом джерела більш ніж на 5 хв. Перевірте годинник пристрою.':r.state==='expert_conflict'?'Експертні рішення для цієї дати суперечать одне одному, тому оцінку не показано.':
+ (r.state==='offline'?'Офлайн: збережений розрахунок. ':'')+'Розрахунок за формулою джерела. Точність щодо подій не підтверджена.'),
  do:'Перегляньте складові оцінки та стан джерел.',avoid:'Оцінка не гарантує результату справ і не визначає найкращий час.'};
 }
 function selectFeeds(results,now=Date.now()){
@@ -178,6 +189,6 @@ async function loadFeeds(scope){
   await loadExpertDecisions(base);throw e}
  finally{clearTimeout(timer)}
 }
-const api=Object.freeze({resolve,resolveFinal,expertFor,scopedFor,registryStatus,present,selectFeeds,loadFeeds,CLOCK_SKEW_MS});host.NRConsumerAuthority=api;
+const api=Object.freeze({resolve,resolveFinal,expertFor,scopedFor,registryStatus,registryNotice,present,selectFeeds,loadFeeds,CLOCK_SKEW_MS});host.NRConsumerAuthority=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

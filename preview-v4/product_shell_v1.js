@@ -54,6 +54,20 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     ['panchCard','astroGrid','antiActionCard'].forEach(id=>move(id,p));
     ['personalCard','profileBar','profileRec','ppProfileBlock'].forEach(id=>move(id,pr));
     [...main.children].filter(n=>n!==shell).forEach(n=>ex.appendChild(n));
+    // Today, forecast, and selected sky use the consumer modules already loaded.
+    // Start the historical panels when their own engine is available.
+    if (typeof _strictDayScore === 'function') startHistoricalPanels();
+    else {
+      const waiting = [...shell.querySelectorAll('.nr-route')].filter(route =>
+        !['today','forecast','panch'].includes(route.dataset.route) && !route.inert);
+      for (const route of waiting) { route.inert=true; route.setAttribute('aria-busy','true'); }
+      document.querySelector('script[src*="core_runtime_v1.js"]')?.addEventListener('load', () => {
+        startHistoricalPanels();
+        for (const route of waiting) { route.inert=false; route.removeAttribute('aria-busy'); }
+      }, {once:true});
+    }
+  }
+  function startHistoricalPanels(){
     renderCategories();
     localizeNewShellCopy();
     loadFp440Profile();
@@ -71,6 +85,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     setTimeout(()=>requestProductRender('forecast'),500);
     setTimeout(()=>requestProductRender('calendar'),650);
     setTimeout(enhanceFunctionalRoutes,900);
+    requestProductRender('forecast','calendar','independent','cover');
   }
   function todayKey(){try{return typeof todayKyivStr==='function'?todayKyivStr():NRCivilTime.dayKey(Date.now(),'Europe/Kyiv')}catch(_e){ globalThis.NRDiagnostics?.record('catch.283','recoverable'); try{return NRCivilTime.dayKey(Date.now(),'Europe/Kyiv')}catch(_e2){return new Date().toISOString().slice(0,10)}}}
   function cleanRegistryHeadline(value){return String(value||'').replace(/Нейтральни\s+й/giu,'Нейтральний').replace(/несприятл\s+ивий/giu,'несприятливий').replace(/несприятливи\s+й/giu,'несприятливий').replace(/прибиран\s+ня/giu,'прибирання').replace(/\s+Дані можуть(?:\s+бути)?\s*$/iu,'').replace(/\s+/g,' ').trim()}
@@ -90,7 +105,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   function renderDailyReport(){const route=document.getElementById('nrRoute-reports');if(!route)return;let box=document.getElementById('nrDailyReportPreview');if(!box){box=document.createElement('section');box.id='nrDailyReportPreview';box.className='nr-functional-result';route.appendChild(box)}const title=document.getElementById('nrCoverTitle')?.textContent?.trim()||'Висновок завантажується',summary=document.getElementById('nrCoverSummary')?.textContent?.trim()||'',doTxt=document.getElementById('nrCoverDo')?.textContent?.trim()||'',avoid=document.getElementById('nrCoverAvoid')?.textContent?.trim()||'';box.innerHTML=`<span class="nr-chip">ПОПЕРЕДНІЙ ПЕРЕГЛЯД</span><h3>${escapeHtml(title)}</h3><p class="nr-result-primary">${escapeHtml(summary)}</p><div class="nr-list"><div class="nr-row"><span>Пояснення</span><span>${escapeHtml(doTxt)}</span></div><div class="nr-row"><span>Межі оцінки</span><span>${escapeHtml(avoid)}</span></div></div><div class="nr-result-meta">Звіт повторює канонічний Today і не створює іншого прогнозу.</div>`}
   function renderOutcomeHistory(){const box=document.getElementById('nrOutcomeHistory');if(!box)return;let rows=[];try{rows=JSON.parse(localStorage.getItem('gindex_plan_outcomes_v1')||'[]')}catch(_e){ window.NRDiagnostics?.record('legacy.catch.249','recoverable'); }if(!Array.isArray(rows)||!rows.length){box.innerHTML='<span class="nr-chip">ІСТОРІЯ</span><h3>Останні результати</h3><p>Записів ще немає.</p>';return}const labels={done:'Виконано',partial:'Частково',not_done:'Не виконано'};box.innerHTML='<span class="nr-chip">ІСТОРІЯ · ЛИШЕ ЦЕЙ ПРИСТРІЙ</span><h3>Останні результати</h3><div class="nr-list">'+rows.slice(-7).reverse().map(x=>`<div class="nr-row"><span>${escapeHtml(x.date||'—')}</span><span><strong>${escapeHtml(labels[x.result]||x.result||'—')}</strong>${x.priority?' · '+userText(x.priority):''}${x.note?'<br><small>'+userText(x.note)+'</small>':''}</span></div>`).join('')+'</div><p class="nr-result-meta">Самозвіт користувача; не ground truth і не доказ точності прогнозу.</p>'}
   function restorePlanDraft(){const form=document.getElementById('nrPlanForm');if(!form||form.dataset.restored)return;form.dataset.restored='true';try{const saved=JSON.parse(localStorage.getItem('gindex_day_plan_v1')||'null');if(saved?.date!==todayKey())return;for(const key of ['priority','contact','time','category','note']){const field=form.elements[key];if(!field||typeof saved[key]!=='string')continue;if(key==='category'&&![...field.options].some(o=>o.value===saved[key])){const item=CATS.find(c=>c[0]===saved[key]);if(item)field.add(new Option(item[1],item[0]));}field.value=saved[key];}}catch(e){window.NRDiagnostics?.record('ui.plan_restore','recoverable');}}
-  function enhanceFunctionalRoutes(){restorePlanDraft();renderProfileResult();renderPlanResult();renderOutcomeHistory();renderMatchResult();renderDailyReport();renderForecastJournal();const planMeta=document.querySelector('#nrPlanGuard .nr-result-meta');if(planMeta)planMeta.textContent='План допомагає діяти в межах канонічного висновку дня і не створює нового прогнозу.';const reportMeta=document.querySelector('#nrDailyReportPreview .nr-result-meta');if(reportMeta)reportMeta.textContent='Звіт повторює рішення «Сьогодні» і не створює іншого прогнозу.'}
+  function enhanceFunctionalRoutes(){if(typeof escapeHtml!=='function')return;restorePlanDraft();renderProfileResult();renderPlanResult();renderOutcomeHistory();renderMatchResult();renderDailyReport();renderForecastJournal();const planMeta=document.querySelector('#nrPlanGuard .nr-result-meta');if(planMeta)planMeta.textContent='План допомагає діяти в межах канонічного висновку дня і не створює нового прогнозу.';const reportMeta=document.querySelector('#nrDailyReportPreview .nr-result-meta');if(reportMeta)reportMeta.textContent='Звіт повторює рішення «Сьогодні» і не створює іншого прогнозу.'}
   // v113 forecast journal UI (reports route): count, chain check, outcome entry, export.
   // v122: archive UI state survives re-renders (the journal re-renders on every feed refresh).
   let _journalArchiveSha=null,_journalArchiveOpen=false;
@@ -132,8 +147,8 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   }
   window.addEventListener('nr:journal-updated',()=>{if(document.getElementById('nrForecastJournal'))renderForecastJournal()});
   function calendarStateLabel(g){return g>=1?'сприятливий фон':g<=-1?'обережний режим':'нейтральний фон'}
-  function expertDecisionForDate(ds){const row=Array.isArray(window._expertDecisionRegistry?.rows)?window._expertDecisionRegistry.rows.find(x=>x.date===ds):null;const score=_strictDayScore(row?.decision_score),displayText=window._expertDisplayText?.[ds],displayRow=displayText?{...row,headline_text:displayText}:row;return row?.decision_source==='verified_expert_pdf'&&Number.isFinite(score)?{row:displayRow,score}:null}
-  function resolveDateLayers(d){const expert=expertDecisionForDate(d?.ds),rawValue=_finiteFormulaNumber(d?.G),raw=Number.isFinite(rawValue)?Math.max(-3,Math.min(3,rawValue)):NaN;return{ds:d?.ds||'',expert,raw,rawValue,primary:Number.isFinite(expert?.score)?expert.score:NaN}}
+  function expertDecisionForDate(ds){const row=Array.isArray(window._expertDecisionRegistry?.rows)?window._expertDecisionRegistry.rows.find(x=>x.date===ds):null;if(row?.decision_source!=='verified_expert_pdf')return null;const score=_strictDayScore(row.decision_score),displayText=window._expertDisplayText?.[ds],displayRow=displayText?{...row,headline_text:displayText}:row;return Number.isFinite(score)?{row:displayRow,score}:null}
+  function resolveDateLayers(d){const expert=expertDecisionForDate(d?.ds),rawValue=d?.G==null?NaN:_finiteFormulaNumber(d.G),raw=Number.isFinite(rawValue)?Math.max(-3,Math.min(3,rawValue)):NaN;return{ds:d?.ds||'',expert,raw,rawValue,primary:Number.isFinite(expert?.score)?expert.score:NaN}}
   function advisoryPresentation(signal){
     const available=!!signal?.decisionAvailable&&Number.isFinite(Number(signal?.decisionScore));
     if(!available)return{available:false,opKey:null,bucket:'none',className:'state-none',coverState:'none',symbol:'—',label:'Без рішення',title:'Рішення дня недоступне',summary:'Надійного рішення зараз немає. Фонові дані не перетворюються на дозвіл для дії.',do:'Оновити дані й дочекатися підтвердженого рішення.',avoid:'Не трактувати окреме джерело як самостійну команду.'};
@@ -205,7 +220,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     independent:()=>renderIndependentForecasts(), cover:()=>renderCompetitiveCover()
   }});
   function operationalForDate(d){return _productQueue.resolve(d);}
-  function requestProductRender(...parts){return _productQueue.request(...parts);}
+  function requestProductRender(...parts){if(typeof _strictDayScore==='function')return _productQueue.request(...parts);}
   window.requestProductRender=requestProductRender;
   // END product render queue
   window.fp455OperationalForDate=operationalForDate;
@@ -283,13 +298,12 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     window.__srConsumerLoadState='loading';window.dispatchEvent(new Event('sr:consumer-load'));
     _consumerFeedPending=fetchConsumerFeeds().then(feed=>{
       window.__nrConsumerLoadState='loaded';window.__srConsumerLoadState='ready';window.__nrConsumerCached=false;_sourceForecastRows=feed.days;window.__nrExpertModels=feed.expertModels||{};window.__nrFormulaFeedStamp=(window.__nrFormulaFeedStamp||0)+1;window.__nrConsumerRetry={pending:false,exhausted:false};window.__nrConsumerGeneratedAt=(()=>{const g=feed?.generated_at||feed?.days?.[todayKey()]?.channels?.source_formula?.generated_at;return typeof g==='string'?g:null})();try{window.dispatchEvent(new CustomEvent('nr:consumer-feed',{detail:{generated_at:window.__nrConsumerGeneratedAt}}))}catch{}
-      window.NRConsumerOverview?.update(_sourceForecastRows);
       window.NRForecastJournal?.record(_sourceForecastRows);
       retry=!consumerFeedUsable(feed);
       if(!retry)_consumerFeedRetries=0;
       return feed;
     }).catch(error=>{window.__srConsumerLoadState='error';window.__nrConsumerLoadState='error';window.__nrConsumerRetry={pending:_consumerFeedRetries<3&&navigator.onLine!==false&&!document.hidden,exhausted:_consumerFeedRetries>=3};window.NRConsumerOverview?.update();window.__nrConsumerCached=true;window.NRDiagnostics.record('consumer.feed','recoverable',error);retry=true;return null;}).finally(()=>{
-      _consumerFeedPending=null;window.dispatchEvent(new Event('sr:consumer-load'));renderSourceSummary();requestProductRender('cover','calendar','forecast');try{window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){}
+      _consumerFeedPending=null;renderSourceSummary();window.dispatchEvent(new Event('sr:consumer-load'));requestProductRender('cover','calendar','forecast');try{window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){}
       if(retry)retryConsumerForecast();
     });return _consumerFeedPending;
   }
@@ -298,7 +312,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   setTimeout(loadConsumerForecast,0);
   window.addEventListener('gindex:data-ready',loadConsumerForecast);
   // v113: expert decisions arrive separately; repaint every score surface from the same final resolver.
-  window.addEventListener('gindex:expert-ready',()=>{try{window.NRForecastJournal?.record(_sourceForecastRows);window.__nrFormulaFeedStamp=(window.__nrFormulaFeedStamp||0)+1;window.NRConsumerOverview?.update(_sourceForecastRows);renderSourceSummary();requestProductRender('cover','calendar','forecast');window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){window.NRDiagnostics?.record('consumer.expert_refresh','recoverable')}});
+  window.addEventListener('gindex:expert-ready',()=>{try{window.NRForecastJournal?.record(_sourceForecastRows);window.__nrFormulaFeedStamp=(window.__nrFormulaFeedStamp||0)+1;renderSourceSummary();requestProductRender('cover','calendar','forecast');window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){window.NRDiagnostics?.record('consumer.expert_refresh','recoverable')}});
   window.addEventListener('online',resumeConsumerForecast);
   window.addEventListener('offline',cancelConsumerRetry);
   window.addEventListener('pagehide',cancelConsumerRetry);
@@ -312,7 +326,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     const fmt=n=>n===null?'—':n<0?'−'+Math.abs(n):n>0?'+'+n:'0';
     return r.state==='expert'?`Оцінка дня: ${fmt(r.score)} — експертна правка (PDF). Точність щодо подій не підтверджена.`:r.state==='expert_conflict'?'Оцінка дня: — . Експертні рішення для цієї дати суперечать одне одному, тому оцінку не показано.':r.state==='invalid'?'Оцінка дня: — . Час пристрою не збігається з часом джерела більш ніж на 5 хв. Перевірте годинник пристрою.':`Оцінка моделі: ${fmt(r.score)}. Розрахунок за формулою джерела; точність щодо подій не підтверджена. Стан: ${r.state}.`;
   }
-  function renderSourceSummary(){window.NRConsumerOverview?.update(_sourceForecastRows);const node=document.getElementById('nrOwnForecastToday');if(node)node.textContent=sourceSummary(todayKey());}
+  function renderSourceSummary(route){window.NRConsumerOverview?.update(_sourceForecastRows,route);const node=document.getElementById('nrOwnForecastToday');if(node)node.textContent=sourceSummary(todayKey());}
   window.fp468SourceSummary=sourceSummary;
   async function renderIndependentForecasts(){
     const grid=document.getElementById('nrIndependentGrid');if(!grid)return;
@@ -359,6 +373,8 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     if(unlocked)showCategory(unlocked);
   }
   function showCategory(id){
+    // The selected category is restored by renderCategories once the engine is available.
+    if(typeof escapeHtml!=='function')return;
     const item=CATS.find(x=>x[0]===id),box=document.getElementById('nrCategoryDetail');if(!item||!box)return;
     const info=window.NRConsumerOverview?.category(todayKey(),id)||{facts:'Календарні дані завантажуються.',prompt:'Оберіть власну справу.',boundary:'Окремого прогнозу для сфери немає.'};
     box.hidden=false;box.innerHTML=`<span class="nr-chip">ВАШ ФОКУС СЬОГОДНІ</span><h3>${item[1]}</h3><div class="nr-list"><div class="nr-row"><span>У календарі</span><span>${escapeHtml(info.facts)}</span></div><div class="nr-row"><span>Мій план</span><span>${escapeHtml(info.prompt)}</span></div><div class="nr-row"><span>Підстава</span><span>${escapeHtml(info.boundary)}</span></div></div><button class="nr-btn secondary" style="margin-top:14px" onclick="fp456CategoryToPlan('${id}')">Додати цю сферу до плану</button>`;
@@ -373,12 +389,18 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     try{localStorage.setItem('gindex_daily_key_v1',JSON.stringify({date:todayKey(),category:id}))}catch(_e){ window.NRDiagnostics?.record('legacy.catch.253','recoverable'); }
     renderCategories();localizeNewShellCopy();showCategory(id);document.getElementById('nrCategoryDetail')?.scrollIntoView({behavior:'smooth',block:'start'});
   };
+  const routeScroll=new Map();
   window.fp434Go=function(name,scroll,historyMode){
     if(!ROUTES.includes(name)||(window.GINDEX_PLAY_CHANNEL&&name==='expert')){name='today';historyMode='replace';}
+    // Browser Back returns to the place the person left, not to the top of the route.
+    const leaving=document.querySelector('.nr-route.active')?.dataset.route;
+    if(leaving&&leaving!==name)routeScroll.set(leaving,window.scrollY);
+    const restoreTop=historyMode==='none'&&leaving!==name?routeScroll.get(name):undefined;
     // URL is the visible route, including internal links; browser traversal never adds entries.
     if(historyMode!=='none'&&location.hash!=='#'+name){const url=new URL(location.href);url.hash=name;history[historyMode==='replace'?'replaceState':'pushState'](null,'',url);}
 
-    renderSourceSummary();
+    // Data events refresh the overview; Sky has no consumer summary to repaint on navigation.
+    if(name!=='panch'||!document.querySelector('.nr-route.active'))renderSourceSummary(name==='forecast'&&document.querySelector('.nr-route.active')?'forecast':undefined);
     document.querySelectorAll('.nr-route').forEach(n=>{const active=n.dataset.route===name;n.classList.toggle('active',active);n.setAttribute('aria-hidden',String(!active))});
     document.querySelectorAll('.mnav-btn').forEach(n=>{n.classList.remove('active');n.removeAttribute('aria-current')});
     const mobileCurrent=document.getElementById('mnav'+ROUTE_NAV[name]);mobileCurrent?.classList.add('active');mobileCurrent?.setAttribute('aria-current','page');
@@ -389,7 +411,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     if(name==='forecast'){setTimeout(()=>requestProductRender('forecast'),80);setTimeout(()=>requestProductRender('independent'),120)}
     if(name==='today'){setTimeout(()=>requestProductRender('cover'),80);setTimeout(renderCosmicConcept,120)}
     if(['profile','match','reports','plan'].includes(name))setTimeout(enhanceFunctionalRoutes,80);
-    if(scroll){const focusAtNavigation=document.activeElement;window.scrollTo({top:0,behavior:'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;const currentHeading=activeRoute.querySelector('h1,h2');if(currentHeading){currentHeading.setAttribute('tabindex','-1');currentHeading.focus({preventScroll:true})}},120)}
+    if(scroll){const focusAtNavigation=document.activeElement;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');if(Number.isFinite(restoreTop)){window.scrollTo({top:restoreTop,behavior:'instant'});setTimeout(()=>{if(document.getElementById('nrRoute-'+name)?.classList.contains('active')&&Math.abs(window.scrollY-restoreTop)>2)window.scrollTo({top:restoreTop,behavior:'instant'})},160)}else window.scrollTo({top:0,behavior:reduced||name==='panch'?'instant':'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;const currentHeading=activeRoute.querySelector('h1,h2');if(currentHeading){currentHeading.setAttribute('tabindex','-1');currentHeading.focus({preventScroll:true})}},120)}
   };
   window.fp435SavePlan=function(event){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));data.date=todayKey();try{localStorage.setItem('gindex_day_plan_v1',JSON.stringify(data));window.fp466CancelReminder();document.getElementById('nrPlanStatus').textContent='✓ План збережено на цьому пристрої';renderPlanResult()}catch(_e){ globalThis.NRDiagnostics?.record('catch.286','recoverable'); document.getElementById('nrPlanStatus').textContent='Не вдалося зберегти локально'}return false};
   window.fp466CancelReminder=function(){window.clearTimeout(window.__nrPlanReminderTimer);window.__nrPlanReminderTimer=null;try{localStorage.removeItem('gindex_plan_reminder_v1')}catch(_e){ window.NRDiagnostics?.record('legacy.catch.255','recoverable'); }const form=document.getElementById('nrPlanForm');if(form)delete form.dataset.reminder;const status=document.getElementById('nrReminderStatus');if(status)status.textContent='Нагадування скасовано.'};
@@ -447,11 +469,13 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     }
   };
   async function loadPanchGuideFeed(){
+    if(window.NRConsumerOverview?.loadPanchangaFeed)return window.NRConsumerOverview.loadPanchangaFeed();
     if(panchGuideFeed)return panchGuideFeed;
     if(!panchGuideRequest)panchGuideRequest=fetch('panchanga_shadow_feed_v1.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>panchGuideFeed=d).finally(()=>panchGuideRequest=null);
     return panchGuideRequest;
   }
   async function renderPanchGuide(){
+    if(typeof escapeHtml!=='function')return;
     const box=document.getElementById('nrPanchNow');if(!box)return;
     const guide=document.getElementById('nrPanchGuide'),practice=guide?.querySelector('.nr-panch-practice')?.closest('section');
     let help=guide?.querySelector('[data-panch-help]');if(practice&&!help){help=document.createElement('details');help.className='nr-panch-section';help.dataset.panchHelp='';help.append(document.createElement('summary'));practice.before(help);help.append(practice);for(const e of guide.querySelectorAll(':scope > .nr-panch-boundary,:scope > .nr-panch-actions'))help.append(e);}
@@ -498,7 +522,14 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
       const timelineSection=box.querySelector('.nr-panch-timeline')?.closest('section');
       if(timelineSection){const details=document.createElement('details');details.className='nr-panch-section sr-panch-transitions';details.dataset.panchTransitions='';const summary=document.createElement('summary');summary.textContent=({uk:'Усі переходи сьогодні',en:'All transitions today',es:'Todas las transiciones de hoy',fr:'Toutes les transitions du jour'})[lang];details.append(summary);timelineSection.before(details);details.append(timelineSection.querySelector('.nr-panch-timeline'));timelineSection.remove();}
       const note=document.createElement('p');note.className='nr-panch-boundary';note.textContent='Час переходів і календарна доба — за часовим поясом пристрою. Схід Сонця — в окремому блоці за координатами. Оцінка дня й час планів залишаються за Києвом.';box.append(note);
-      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(s=>localDate(s.start_utc)<=localDay&&localDate(Date.parse(s.end_utc)-1)>=localDay)));
+      // A local day in any IANA zone lies within these three UTC days.
+      // Keep the zone-aware check for segments intersecting this coarse window.
+      const utcMidnight=Date.parse(localDay+'T00:00:00Z');
+      const earliest=utcMidnight-86400000,latest=utcMidnight+2*86400000;
+      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(segment=>{
+        const start=Date.parse(segment.start_utc),end=Date.parse(segment.end_utc);
+        return start<latest&&end>earliest&&localDate(start)<=localDay&&localDate(end-1)>=localDay;
+      })));
       box.append(window.NRPanchProvenance.element(feed,provenanceDays.length?provenanceDays:[day]));
       const live=box.querySelector('.nr-panch-live');if(next){live.setAttribute('translate','no');live.textContent=(window.NRLocale?.text(({Tithi:'Тітхі',Vara:'Вара',Nakshatra:'Накшатра',Yoga:'Йога',Karana:'Карана'})[next.label]||next.label)||next.label)+' · '+remaining+' · '+fmtTime(next.at);live.dataset.nextUtc=next.at;}
       const today=document.querySelector('[data-overview="today"] .nr-o-hero');if(today){let hint=today.querySelector('[data-panch-countdown]');if(!hint){hint=document.createElement('button');hint.type='button';hint.dataset.panchCountdown='';hint.setAttribute('translate','no');hint.className='nr-btn secondary';hint.style.cssText='grid-column:1 / -1;width:100%;margin-top:6px;padding:8px 10px;text-align:left;font:inherit;font-size:13px;line-height:1.4';hint.onclick=()=>window.fp434Go('panch',true);today.append(hint)}hint.hidden=!next;if(next){hint.textContent=(window.NRLocale?.text('Найближча зміна панчанги: ')||'Найближча зміна панчанги: ')+(window.NRLocale?.text(({Tithi:'Тітхі',Vara:'Вара',Nakshatra:'Накшатра',Yoga:'Йога',Karana:'Карана'})[next.label]||next.label)||next.label)+' · '+remaining;hint.dataset.nextUtc=next.at}}
@@ -622,6 +653,7 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   window.fp457LoadCanonicalSnapshot=loadCanonicalSnapshot;
   window.fp463LoadCanonicalSnapshot=loadCanonicalSnapshot;
   function renderCompetitiveCover(){
+    if(typeof _strictDayScore!=='function')return;
     const cover=document.getElementById('nrCover');if(!cover)return;
     const text=id=>document.getElementById(id)?.textContent?.replace(/\s+/g,' ').trim()||'';
     const ui=window.__uiState||{};
@@ -673,7 +705,9 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
   window.renderCompetitiveCover=renderCompetitiveCover;
   window.addEventListener('engine-data-stale',()=>{renderCompetitiveCover()});
   window.addEventListener('online',()=>{window.__nrOfflineFallback=false;renderCompetitiveCover()});
-  document.addEventListener('DOMContentLoaded',()=>{try{init()}finally{window.nrFinishShellStartup?.()}},{once:true});
+  function startShell(){try{init()}finally{window.nrFinishShellStartup?.()}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startShell,{once:true});
+  else startShell();
   window.addEventListener('hashchange',()=>{const r=location.hash.slice(1);fp434Go(ROUTES.includes(r)?r:'today',true,ROUTES.includes(r)?'none':'replace')});
   window.addEventListener('gindex:data-ready',()=>requestProductRender('forecast','calendar','cover','independent'));
 })();

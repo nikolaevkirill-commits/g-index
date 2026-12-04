@@ -8,10 +8,10 @@
  const STATES=['observed','estimated','predicted'];
  const RIKTA=new Set([4,9,14,19,24,29]);
  const copy={
-  uk:{tab:'3 дні',choose:'Оберіть день',score:'Власний бал',method:'2 − максимум Kp серед інтервалів, що починаються цієї доби; шкала від −3 до +2',peak:'Найвищий Kp',calm:'Найнижчий Kp',deviceClock:'Перевірте дату й час на пристрої',kp:'NOAA · кожні 3 години',status:'Час оновлення NOAA',live:'Отримано з NOAA',cached:'Збережена копія NOAA',offline:'Офлайн',stale:'Дані NOAA застаріли',missing:'Актуальні дані NOAA недоступні',loading:'Оновлюємо NOAA…',refresh:'Оновити NOAA',noValue:'Немає даних',observed:'Спостереження',estimated:'Попередня оцінка',predicted:'Прогноз',clock:'Місцевий час',partial:'Для бала потрібні всі інтервали, що починаються цієї доби.',horizon:'NOAA ще не опублікував прогноз до кінця цієї доби. Бал з’явиться, коли NOAA продовжить прогноз.',beyond:'Поза поточним прогнозом NOAA',advice:'Календарні застереження',adviceScope:'Для відповідних нових справ за традицією. Окремо від бала.',clear:'Рікти та Санкранті на цю дату немає.',calendarMissing:'Календарні інтервали недоступні.',rikta:'Рікта',sankranti:'Санкранті'},
-  en:{tab:'3 days',choose:'Choose a day',score:'Our score',method:'2 − maximum Kp among intervals starting on this local date; scale −3 to +2',peak:'Highest Kp',calm:'Lowest Kp',deviceClock:'Check the date and time on this device',kp:'NOAA · every 3 hours',status:'NOAA update time',live:'Retrieved from NOAA',cached:'Saved NOAA copy',offline:'Offline',stale:'NOAA data are out of date',missing:'Current NOAA data are unavailable',loading:'Updating NOAA…',refresh:'Refresh NOAA',noValue:'No data',observed:'Observed',estimated:'Preliminary estimate',predicted:'Forecast',clock:'Local time',partial:'The score requires all intervals starting on this local date.',horizon:'NOAA has not yet published a forecast through the end of this day. The score will appear once NOAA extends the forecast.',beyond:'Beyond the current NOAA forecast',advice:'Calendar cautions',adviceScope:'For relevant new undertakings in the tradition. Separate from the score.',clear:'No Rikta or Sankranti on this date.',calendarMissing:'Calendar intervals are unavailable.',rikta:'Rikta',sankranti:'Sankranti'},
-  es:{tab:'3 días',choose:'Elige un día',score:'Nuestra puntuación',method:'2 − Kp máximo entre los intervalos que empiezan en esta fecha local; escala de −3 a +2',peak:'Kp más alto',calm:'Kp más bajo',deviceClock:'Comprueba la fecha y la hora del dispositivo',kp:'NOAA · cada 3 horas',status:'Actualización de NOAA',live:'Datos de NOAA',cached:'Copia guardada de NOAA',offline:'Sin conexión',stale:'Datos NOAA desactualizados',missing:'Sin datos recientes de NOAA',loading:'Actualizando NOAA…',refresh:'Actualizar NOAA',noValue:'Sin datos',observed:'Observación',estimated:'Estimación preliminar',predicted:'Pronóstico',clock:'Hora local',partial:'La puntuación requiere todos los intervalos que empiezan en esta fecha local.',horizon:'NOAA aún no ha publicado el pronóstico hasta el final de este día. La puntuación aparecerá cuando NOAA amplíe el pronóstico.',beyond:'Fuera del pronóstico actual de NOAA',advice:'Avisos del calendario',adviceScope:'Para nuevos comienzos según la tradición. Fuera de la puntuación.',clear:'Sin Rikta ni Sankranti en esta fecha.',calendarMissing:'Intervalos del calendario no disponibles.',rikta:'Rikta',sankranti:'Sankranti'},
-  fr:{tab:'3 jours',choose:'Choisir un jour',score:'Notre note',method:'2 − Kp maximal parmi les intervalles qui commencent à cette date locale ; échelle de −3 à +2',peak:'Kp le plus élevé',calm:'Kp le plus bas',deviceClock:'Vérifiez l’heure et la date de l’appareil',kp:'NOAA · toutes les 3 heures',status:'Mise à jour NOAA',live:'Données de NOAA',cached:'Copie NOAA enregistrée',offline:'Hors ligne',stale:'Données NOAA périmées',missing:'Données NOAA à jour indisponibles',loading:'Mise à jour NOAA…',refresh:'Actualiser NOAA',noValue:'Pas de données',observed:'Observation',estimated:'Estimation préliminaire',predicted:'Prévision',clock:'Heure locale',partial:'La note exige tous les intervalles qui commencent à cette date locale.',horizon:'NOAA n’a pas encore publié de prévision jusqu’à la fin de cette journée. La note apparaîtra quand NOAA prolongera la prévision.',beyond:'Au-delà de la prévision NOAA actuelle',advice:'Avis du calendrier',adviceScope:'Pour les nouveaux projets selon la tradition. En dehors de la note.',clear:'Aucun Rikta ni Sankranti à cette date.',calendarMissing:'Intervalles du calendrier indisponibles.',rikta:'Rikta',sankranti:'Sankranti'}
+  uk:{tab:'3 дні',choose:'Оберіть день',activity:'Геомагнітна активність',coverage:'Інтервали NOAA, що починаються в цю місцеву добу.',peak:'Найвищий Kp',calm:'Найнижчий Kp',deviceClock:'Перевірте дату й час на пристрої',kp:'NOAA · кожні 3 години',status:'Час оновлення NOAA',live:'Отримано з NOAA',cached:'Збережена копія NOAA',offline:'Офлайн',stale:'Дані NOAA застаріли',missing:'Актуальні дані NOAA недоступні',loading:'Оновлюємо NOAA…',refresh:'Оновити NOAA',noValue:'Немає даних',observed:'Спостереження',estimated:'Попередня оцінка',predicted:'Прогноз',clock:'Місцевий час',partial:'Частина інтервалів NOAA недоступна.',horizon:'NOAA ще не опублікував прогноз для наступних інтервалів.',beyond:'Поза поточним прогнозом NOAA',advice:'Календарні застереження',adviceScope:'Для нових справ за календарною традицією.',clear:'Рікти та Санкранті на цю дату немає.',calendarMissing:'Календарні інтервали недоступні.',rikta:'Рікта',sankranti:'Санкранті'},
+  en:{tab:'3 days',choose:'Choose a day',activity:'Geomagnetic activity',coverage:'NOAA intervals that start on this local date.',peak:'Highest Kp',calm:'Lowest Kp',deviceClock:'Check the date and time on this device',kp:'NOAA · every 3 hours',status:'NOAA update time',live:'Retrieved from NOAA',cached:'Saved NOAA copy',offline:'Offline',stale:'NOAA data are out of date',missing:'Current NOAA data are unavailable',loading:'Updating NOAA…',refresh:'Refresh NOAA',noValue:'No data',observed:'Observed',estimated:'Preliminary estimate',predicted:'Forecast',clock:'Local time',partial:'Some NOAA intervals are unavailable.',horizon:'NOAA has yet to publish forecasts for the remaining intervals.',beyond:'Beyond the current NOAA forecast',advice:'Calendar cautions',adviceScope:'For new undertakings in the calendar tradition.',clear:'No Rikta or Sankranti on this date.',calendarMissing:'Calendar intervals are unavailable.',rikta:'Rikta',sankranti:'Sankranti'},
+  es:{tab:'3 días',choose:'Elige un día',activity:'Actividad geomagnética',coverage:'Intervalos de NOAA que empiezan en esta fecha local.',peak:'Kp más alto',calm:'Kp más bajo',deviceClock:'Comprueba la fecha y la hora del dispositivo',kp:'NOAA · cada 3 horas',status:'Actualización de NOAA',live:'Datos de NOAA',cached:'Copia guardada de NOAA',offline:'Sin conexión',stale:'Datos NOAA desactualizados',missing:'Sin datos recientes de NOAA',loading:'Actualizando NOAA…',refresh:'Actualizar NOAA',noValue:'Sin datos',observed:'Observación',estimated:'Estimación preliminar',predicted:'Pronóstico',clock:'Hora local',partial:'Algunos intervalos de NOAA no están disponibles.',horizon:'NOAA aún no ha publicado el pronóstico para los intervalos restantes.',beyond:'Fuera del pronóstico actual de NOAA',advice:'Avisos del calendario',adviceScope:'Para nuevos comienzos según la tradición del calendario.',clear:'Sin Rikta ni Sankranti en esta fecha.',calendarMissing:'Intervalos del calendario no disponibles.',rikta:'Rikta',sankranti:'Sankranti'},
+  fr:{tab:'3 jours',choose:'Choisir un jour',activity:'Activité géomagnétique',coverage:'Intervalles de la NOAA qui commencent à cette date locale.',peak:'Kp le plus élevé',calm:'Kp le plus bas',deviceClock:'Vérifiez l’heure et la date de l’appareil',kp:'NOAA · toutes les 3 heures',status:'Mise à jour NOAA',live:'Données de NOAA',cached:'Copie NOAA enregistrée',offline:'Hors ligne',stale:'Données NOAA périmées',missing:'Données NOAA à jour indisponibles',loading:'Mise à jour NOAA…',refresh:'Actualiser NOAA',noValue:'Pas de données',observed:'Observation',estimated:'Estimation préliminaire',predicted:'Prévision',clock:'Heure locale',partial:'Certains intervalles de la NOAA sont indisponibles.',horizon:'La NOAA n’a pas encore publié de prévision pour les intervalles restants.',beyond:'Au-delà de la prévision NOAA actuelle',advice:'Avis du calendrier',adviceScope:'Pour les nouveaux projets selon la tradition du calendrier.',clear:'Aucun Rikta ni Sankranti à cette date.',calendarMissing:'Intervalles du calendrier indisponibles.',rikta:'Rikta',sankranti:'Sankranti'}
  };
  const words=()=>copy[root.NRLocale?.language]||copy.uk;
  const dayKey=(ms,zone)=>root.NRCivilTime.dayKey(ms,zone);
@@ -46,14 +46,17 @@
   }
   return rows;
  }
- function score(rows){
-  if(!rows.length||rows.some(r=>r.kp===null))return null;
-  return Math.max(-3,Math.min(3,Math.trunc(2-Math.max(...rows.map(r=>r.kp)))))||0;
+ function extrema(rows){
+  const available=rows.filter(row=>row.kp!==null);
+  if(!available.length)return null;
+  const peak=available.reduce((a,b)=>b.kp>a.kp?b:a);
+  const calm=available.reduce((a,b)=>b.kp<a.kp?b:a);
+  return {peak,calm};
  }
 
  let pending=null, reading=null, lastAttempt=-Infinity, problem=false, restored=false, skewed=false;
- async function request(url,signal){
-  const response=await fetch(url,{cache:'no-store',credentials:'omit',signal});
+ async function request(url,signal,priority='auto'){
+  const response=await fetch(url,{cache:'no-store',credentials:'omit',signal,priority});
   if(!response.ok)throw Error('NOAA HTTP '+response.status);
   return response;
  }
@@ -106,23 +109,40 @@
   skewed=Number.isFinite(modified)&&modified>Date.now()+5*60000;
   return snapshot(slots,Number.isFinite(modified)?modified:Date.now(),'live');
  }
- async function archived(){
-  const signal=AbortSignal.timeout(4500), path='consumer_cloud/noaa/';
-  const receipt=await (await request(path+'receipts/cloud.json',signal)).json();
+ const archiveIssues=new WeakMap();
+ let archiveRequest=null;
+ function archived(){
+  if(!archiveRequest)archiveRequest=readArchive().finally(()=>{archiveRequest=null;});
+  return archiveRequest;
+ }
+ async function readArchive(){
+  const path='consumer_cloud/noaa/';
+  // Keep these two foreground transfers ahead of cold offline-shell downloads.
+  const get=url=>request(path+url,AbortSignal.timeout(20000),'high');
+  const receipt=await (await get('receipts/cloud.json')).json();
   if(receipt?.url!==NOAA||!/^[a-f0-9]{64}$/.test(receipt?.sha256)||receipt.body!=='bodies/'+receipt.sha256+'.json')throw Error('Invalid NOAA receipt');
-  const bytes=await (await request(path+receipt.body,signal)).arrayBuffer();
+  const bytes=await (await get(receipt.body)).arrayBuffer();
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==receipt.sha256)throw Error('Invalid NOAA body digest');
-  return snapshot(parse(JSON.parse(new TextDecoder().decode(bytes))),Date.parse(receipt.retrieved_at),'cached');
+  const reading=snapshot(parse(JSON.parse(new TextDecoder().decode(bytes))),Date.parse(receipt.retrieved_at),'cached');
+  archiveIssues.set(reading,digest+'|'+reading.at);
+  return reading;
  }
  // The short alert uses the verified publication, independently of the consumer score.
+ function hourlyFreshUntil(reading){
+  return Math.min(reading.at+6*3600000,reading.validThrough);
+ }
  async function archivedDayIntervals(){
-  const reading=await archived(), now=Date.now();
-  if(now-reading.at>6*3600000||reading.validThrough<now)throw Error('stale');
+  const reading=await archived();
+  if(hourlyFreshUntil(reading)<Date.now())throw Error('stale');
   return reading;
  }
  async function hourlyOutlook(){
-  const reading=await archivedDayIntervals(), now=Date.now();
+  return nextHourlySlots(await archivedDayIntervals(),Date.now());
+ }
+ let receivedHourly=null;
+ const stripHandoffs=new WeakMap(),stripIssues=new WeakMap(),stripGestures=new WeakMap();
+ function nextHourlySlots(reading,now){
   const end=now+12*3600000, slots=[];
   let expected=0;
   for(let start=Math.floor(now/SLOT)*SLOT;start<end;start+=SLOT){
@@ -141,28 +161,101 @@
   es:['Kp cada 3 horas · próximas 12 horas','Datos recibidos de NOAA','Estimación preliminar','Pronóstico','Cobertura parcial','Los datos de NOAA están desactualizados','Sin intervalos verificados de NOAA','Actualizando NOAA…','Línea personal del día'],
   fr:['Kp toutes les 3 heures · 12 prochaines heures','Données reçues de la NOAA','Estimation préliminaire','Prévision','Couverture partielle','Les données de la NOAA sont périmées','Aucun intervalle vérifié de la NOAA','Mise à jour NOAA…','Ligne personnelle du jour']
  };
+ const hourlySourceWords={
+  uk:['Погодинний NOAA','немає квитанції','квитанція застаріла','немає інтервалів','неповне покриття','квитанцію отримано','ще не перевірено'],
+  en:['Hourly NOAA','no verified receipt','receipt out of date','no intervals','partial coverage','receipt retrieved','not checked yet'],
+  es:['NOAA por horas','sin registro verificado','registro caducado','sin intervalos','cobertura parcial','registro recibido','aún sin comprobar'],
+  fr:['NOAA horaire','relevé non vérifié','relevé périmé','aucun intervalle','couverture partielle','relevé reçu','pas encore vérifié']
+ };
+ let hourlySource={state:'unchecked'},hourlySourceRequest=0;
+ function mountHourlySource(chip){
+  if(!chip)return;
+  if(!hourlySourceRequest&&chip.closest('#nrRoute-today.active'))scheduleSourceCheck();
+  const lang=root.NRLocale?.language||'uk',labels=hourlySourceWords[lang]||hourlySourceWords.uk;
+  let note=chip.querySelector('[data-hourly-source]');
+  if(!note){
+   note=document.createElement('small');note.dataset.hourlySource='';note.id='nrHourlySourceStatus';
+   note.setAttribute('aria-hidden','true');chip.append(note);chip.setAttribute('aria-describedby',note.id);
+  }
+  if(note.renderedHourlySource===hourlySource&&note.renderedHourlyLanguage===lang)return;
+  note.renderedHourlySource=hourlySource;note.renderedHourlyLanguage=lang;
+  const {state,at}=hourlySource;
+  const detail=state==='verified'?labels[5]+' '+new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' UTC':
+   labels[{unchecked:6,unavailable:1,stale:2,empty:3,partial:4}[state]];
+  note.dataset.state=state;note.textContent=labels[0]+' · '+detail;
+ }
+ // The first screen states whether NOAA is usable without waiting for the hourly panel.
+ let sourceCheckScheduled=false,sourceCheckStarted=false,prefetchedHourly=null;
+ const hourlySourceError=error=>error.message==='stale'?'stale':error.message==='missing'?'empty':'unavailable';
+ function scheduleSourceCheck(){
+  if(sourceCheckScheduled)return;sourceCheckScheduled=true;
+  const run=()=>{
+   sourceCheckScheduled=false;
+   sourceCheckStarted=true;
+   if(!hourlySourceRequest)updateClosedHourlySource();
+  };
+  // After the first paint, so the check never competes with the first screen.
+  if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:2500});else setTimeout(run,1200);
+ }
+ async function updateClosedHourlySource(){
+  if(document.hidden||!document.querySelector('#nrRoute-today.active [data-p0-source]'))return;
+  const request=++hourlySourceRequest;
+  prefetchedHourly=null;
+  let verified;
+  try{
+   verified=await archivedDayIntervals();
+   const data=nextHourlySlots(verified,Date.now());
+   if(request!==hourlySourceRequest)return;
+   prefetchedHourly={verified,received:performance.now()};
+   setHourlySource(request,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified));
+  }catch(error){
+   setHourlySource(request,hourlySourceError(error),undefined,verified&&hourlyFreshUntil(verified));
+  }
+ }
+ function setHourlySource(request,state,at,freshUntil){
+  if(request!==hourlySourceRequest)return;
+  if(hourlySource.state!==state||hourlySource.at!==at||hourlySource.freshUntil!==freshUntil)hourlySource={state,at,freshUntil};
+  mountHourlySource(root.document?.querySelector('#nrRoute-today [data-p0-source]'));
+ }
  const hourlyHosts=new WeakMap();
  function hourlyCopy(){return hourlyWords[root.NRLocale?.language]||hourlyWords.uk;}
  async function updateHourly(hourlyPanel){
   if(hourlyPanel.hidden||document.hidden||!hourlyPanel.getClientRects().length)return;
-  const request=Symbol();hourlyPanel.request=request;
+  if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
+  const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
   const body=hourlyPanel.querySelector('div'), words=hourlyCopy();
   body.textContent=words[7];
+  const prepared=prefetchedHourly;
+  prefetchedHourly=null;
+  let verified;
   try{
-   const data=await hourlyOutlook();
+   const reusable=prepared&&performance.now()-prepared.received<15000&&hourlyFreshUntil(prepared.verified)>=Date.now();
+   verified=await (reusable?prepared.verified:archivedDayIntervals());
+   const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlyPanel.request)return;
-   const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+   setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified));
+   const {zone}=stripPlace();
+   const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:zone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+   const number=new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA');
    const header=document.createElement('p');
-   header.textContent=words[1]+' · '+clock.format(new Date(data.generated_at))+' (Europe/Kyiv)';
+   const received=new Date(data.generated_at);
+   const utc=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(received);
+   header.textContent=words[1]+' · '+clock.format(received)+' '+utcOffsetLabel(zone,received)+' ('+utc+' UTC)';
    if(data.forecast_coverage.status!=='complete')header.textContent+=' · '+words[4];
    const list=document.createElement('ul');
    for(const slot of data.slots){
     const item=document.createElement('li'), start=Date.parse(slot.time_utc);
-    item.textContent=clock.format(start)+' – '+clock.format(start+SLOT)+' · Kp '+new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA').format(slot.kp)+' · '+words[slot.source==='estimated'?2:3];
+    item.textContent=clock.format(start)+' – '+clock.format(start+SLOT)+' · Kp '+number.format(slot.kp)+' · '+words[slot.source==='estimated'?2:3];
     list.append(item);
    }
+   receivedHourly={panel:hourlyPanel,verified,received:performance.now()};
+   root.dispatchEvent(new Event('sr:prepare-live-sky'));
    body.replaceChildren(header,list);
-  }catch(error){if(request===hourlyPanel.request)body.textContent=words[error.message==='stale'?5:6];}
+  }catch(error){if(request===hourlyPanel.request){
+   const state=hourlySourceError(error);
+   if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
+   setHourlySource(sourceRequest,state,undefined,verified&&hourlyFreshUntil(verified));body.textContent=words[state==='stale'?5:6];
+  }}
  }
  function mountHourly(anchor,triggerHost,active=true,after=false){
   if(!triggerHost)return;
@@ -180,33 +273,69 @@
    const link=document.createElement('a');link.href='personal_dayline.html';
    const dayButton=document.createElement('button');dayButton.type='button';dayButton.dataset.hourlyDayStrip='';dayButton.className='sr-ds-shortcut';
    dayButton.addEventListener('click',()=>{
-    root.fp434Go?.('forecast',true);
+    const forecast=document.querySelector('#nrRoute-forecast [data-overview="forecast"]');
+    // The destination section exists before the strip is created on its first visit.
+    const destination=forecast?.closest('#nrRoute-forecast');
+    if(destination){
+     stripHandoffs.set(destination,receivedHourly?.panel===panel?receivedHourly:{verified:null});
+    }
+    root.dispatchEvent(new Event('sr:prepare-live-sky'));
+    if(forecast)forecast.dataset.forecastCount='1';
+    // The strip owns focus and scroll for this in-page destination.
+    root.fp434Go?.('forecast',false);
     const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
      const strip=document.querySelector('#nrRoute-forecast [data-day-strip]');if(!strip)return;strip.tabIndex=-1;strip.focus({preventScroll:true});
-     let tries=0;const place=()=>{strip.scrollIntoView({block:'start',behavior:'instant'});if(strip.dataset.stripState!=='ready'&&++tries<40)root.setTimeout(place,150);};place();};
+     const place=()=>strip.scrollIntoView({block:'start',behavior:'instant'});
+     if(strip.dataset.stripState==='ready'){place();return;}
+     const observer=new MutationObserver(()=>{
+      if(strip.dataset.stripState!=='ready')return;
+      observer.disconnect();
+      clearTimeout(timeout);
+      if(strip.isConnected&&!strip.hidden&&strip.closest('.nr-route.active'))place();
+     });
+     const timeout=setTimeout(()=>observer.disconnect(),60000);
+     observer.observe(strip,{attributes:true,attributeFilter:['data-strip-state']});
+     place();};
     root.requestAnimationFrame?root.requestAnimationFrame(()=>root.requestAnimationFrame(go)):go();
    });
-   panel.append(title,document.createElement('div'),dayButton,link);
+   panel.append(title,dayButton,document.createElement('div'),link);
    button.type='button';button.dataset.hourlyToggle='';
+   const longLabel=document.createElement('span');longLabel.dataset.hourlyLabel='';
+   const compactLabel=document.createElement('span');compactLabel.dataset.hourlyLabelCompact='';
+   compactLabel.hidden=true;compactLabel.textContent='NOAA · Kp';
+   button.append(longLabel,compactLabel);
    button.setAttribute('aria-controls',panel.id);
    button.setAttribute('aria-expanded','false');
-   button.style.cssText='min-height:44px;max-width:100%;padding:4px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 14px/1.2 system-ui;cursor:pointer';
+   button.style.cssText='min-height:44px;max-width:100%;padding:4px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 .875rem/1.2 system-ui;cursor:pointer';
    if(!after)button.style.flex='0 0 76px';
    const update=()=>updateHourly(panel);
+   const resume=event=>{
+    if(event.type==='pageshow'&&event.persisted===false)return;
+    if(!panel.hidden)update();
+    else if(route==='today'&&sourceCheckStarted)updateClosedHourlySource();
+   };
    button.addEventListener('click',()=>{
     panel.hidden=!panel.hidden;
     button.setAttribute('aria-expanded',String(!panel.hidden));
     if(!panel.hidden){
      update();
+     // Reuse the same city/date worker result if the day shortcut is opened next.
+     const selectedDay=document.querySelector('#nrRoute-forecast [data-overview="forecast"] select')?.value;
+     if(/^\d{4}-\d{2}-\d{2}$/.test(selectedDay||''))stripPanchanga(selectedDay,stripPlace()).catch(()=>{});
      panel.focus({preventScroll:true});
-     panel.scrollIntoView({block:'center',behavior:'instant'});
+     panel.style.scrollMarginTop='12px';
+     keepHourlyHeadingVisible(panel);
     }
    });
-   document.addEventListener('visibilitychange',update);
-   root.addEventListener('pageshow',update);
-   root.addEventListener('online',update);
+   document.addEventListener('visibilitychange',resume);
+   document.addEventListener('nr:location',update);
+   root.addEventListener('pageshow',resume);
+   root.addEventListener('online',resume);
    root.addEventListener('nr:locale',update);
-   root.setInterval(update,5*60000);
+   root.setInterval(()=>{
+    if(!panel.hidden)update();
+    else if(route==='today'&&hourlySource.freshUntil<Date.now())updateClosedHourlySource();
+   },5*60000);
    widget={panel,button};hourlyHosts.set(anchor,widget);
    if(after)anchor.after(panel);else anchor.prepend(panel);
   }
@@ -214,7 +343,9 @@
   const words=hourlyCopy();
   panel.firstElementChild.textContent=words[0];panel.lastElementChild.textContent=words[8];
   const dayButton=panel.querySelector('[data-hourly-day-strip]');if(dayButton)dayButton.textContent=stripCopy().openDay;
-  button.textContent=words[0].split(' · ')[0];
+  const label=words[0].split(' · ')[0];
+  button.querySelector('[data-hourly-label]').textContent=label;
+  button.setAttribute('aria-label','NOAA · '+label);
   button.hidden=!active;
   if(!active){panel.hidden=true;button.setAttribute('aria-expanded','false');}
   if(button.parentNode!==triggerHost)triggerHost.append(button);
@@ -297,10 +428,9 @@
   const localRange=(start,end)=>dayKey(start,zone)===dayKey(end,zone)
    ?clock.format(start)+'–'+clock.format(end):stamp.format(start)+' → '+stamp.format(end);
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
-  const formatScore=value=>value===null?'—':value>0?'+'+value:String(value).replace('-','−');
   const ready=reading&&reading.validThrough>=now, slots=ready?reading.slots:null;
   const rowsByDay=new Map(days.map(day=>[day,daySlots(day,zone,slots)]));
-  const dayRows=rowsByDay.get(selected), value=score(dayRows);
+  const dayRows=rowsByDay.get(selected), range=extrema(dayRows);
   const rowCount=dayRows.filter(r=>r.kp!==null).length;
   // Distinguish «NOAA has not issued these hours yet» from a gap in the data.
   const horizon=slots?Math.max(...slots.keys()):Infinity, empty=dayRows.filter(r=>r.kp===null);
@@ -309,18 +439,16 @@
   intro.append(node('small','',w.clock+' · '+zone));
   const choices=node('div','sr-3d-choices');choices.setAttribute('role','group');choices.setAttribute('aria-label',w.choose);
   for(const day of days){
-   const s=score(rowsByDay.get(day)), choice=node('button','sr-3d-choice');
+   const choice=node('button','sr-3d-choice',dateFmt.format(dayAnchor(day)));
    choice.type='button';choice.dataset.control=day;choice.setAttribute('aria-pressed',String(day===selected));
-   choice.setAttribute('aria-label',dateFmt.format(dayAnchor(day))+' · '+w.score+' '+(s===null?w.noValue:formatScore(s)));
-   choice.append(node('span','',dateFmt.format(dayAnchor(day))),node('b','',formatScore(s)));
    choice.onclick=()=>{panel.dataset.day=day;render(panel);};
    choices.append(choice);
   }
-  const summary=node('section','sr-3d-score');
-  summary.append(node('h3','',w.score),node('strong','',formatScore(value)),node('small','',value!==null?w.method:beyond?w.horizon:w.partial));
-  if(value!==null){
-   // Name the interval that sets the score and the quietest one of the day.
-   const peak=dayRows.reduce((a,b)=>b.kp>a.kp?b:a), calm=dayRows.reduce((a,b)=>b.kp<a.kp?b:a);
+  const summary=node('section','sr-3d-activity');
+  const coverage=empty.length===0?w.coverage:beyond?w.horizon:rowCount?w.partial:w.noValue;
+  summary.append(node('h3','',w.activity),node('strong','',range?'Kp '+number.format(range.peak.kp):'—'),node('small','',coverage));
+  if(range){
+   const {peak,calm}=range;
    const span=(label,row)=>label+' '+number.format(row.kp)+' · '+localRange(row.start,row.start+SLOT);
    const extremes=node('small','',span(w.peak,peak)+(calm.kp<peak.kp?'. '+span(w.calm,calm):''));
    extremes.dataset.extremes='';
@@ -422,8 +550,14 @@
   if(loc&&Number.isFinite(loc.lat)&&Number.isFinite(loc.lon)&&loc.zone)return loc;
   return {cityId:'kyiv',lat:50.454,lon:30.524,zone:'Europe/Kyiv'};
  }
- function offsetAt(at,zone){
-  try{return new Intl.DateTimeFormat('en-GB',{timeZone:zone,timeZoneName:'shortOffset'}).formatToParts(at).find(x=>x.type==='timeZoneName')?.value||'';}catch(_){return '';}
+ function utcOffsetLabel(zone,at){
+  const wall=new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(at).reduce((o,p)=>(o[p.type]=+p.value,o),{});
+  const minutes=Math.round((Date.UTC(wall.year,wall.month-1,wall.day,wall.hour,wall.minute)-Math.floor(+at/60000)*60000)/60000);
+  const h=Math.trunc(Math.abs(minutes)/60),m=Math.abs(minutes)%60;
+  return 'UTC'+(minutes<0?'−':'+')+h+(m?':'+String(m).padStart(2,'0'):'');
+ }
+ function offsetAt(formatter,at){
+  try{return formatter.formatToParts(at).find(x=>x.type==='timeZoneName')?.value||'';}catch(_){return '';}
  }
  function civilBounds(ds,zone){
   const key=d=>root.NRCivilTime.dayKey(d,zone), noon=Date.parse(ds+'T12:00:00Z');
@@ -445,9 +579,15 @@
   const q=safe(()=>A.SearchMoonQuarter(from));if(q)add(q.time,w.quarter[q.quarter]);
   return out.sort((a,b)=>a.at-b.at);
  }
- async function stripKp(){
-  const reading=await archived();
-  return {stale:Date.now()-reading.at>6*3600000||reading.validThrough<Date.now(),at:reading.at,slots:reading.slots};
+ async function stripKp(handoff){
+  const reading=handoff||await archived();
+  const now=Date.now(),stale=now-reading.at>6*3600000||reading.validThrough<now;
+  let state='stale';
+  if(!stale){
+   try{state=nextHourlySlots(reading,now).forecast_coverage.status==='complete'?'verified':'partial';}
+   catch(error){if(error.message!=='missing')throw error;state='empty';}
+  }
+  return {stale,sourceState:state,at:reading.at,slots:reading.slots,issue:archiveIssues.get(reading)};
  }
  // D1: a private worker. SRDayLineAsync keeps one job and rejects the previous one with SUPERSEDED,
  // so sharing it would let this strip and «Лінія дня» cancel each other.
@@ -475,6 +615,8 @@
  }
  async function stripPanchanga(ds,loc){
   const input={date:ds,lat:loc.lat,lon:loc.lon,zone:loc.zone,includeCivil:true};
+  const existing=await root.SRDayLineAsync?.existingCivil?.(input);
+  if(existing)return existing;
   const result=await stripCompute(input);
   if(result?.civil?.status!=='available')throw Error('PANCHANGA_UNAVAILABLE');
   return result.civil;
@@ -554,18 +696,77 @@
  const NATAL_COPY={uk:{you:'Для тебе',tara:'Тара',from:'з {t}'},en:{you:'For you',tara:'Tara',from:'from {t}'},es:{you:'Para ti',tara:'Tara',from:'desde las {t}'},fr:{you:'Pour vous',tara:'Tara',from:'dès {t}'}};
  let natalRev=0;
  root.addEventListener?.('nr:natal',()=>{natalRev++;for(const h of root.document?.querySelectorAll('[data-strip-ds]')||[])if(!h.hidden&&h.isConnected)mountDayStrip(h,h.dataset.stripDs,true);});
+ function keepHourlyHeadingVisible(panel){
+  const route=panel.closest('.nr-route');
+  const title=panel.firstElementChild,button=title.nextElementSibling;
+  const listeners=new AbortController();
+  const options={capture:true,passive:true,signal:listeners.signal};
+  let frame=0;
+  const stop=()=>{
+   listeners.abort();layout.disconnect();visibility.disconnect();
+   root.cancelAnimationFrame(frame);clearTimeout(timeout);
+  };
+  const place=()=>{
+   frame=0;
+   if(!panel.isConnected||panel.hidden||(route&&!route.classList.contains('active'))){stop();return;}
+   const bottom=Math.min(root.innerHeight,root.visualViewport?.height||root.innerHeight);
+   const top=title.getBoundingClientRect().top;
+   if(top<8||button.getBoundingClientRect().bottom>bottom-12)
+    panel.scrollIntoView({block:'start',behavior:'instant'});
+  };
+  const schedule=()=>{if(!frame)frame=root.requestAnimationFrame(place);};
+  const layout=new ResizeObserver(schedule);
+  for(let item=panel;item;item=item.parentElement){
+   layout.observe(item);
+   for(let sibling=item.previousElementSibling;sibling;sibling=sibling.previousElementSibling)layout.observe(sibling);
+   if(item===route||item===document.body)break;
+  }
+  const visibility=new MutationObserver(schedule);
+  visibility.observe(panel,{attributes:true,attributeFilter:['hidden']});
+  if(route)visibility.observe(route,{attributes:true,attributeFilter:['class']});
+  root.addEventListener('scroll',schedule,options);
+  for(const event of ['wheel','touchmove','pagehide'])root.addEventListener(event,stop,options);
+  root.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ','Tab'].includes(e.key))stop();},options);
+  const timeout=setTimeout(stop,60000);
+  panel.scrollIntoView({block:'start',behavior:'instant'});
+  schedule();
+ }
  function mountDayStrip(host,ds,active=true){
   if(!host)return;
   host.hidden=!active;
   if(!active||!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;
   const w=stripCopy(),loc=stripPlace(),lang=root.NRLocale?.language||'uk',locale=root.NRLocale?.locale||'uk-UA';
   const key=[ds,loc.lat,loc.lon,loc.zone,lang,natalRev].join('|');host.dataset.stripDs=ds;
+  const destination=host.closest('#nrRoute-forecast');
+  const handoff=stripHandoffs.get(destination);
+  const verified=handoff?.verified&&performance.now()-handoff.received<15000?handoff.verified:null;
+  const sameIssue=verified&&archiveIssues.get(verified)===stripIssues.get(host)
+   &&Date.now()-verified.at<=6*3600000&&verified.validThrough>=Date.now();
   const age=Date.now()-Number(host.dataset.stripAt||0);
-  if(host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000)))return;
+  if((!handoff||sameIssue)&&host.dataset.stripKey===key&&((host.dataset.stripState==='ready'&&age<5*60000)||(host.dataset.stripState==='loading'&&age<30000))){
+   stripHandoffs.delete(destination);
+   return;
+  }
+  const gesture=stripGestures.get(host);
+  if(gesture){
+   gesture.remount=()=>mountDayStrip(host,ds,true);
+   return;
+  }
+  stripHandoffs.delete(destination);
+  const previousList=host.querySelector(':scope > ol.sr-ds-list');
+  const previousFocus=previousList?.contains(document.activeElement)?document.activeElement:null;
+  const previousPast=previousList?.querySelector('.sr-ds-past details');
+  let handover=previousList?{focus:previousFocus,past:previousPast}:null;
+  root.dispatchEvent(new Event('sr:prepare-live-sky'));
   host.dataset.stripKey=key;host.dataset.stripState='loading';host.dataset.stripAt=String(Date.now());
   const request=Symbol();host.stripRequest=request;
   const clock=new Intl.DateTimeFormat(locale,{timeZone:loc.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+  const sourceRequest=++hourlySourceRequest;
+  stripIssues.delete(host);
+  if(verified)stripIssues.set(host,archiveIssues.get(verified));
+  const kpPromise=stripKp(verified);
+  const panchPromise=stripPanchanga(ds,loc);
   const {start,end}=civilBounds(ds,loc.zone);
   const blocks=[];
   for(let s=Math.floor(start/SLOT)*SLOT;s<end;s+=SLOT)blocks.push({slot:s,from:Math.max(s,start),to:Math.min(s+SLOT,end)});
@@ -579,18 +780,64 @@
   const note=node('p','sr-ds-note',w.note);
   host.replaceChildren(title,list,where,kpState,lead,note);
   const p=plainCopy();
-  const partOf=at=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:loc.zone,hour:'2-digit',hourCycle:'h23'}).format(at));return p.parts[h<6?0:h<12?1:h<18?2:3];};
+  const hourFormat=new Intl.DateTimeFormat('en-GB',{timeZone:loc.zone,hour:'2-digit',hourCycle:'h23'});
+  const partOf=at=>{const h=Number(hourFormat.format(at));return p.parts[h<6?0:h<12?1:h<18?2:3];};
   const isToday=root.NRCivilTime.dayKey(Date.now(),loc.zone)===ds;
   const dayWord=isToday?p.today:new Intl.DateTimeFormat(locale,{timeZone:loc.zone,day:'numeric',month:'long'}).format(start+DAY/2);
   const span=b=>clock.format(b.from)+'–'+(b.to===end?'24:00':clock.format(b.to));
   const summary=node('section','sr-ds-summary');
-  host.insertBefore(summary,list);
+  const style=getComputedStyle(document.documentElement);
+  const largeText=parseFloat(style.fontSize)>=24 || parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+  const compactIntro=root.innerWidth<=430 && largeText;
+  if(compactIntro){
+   const disclosure=node('details','sr-ds-intro');
+   disclosure.append(node('summary','sr-ds-summary-title',p.summary),summary);
+   host.insertBefore(disclosure,list);
+  }else host.insertBefore(summary,list);
   const glossary=node('details','sr-ds-gloss');glossary.append(node('summary','',p.glossTitle));
   const dl=node('dl');for(const [term,text] of p.gloss){dl.append(node('dt','',term),node('dd','',text));}
   glossary.append(dl,node('p','sr-ds-gloss-note',p.glossNote));
   note.after(glossary);
+  const offsetFormat=new Intl.DateTimeFormat('en-GB',{timeZone:loc.zone,timeZoneName:'shortOffset'});
+  for(const block of blocks)block.clockShift=offsetAt(offsetFormat,block.from)!==offsetAt(offsetFormat,block.to-1);
   const skyNotes=blocks.map(b=>root.NRForecastDayTimeline?.skyNotes(loc,(b.from+b.to)/2)||[]);
   const light=blocks.map(b=>sunLight(loc,(b.from+b.to)/2));
+  list.addEventListener('pointerdown',event=>{
+   const button=event.target.closest('[data-strip-sky]');
+   if(!event.isPrimary||event.button!==0||!button)return;
+   if(stripGestures.has(host))return;
+   const listeners=new AbortController(),gesture={};
+   let releaseTimer;
+   const route=host.closest('.nr-route');
+   const active=()=>host.isConnected&&!host.hidden&&(!route||route.classList.contains('active'));
+   const observeRoute=new MutationObserver(()=>{if(!active())finish();});
+   const finish=()=>{
+    listeners.abort();observeRoute.disconnect();clearTimeout(releaseTimer);
+    if(stripGestures.get(host)!==gesture)return;
+    stripGestures.delete(host);
+    if(gesture.remount&&active())gesture.remount();
+    else if(gesture.dirty)updateRows();
+   };
+   stripGestures.set(host,gesture);
+   if(route)observeRoute.observe(route,{attributes:true,attributeFilter:['class']});
+   observeRoute.observe(host,{attributes:true,attributeFilter:['hidden']});
+   const end=e=>{
+    if(e.pointerId!==event.pointerId)return;
+    if(e.type==='pointercancel'||!button.contains(e.target)){finish();return;}
+    // Touch compatibility clicks can arrive after the next animation frame.
+    // A release without a click must still allow the queued update to finish.
+    releaseTimer=setTimeout(finish,400);
+   };
+   const on=(target,name,fn)=>target.addEventListener(name,fn,{capture:true,signal:listeners.signal});
+   on(root,'pointerup',end);on(root,'pointercancel',end);
+   on(root,'click',e=>{
+    if(releaseTimer===undefined||!button.contains(e.target))return;
+    clearTimeout(releaseTimer);
+    releaseTimer=setTimeout(finish,0);
+   });
+   on(root,'blur',e=>{if(e.target===root)finish();});on(root,'pagehide',finish);
+   on(document,'visibilitychange',()=>{if(document.hidden)finish();});
+  });
   const draw=(kp,panch,sky)=>{
    if(host.stripRequest!==request)return;
    const now=Date.now(),rows=[],past=[];
@@ -629,12 +876,18 @@
     head.append(time);
     if(light[index])head.append(node('span','sr-ds-light',' · '+p[light[index]]));
     if(current)head.append(node('span','sr-ds-now',' · '+w.now));
-    if(offsetAt(b.from,loc.zone)!==offsetAt(b.to-1,loc.zone))head.append(node('span','sr-ds-shift',' · '+w.clockShift));
+    if(b.clockShift)head.append(node('span','sr-ds-shift',' · '+w.clockShift));
     const skyButton=node('button','sr-ds-sky-open',w.openSky);skyButton.type='button';skyButton.dataset.stripSky='';
     const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
     skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
-    skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.selectMoment?.(live?new Date().toISOString():skyButton.dataset.at);root.fp434Go?.('panch',true);});
-    head.append(skyButton);
+    // WebKit can scroll the button away between pointerdown and pointerup when it receives focus.
+    skyButton.addEventListener('mousedown',event=>{
+     if(event.button!==0)return;
+     event.preventDefault();
+     skyButton.focus({preventScroll:true});
+    });
+    skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.openMoment?.(live?new Date().toISOString():skyButton.dataset.at);});
+    if(compactIntro)time.after(skyButton);else head.append(skyButton);
     const title=node('p','sr-ds-headline',headline);
     const kpLine=node('p','sr-ds-kp');kpLine.append(node('b','',p.field+': '));
     if(kp===null)kpLine.append('…');
@@ -672,13 +925,27 @@
     if(expert.childNodes.length)item.append(expert);
     if(isToday&&b.to<=now)past.push(item);else rows.push(item);
    });
+   const focused=handover?handover.focus:(list.contains(document.activeElement)?document.activeElement:null);
+   const focusedSlot=focused?.matches('[data-strip-sky]')?focused.closest('[data-slot]').dataset.slot:null;
+   const oldPast=handover?handover.past:list.querySelector('.sr-ds-past details');
+   handover=null;
+   const focusedPastSummary=focused && focused===oldPast?.firstElementChild;
    const items=[];
+   let pastGroup;
    if(past.length){
     const wrap=node('li','sr-ds-past'),box=node('details'),inner=node('ol','sr-ds-list');
+    box.open=!!oldPast?.open;
+    pastGroup=box;
     box.append(node('summary','',fill(p.earlier,{n:past.length})),inner);inner.append(...past);wrap.append(box);items.push(wrap);
    }
    items.push(...rows);
    list.replaceChildren(...items);
+   if(focusedSlot){
+    const available=[...list.querySelectorAll('[data-slot] [data-strip-sky]')];
+    const button=available.find(el=>el.closest('[data-slot]').dataset.slot>=focusedSlot)||available.at(-1);
+    if(button && pastGroup?.contains(button))pastGroup.open=true;
+    button?.focus({preventScroll:true});
+   }else if(focusedPastSummary)(pastGroup?.firstElementChild||list.querySelector('[data-strip-sky]'))?.focus({preventScroll:true});
    const kpRows=[...past,...rows].filter(r=>r.dataset.kp!==undefined);
    const kpValues=kpRows.map(r=>Number(r.dataset.kp));
    if(kpRows.length>1&&Math.max(...kpValues)>Math.min(...kpValues)){const top=Math.max(...kpValues);for(const r of kpRows)if(Number(r.dataset.kp)===top){r.classList.add('is-peak');r.querySelector('.sr-ds-kp').append(node('span','sr-ds-peak',' · '+(partial?p.knownPeak:w.peak)));}}
@@ -704,10 +971,14 @@
     const li=node('li');li.append(node('b','',k+': '),v);lines.append(li);
    }
    const parts=[node('h4','sr-ds-summary-title',p.summary),node('p','sr-ds-news',news.charAt(0).toUpperCase()+news.slice(1)),lines];
-   if(!fieldText)parts.splice(2,0,kpState);
+   if(!fieldText&&compactIntro)host.querySelector('.sr-ds-intro').after(kpState);
+   else if(!fieldText)parts.splice(2,0,kpState);
    else where.after(kpState);
    if(covered.length>1){
-    const NS='http://www.w3.org/2000/svg',W=300,H=86,top=8,base=62,n=blocks.length,bw=W/n;
+    const NS='http://www.w3.org/2000/svg',W=300,top=8,base=62,n=blocks.length,bw=W/n;
+    const labelPx=.75*parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const H=base+2*labelPx;
+    const tickStride=Math.max(2,Math.ceil((3.5*labelPx+4)/bw));
     const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('class','sr-ds-chart');svg.setAttribute('role','img');
     const values=covered.map(x=>x.row.kp);svg.setAttribute('aria-label',fill(p.chartLabel,{a:number.format(Math.min(...values)),b:number.format(Math.max(...values))}));
     const el=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;svg.append(e);return e;};
@@ -718,24 +989,46 @@
      const row=kp.slots.get(b.slot),x=i*bw;
      if(light[i])el('rect',{x:x,y:base+2,width:bw,height:5,class:'sr-ds-chart-light',['data-light']:light[i]});
      if(row){const r=el('rect',{x:x+bw*.18,y:y(row.kp),width:bw*.64,height:Math.max(1.5,base-y(row.kp)),rx:2,class:'sr-ds-chart-bar',['data-tone']:kpClass(row.kp)});if(now>=b.from&&now<b.to)r.classList.add('is-now');}
-     if(i%2===0)el('text',{x:x+bw/2,y:H-4,'text-anchor':'middle',class:'sr-ds-chart-label'},clock.format(b.from));
+     if(i%tickStride===0){
+      const edge=1.65*labelPx;
+      const center=Math.max(edge,Math.min(W-edge,x+bw/2));
+      el('text',{x:center,y:H-.34*labelPx,'text-anchor':'middle',class:'sr-ds-chart-label'},clock.format(b.from));
+     }
     });
     parts.push(svg);
    }
+   if(compactIntro)parts.shift();
    summary.replaceChildren(...parts);
   };
   const sky=skyEvents(loc,start,end,w);
-  let kp=null,panch=null;
+  let kp=null,panch=null,drawnKp=kp,drawnPanch=panch;
   draw(kp,panch,sky);
-  const done=()=>{if(host.stripRequest===request&&kp!==null&&panch!==null)host.dataset.stripState='ready';};
-  stripKp().then(v=>{kp=v;},()=>{kp={error:true};}).then(()=>{draw(kp,panch,sky);done();});
+  function updateRows(){
+   if(host.stripRequest!==request||(kp===drawnKp&&panch===drawnPanch))return;
+   const gesture=stripGestures.get(host);
+   if(gesture){gesture.dirty=true;return;}
+   // Both inputs can settle before either notification reaches this function.
+   draw(kp,panch,sky);
+   drawnKp=kp;drawnPanch=panch;
+   if(kp!==null&&panch!==null)host.dataset.stripState='ready';
+  }
+  kpPromise.then(value=>{
+   if(host.stripRequest!==request)return;
+   kp=value;
+   stripIssues.set(host,value.issue);
+   setHourlySource(sourceRequest,value.sourceState,value.at);
+  },()=>{
+   if(host.stripRequest!==request)return;
+   kp={error:true};
+   setHourlySource(sourceRequest,'unavailable');
+  }).then(updateRows);
   // D6: move the «зараз» mark and refresh the receipt state at the next block edge while the strip stays open.
   clearTimeout(host.stripTimer);
   const edge=blocks.find(b=>b.to>Date.now());
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
-  stripPanchanga(ds,loc).then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
+  panchPromise.then(v=>{panch=v;},()=>{panch={error:true};}).then(updateRows);
  }
- const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
+ const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,extrema,hourlyOutlook,archivedDayIntervals,mountHourly,mountHourlySource,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
  root.NRThreeDayForecast=api;
 })(globalThis);

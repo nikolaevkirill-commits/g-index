@@ -1877,24 +1877,24 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
 <link rel="stylesheet" href="wow_reviewed_v1.css">
 <script src="moon_phase_v1.js"></script>
 <script src="expert_start_advice_v1.js?v=1"></script>
-<script src="three_day_forecast_v1.js?v=fp577-natal-strip"></script>
+<script src="three_day_forecast_v1.js?v=fp578-source-refresh"></script>
 <script src="forecast_day_timeline_v1.js?v=fp573-day-strip"></script>
-<script src="p0_layout_v1.js?v=fp576-glass"></script>
+<script src="p0_layout_v1.js?v=fp578-calc-time"></script>
 <script src="score_semantics_v1.js"></script>
 <script src="consumer_authority_v1.js"></script>
 <link rel="stylesheet" href="consumer_overview_v1.css">
 <script src="calendar_context_v1.js"></script>
 <script src="locale_core_v1.js?v=fp569r-release" defer></script>
 <script src="preview-b17/locale_overview_v1.js?v=fp573-terms" defer></script>
-<script src="preview-b17/consumer_overview_v1.js?v=fp573-terms" defer></script>
+<script src="preview-b17/consumer_overview_v1.js?v=fp577-fast-handoff" defer></script>
 <script src="preview-b17/locale_bridge_v1.js?v=fp569r-release" defer></script>
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
-<link rel="preload" as="script" href="preview-b17/product_shell_v1.js?v=fp573-health-read">
+<link rel="preload" as="script" href="preview-b17/product_shell_v1.js?v=fp578-back-scroll-c">
 <link rel="preload" as="script" href="./onboarding_v1.js">
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
 <link rel="preload" as="script" href="./audit_copy_v1.js">
-<link rel="preload" as="script" href="./core_runtime_v1.js?v=fp572-hourly-receipt">
+<link rel="preload" as="script" href="./core_runtime_v1.js?v=fp578-receipt-zone-c">
 <link rel="stylesheet" href="preview-b17/design_candidate.css">
 <link rel="stylesheet" href="preview-b17/design_b/css/fonts.css">
 <link rel="stylesheet" href="preview-b17/design_b/integration.css?v=phone1"></head>
@@ -3666,8 +3666,7 @@ let _deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   _deferredInstall = e;
-  const bar = document.getElementById('pwaInstallBar');
-  if (bar) { bar.style.display = 'flex'; }
+  window.SRInstallBanner?.show();
 });
 
 function pwaInstall() {
@@ -3694,8 +3693,7 @@ function pwaInstallOrHelp() {
   }
 }
 function pwaDismiss() {
-  const bar = document.getElementById('pwaInstallBar');
-  if (bar) bar.style.display = 'none';
+  window.SRInstallBanner.dismiss();
 }
 
 function pwaReload() {
@@ -6182,15 +6180,15 @@ window.getEffectiveGForDate = getEffectiveGForDate;
 //      в KV і на Cron Trigger шле push через web-push (nodejs_compat).
 // ═══════════════════════════════════════════════════════════════════════════
 </script>
-<script src="./push_client_v1.js"></script>
-<script src="./core_runtime_v1.js?v=fp572-hourly-receipt"></script>
+<script src="./push_client_v1.js?v=fp577-permission"></script>
+<script src="./core_runtime_v1.js?v=fp578-receipt-zone-c"></script>
 
 <!-- PWA disabled v59fix -->
 
-<div id="pwaInstallBar" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9999;background:var(--card);border-top:1px solid #2a3b61;padding:12px 16px;align-items:center;gap:12px;font-size:13px;color: var(--text);">
-  <span style="flex:1">📲 <strong>Встановити NeboRhythm</strong> як застосунок</span>
-  <button onclick="pwaInstall()" style="background: var(--alt);color:#001026;padding:7px 14px;border-radius:8px;font-weight:700;border:none;cursor:pointer">Встановити</button>
-  <button aria-label="Закрити пропозицію встановлення" onclick="pwaDismiss()" style="background:transparent;color: var(--muted);padding:7px 10px;border-radius:8px;border:1px solid #2a3b61;cursor:pointer">✕</button>
+<div id="pwaInstallBar" style="display:none;position:fixed;bottom:var(--nr-nav-height,84px);left:0;right:0;z-index:9999;background:#101b30;border-top:1px solid #546781;padding:12px 16px;align-items:center;gap:12px;font-size:13px;color:#f5f8ff">
+  <strong data-install-title style="flex:1">Встановити SkyRhythm як застосунок</strong>
+  <button type="button" data-install-action onclick="pwaInstall()" style="background:#a6e2ff;color:#001026;padding:7px 14px;border-radius:8px;font-weight:700;border:none;cursor:pointer">Встановити</button>
+  <button type="button" data-install-close aria-label="Закрити пропозицію встановлення" onclick="pwaDismiss()" style="background:transparent;color:#f5f8ff;padding:7px 10px;border-radius:8px;border:1px solid #73849c;cursor:pointer">✕</button>
 </div>
 
 <div id="swStaleBar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:10000;background:#2a1a00;border-bottom:1px solid #e8b84b;padding:6px 16px;font-size:12px;color:#e8b84b;text-align:center;"></div>
@@ -6363,7 +6361,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="./native_reminder_v1.js"></script>
 <script defer src="./native_reminder_ui_v1.js"></script>
 <script src="dayline_i18n_v1.js"></script>
-<script id="fp435FullRedesignRouter" src="preview-b17/product_shell_v1.js?v=fp573-health-read"></script>
+<script id="fp435FullRedesignRouter" src="preview-b17/product_shell_v1.js?v=fp578-back-scroll-c"></script>
 
 <!-- ═══ ONBOARDING v65 ═══════════════════════════════════ -->
 <div id="onboardOverlay" style="display:none;position:fixed;inset:0;z-index:20000;

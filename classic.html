@@ -3,7 +3,7 @@
 <head>
 <script>window.NR_PUBLIC_BUILD=true;</script>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.nikolaev-kirill.workers.dev https://services.swpc.noaa.gov https://kp.gfz.de https://sidc.be https://www.sidc.be https://corsproxy.io https://api.allorigins.win https://api.codetabs.com https://proxy.corsfix.com https://www.gi.alaska.edu https://www.timeanddate.com https://www.vaisnavacalendar.info https://ics.calendarlabs.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.nikolaev-kirill.workers.dev https://services.swpc.noaa.gov https://api.open-meteo.com https://kp.gfz.de https://sidc.be https://www.sidc.be https://corsproxy.io https://api.allorigins.win https://api.codetabs.com https://proxy.corsfix.com https://www.gi.alaska.edu https://www.timeanddate.com https://www.vaisnavacalendar.info https://ics.calendarlabs.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'" />
 <meta http-equiv="X-Content-Type-Options" content="nosniff" />
 <meta name="referrer" content="no-referrer" />
 <meta name="text-scale" content="scale" />
@@ -1858,7 +1858,7 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
 </script>
 <!-- Formula sign convention: Expert Excel 2−Kp; dashboard raw тепер узгоджений з Excel: 2−Kp. -->
   <script src="./engine_tag_parser.js"></script>
-<style data-inline-source="p0_layout_v1.css" data-css-sha256="09d4448255d033e7a2061556f4150dcbbf2d692accc8f8b175298a1a67d69d92">
+<style data-inline-source="p0_layout_v1.css" data-css-sha256="73dc29eb5a070dc77c39814f5dd78c7bf3fd83c272d45396b345cd0b26691570">
 /* Compact navy presentation; source calculations remain in expandable detail. */
 html body #nrRoute-today .sr-p0-today .nr-o-hero{display:flex!important;flex-direction:column;align-items:stretch;gap:12px;padding:20px!important;min-height:0!important}
 html body #nrRoute-today .sr-p0-accessible-heading{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);margin:0!important}
@@ -1960,18 +1960,18 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 .sr-3d{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0;min-width:0;overflow-wrap:anywhere}
 .sr-3d h3,.sr-3d p{margin:0}
 .sr-3d small,.sr-3d-status{font-size:.84rem;line-height:1.42}
-.sr-3d-head small,.sr-3d-status,.sr-3d-score small,.sr-3d-advice small{opacity:.86}
+.sr-3d-head small,.sr-3d-status,.sr-3d-activity small,.sr-3d-advice small{opacity:.86}
 .sr-3d-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sr-3d button{min-height:44px;color:inherit;cursor:pointer}
 .sr-3d button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .sr-3d-choices button,.sr-3d-toolbar button{border:1px solid currentColor;border-radius:10px;background:transparent;font:inherit;padding:5px 8px}
 .sr-3d-choices button[aria-pressed="true"]{background:rgba(216,181,113,.16);box-shadow:inset 0 -3px #d4a658}
-.sr-3d-choices button span,.sr-3d-choices button b{display:block;font-size:.87rem;line-height:1.28}
-.sr-3d-score,.sr-3d-advice,.sr-3d-noaa{padding:10px 12px;border-radius:12px;border:1px solid rgba(143,157,190,.38);min-width:0}
-.sr-3d-score{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px}
+.sr-3d-choices button{font-size:.87rem;line-height:1.28}
+.sr-3d-activity,.sr-3d-advice,.sr-3d-noaa{padding:10px 12px;border-radius:12px;border:1px solid rgba(143,157,190,.38);min-width:0}
+.sr-3d-activity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px}
 .sr-3d h3{font-size:.96rem;line-height:1.32}
-.sr-3d-score strong{font-size:1.4rem;line-height:1}
-.sr-3d-score small{grid-column:1/-1}
+.sr-3d-activity strong{font-size:1.4rem;line-height:1}
+.sr-3d-activity small{grid-column:1/-1}
 .sr-3d-advice{border-inline-start:3px solid #c89d57}
 .sr-3d-advice p{font-size:.9rem;margin-top:3px}
 .sr-3d-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}
@@ -2061,8 +2061,87 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
  }
 }
 
+/* In a narrow viewport at large text sizes, reserve the first screen for
+   the actual verdict, the hourly action and the selected city's sky. */
+@media (max-width: 375px) {
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav {
+  display:flex!important; flex-wrap:wrap; justify-content:center;
+  gap:0!important; height:auto!important; padding:0 2px env(safe-area-inset-bottom)!important;
+ }
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > button {
+  flex:1 1 auto!important; width:max-content!important; max-width:100%!important;
+  min-width:44px!important; min-height:44px!important; padding:1px 5px!important; line-height:1.5!important;
+  white-space:nowrap!important; overflow-wrap:normal!important;
+ }
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > .nrs-navind {display:none!important}
+ html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > button svg {display:none!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header {
+  min-height:0!important; padding-block:2px!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header :is(.flex,.sub) {line-height:1.1!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .sub {
+  max-width:calc(100vw - 122px)!important; padding-right:0!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .wow-header-moon {
+  width:86px!important; right:6px!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) > header .wow-header-moon :is(span,small,b) {
+  max-width:100%!important; white-space:normal!important;
+ }
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #mainContent,
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today {padding-top:0!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today [data-app-today] {margin-top:0!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell #nrRoute-today .nr-dc-head strong {line-height:1.1!important}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text]) #fp434Shell [data-day-context] {
+  margin:0!important; padding:2px 4px!important; line-height:1.1!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:3px!important; padding:4px!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > .nr-o-verdict {
+  grid-area:1/1/2/-1!important; display:grid!important; grid-template-columns:68px minmax(0,1fr) minmax(0,1fr)!important;
+  align-items:center!important; column-gap:4px!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > .nr-o-verdict h3 {
+  overflow-wrap:break-word!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) [data-hourly-toggle] {
+  width:100%!important; max-width:none!important; min-width:0!important;
+  padding:3px!important; line-height:1.13!important; overflow-wrap:normal!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-reference-title] {grid-area:5/1/6/2!important}
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-today-forecast] {grid-area:5/2/6/3!important}
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-day-verdict] {
+  display:flex!important; flex-direction:column; gap:3px;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > [data-day-verdict] > p {
+  margin:0; line-height:1.1; word-break:normal; hyphens:auto;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) .nr-dv-tone {order:1}
+ #nrRoute-today .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) [data-hourly-toggle] [data-hourly-label] {display:none}
+ #nrRoute-today .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) [data-hourly-toggle] [data-hourly-label-compact] {display:inline!important}
+ /* The neutral heading already communicates this tone. Keep any practical advice. */
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])):has(>.nr-o-verdict [data-score-tone=neutral]) > [data-day-verdict] > .nr-dv-tone,
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])):has(>.nr-o-verdict [data-score-tone=neutral]) > [data-day-verdict]:has(>.nr-dv-tone:only-child) {display:none!important}
+}
+#nrRoute-today [data-p0-source]:has([data-hourly-source]){display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.15em;text-align:start}
+#nrRoute-today [data-p0-source] [data-hourly-source]{display:block;font-size:.85em;line-height:1.25;font-weight:normal;white-space:normal}
+
+/* FP579: cloud cover under the first-screen sky event (opt-in, Open-Meteo). */
+.sr-p0-sky-preview [data-sky-cloud] { display: block; padding: 2px 1px 0; font: 500 .74rem/1.3 system-ui; opacity: .9; overflow-wrap: anywhere; }
+.sr-p0-sky-preview [data-sky-cloud][hidden] { display: none; }
+.sr-p0-sky-preview [data-sky-cloud] button { min-height: 44px; display: block; width: 100%; padding: 4px 1px; font: 600 .76rem/1.25 system-ui; text-decoration: underline; text-underline-offset: 3px; }
+.sr-p0-sky-preview [data-sky-cloud] button small { display: block; font-weight: 400; opacity: .85; text-decoration: none; }
+.sr-p0-sky-preview [data-sky-cloud] button[data-cloud-off] { display: inline-block; width: auto; min-height: 24px; min-width: 24px; padding: 2px 4px; font-weight: 500; }
+/* FP579: reminder before the selected sky moment. */
+[data-event-reminder] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+[data-event-reminder][hidden] { display: none; }
+[data-event-reminder] button { min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 .82rem/1.2 system-ui; }
+[data-event-reminder] button[aria-pressed="true"] { background: rgba(127,180,255,.18); }
+[data-event-reminder] small { flex: 1 1 12rem; font-size: .76rem; }
+
 </style>
-<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="612ef56989ffa4f46c2bb9f2c11b20b1115fe19f13182e32cfb733decbd54850">
+<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="596a3809123189de0caa8cb7f0030701f0c52fc38f3bae205aa0d78744856c23">
 /* Consolidated presentation layer. Scores and astronomy remain owned by their runtime modules. */
 :root{--sr-ui-small:.8125rem;}
 @font-face{font-family:"SR Lora";src:url(fonts_wow/lora.woff) format("woff");font-weight:400 700;font-display:swap}
@@ -2716,9 +2795,9 @@ html.wow footer>.sr-cosmos-credit{max-width:56rem;margin-inline:auto}
 html.wow body [data-kp-threshold-settings] > p{min-width:0;overflow-wrap:anywhere}
 /* FP573: «День по 3 години» у Прогноз → День */
 html body .sr-day-strip{margin:16px 0 0;padding:14px;border:1px solid rgba(160,180,210,.35);border-radius:14px;background:rgba(10,18,36,.55);color:inherit;}
-html body .sr-day-strip .sr-ds-title{margin:0 0 6px;font:700 18px/1.3 var(--w-ui,system-ui);}
+html body .sr-day-strip .sr-ds-title{margin:0 0 6px;font:700 1.125rem/1.3 var(--w-ui,system-ui);}
 html body .sr-day-strip :is(.sr-ds-lead,.sr-ds-place,.sr-ds-kpstate,.sr-ds-note){margin:0 0 6px;font-size:14px;line-height:1.5;overflow-wrap:break-word;opacity:.9;}
-html body .sr-day-strip .sr-ds-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px;}
+html body .sr-day-strip .sr-ds-list{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}
 html body .sr-day-strip .sr-ds-block{padding:10px 12px;border:1px solid rgba(160,180,210,.25);border-radius:10px;}
 html body .sr-day-strip .sr-ds-block.is-now{border-color:#ffdc75;box-shadow:inset 3px 0 0 #ffdc75;}
 html body .sr-day-strip .sr-ds-block p{margin:2px 0;font-size:14px;line-height:1.45;overflow-wrap:break-word;}
@@ -2728,15 +2807,16 @@ html body .sr-day-strip .sr-ds-change{display:block;}
 html body .sr-time-sun [data-time-open] .sr-time-next{display:block;margin-top:2px;font-size:12px;font-weight:500;line-height:1.25;opacity:.9;}
 html body .sr-time-sun [data-time-open][data-p0-next-sky]{line-height:20px!important;padding-top:3px!important;padding-bottom:3px!important;}
 html body .sr-day-strip .sr-ds-time{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
-html body .sr-day-strip .sr-ds-sky-open,html body [data-hourly-noaa] .sr-ds-shortcut{margin-left:auto;min-height:44px;padding:4px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 13px/1.2 system-ui;cursor:pointer;}
+html body .sr-day-strip .sr-ds-sky-open,html body [data-hourly-noaa] .sr-ds-shortcut{margin-left:auto;min-height:44px;padding:4px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:600 .8125rem/1.2 system-ui;cursor:pointer;}
 html body [data-hourly-noaa] .sr-ds-shortcut{display:block;margin:8px 0;}
+html body #nrRoute-today [data-hourly-noaa] button[data-hourly-day-strip],html body #nrRoute-forecast [data-hourly-noaa] button[data-hourly-day-strip]{font-size:.75rem!important;}
 html body .sr-day-strip .sr-ds-block.is-peak{border-color:#ff858d;}
 html body .sr-day-strip .sr-ds-peak{font-weight:700;}
 /* FP573b: plain-language day strip */
 html body .sr-day-strip .sr-ds-summary{margin:10px 0;padding:12px;border-radius:12px;background:rgba(255,220,117,.08);border:1px solid rgba(255,220,117,.35);}
-html body .sr-day-strip .sr-ds-summary-title{margin:0 0 4px;font:600 13px/1.3 var(--w-ui,system-ui);text-transform:uppercase;letter-spacing:.04em;opacity:.85;}
+html body .sr-day-strip .sr-ds-summary-title{margin:0 0 4px;font:600 .8125rem/1.3 var(--w-ui,system-ui);text-transform:uppercase;letter-spacing:.04em;opacity:.85;}
 html body .sr-day-strip .sr-ds-news{margin:0 0 8px;font:700 18px/1.35 var(--w-display,var(--w-ui,system-ui));overflow-wrap:break-word;}
-html body .sr-day-strip .sr-ds-summary-lines{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.45;}
+html body .sr-day-strip .sr-ds-summary-lines{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:.875rem;line-height:1.45;}
 html body .sr-day-strip .sr-ds-headline{margin:4px 0 6px!important;font:700 16px/1.35 var(--w-ui,system-ui)!important;}
 html body .sr-day-strip .sr-ds-block[data-light=day]{box-shadow:inset 4px 0 0 #ffd36b;}
 html body .sr-day-strip .sr-ds-block[data-light=twilight]{box-shadow:inset 4px 0 0 #b98cff;}
@@ -2746,7 +2826,7 @@ html body .sr-day-strip .sr-ds-storm-note{display:block;font-size:13px;opacity:.
 html body .sr-day-strip .sr-ds-expert{font-size:12px!important;opacity:.75;}
 html body .sr-day-strip .sr-ds-past>details>summary,html body .sr-day-strip .sr-ds-gloss>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;}
 html body .sr-day-strip .sr-ds-past{list-style:none;}
-html body .sr-day-strip .sr-ds-gloss dl{margin:6px 0;font-size:14px;line-height:1.5;}
+html body .sr-day-strip .sr-ds-gloss dl{margin:6px 0;font-size:.875rem;line-height:1.5;}
 html body .sr-day-strip .sr-ds-gloss dt{font-weight:700;margin-top:6px;}
 html body .sr-day-strip .sr-ds-gloss dd{margin:0;}
 html body .sr-day-strip .sr-ds-chart{display:block;width:100%;height:auto;margin-top:10px;}
@@ -2794,15 +2874,15 @@ html:not(.nr-design-motion-off) body #nrRoute-today .sr-score-intro>.nr-o-hero .
 html body #nrRoute-today [data-overview="today"] > :is(.sr-dayline,[data-space-scene],.nr-o-weather-brief,.nr-o-journey,[data-day-you],[data-p0-details],.sr-dl-close-day) :is(p,li,dd,small,figcaption,summary),
 html body #nrRoute-forecast :is(.sr-day-strip,.nr-o-horizon-list,.sr-week) :is(p,li,dd,small,figcaption,summary),
 html body #nrRoute-panch :is(p,li,dd,small,figcaption,summary){font-size:max(14px,1em)!important;line-height:1.5!important;}
-html body #nrRoute-forecast .sr-day-strip .sr-ds-chart text,html body .sr-day-strip .sr-ds-expert{font-size:12px!important;}
+html body #nrRoute-forecast .sr-day-strip .sr-ds-chart text,html body .sr-day-strip .sr-ds-expert{font-size:.75rem!important;}
 html body #fp434Shell{--nrs-soft:rgba(243,239,248,.8);}
 /* FP573: space-weather header of «Прогноз» */
-html body #nrRoute-forecast > [data-space-scene=forecast]{margin:0 0 14px;}
-html body #nrRoute-forecast > [data-space-scene=forecast] .sr-space-note{margin:0;padding-top:0;}
-@media(min-width:1024px){html body #nrRoute-forecast > [data-space-scene=forecast] :is(.sr-space-stage,.sr-space-legend){max-width:680px;margin-inline:auto;}}
-html body #nrRoute-forecast > [data-space-scene=forecast] .sr-space-stage{aspect-ratio:100 / 40;}
-html body #nrRoute-forecast > [data-space-scene=forecast] .sr-space-body{padding-top:8px;padding-bottom:6px;}
-html body #nrRoute-forecast > [data-space-scene=forecast] h3{font-size:1rem;}
+html body #nrRoute-forecast [data-space-scene=forecast]{margin:0 0 14px;}
+html body #nrRoute-forecast [data-space-scene=forecast] .sr-space-note{margin:0;padding-top:0;}
+@media(min-width:1024px){html body #nrRoute-forecast [data-space-scene=forecast] :is(.sr-space-stage,.sr-space-legend){max-width:680px;margin-inline:auto;}}
+html body #nrRoute-forecast [data-space-scene=forecast] .sr-space-stage{aspect-ratio:100 / 40;}
+html body #nrRoute-forecast [data-space-scene=forecast] .sr-space-body{padding-top:8px;padding-bottom:6px;}
+html body #nrRoute-forecast [data-space-scene=forecast] h3{font-size:1rem;}
 
 @media (max-width: 360px) {
   .nr-sl .nr-sl-top, .nr-sl .nr-sl-lights { grid-template-columns: minmax(0, 1fr); }
@@ -2876,9 +2956,9 @@ html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation
 </style>
 <script src="moon_phase_v1.js"></script>
 <script src="expert_start_advice_v1.js?v=1"></script>
-<script src="three_day_forecast_v1.js?v=fp577-natal-strip"></script>
+<script src="three_day_forecast_v1.js?v=fp578-source-refresh"></script>
 <script src="forecast_day_timeline_v1.js?v=fp573-day-strip"></script>
-<script src="p0_layout_v1.js?v=fp576-glass"></script>
+<script src="p0_layout_v1.js?v=fp578-calc-time"></script>
 <script src="score_semantics_v1.js"></script>
 <script src="consumer_authority_v1.js"></script>
 <script src="forecast_journal_v1.js"></script>
@@ -3067,16 +3147,16 @@ html body :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-o-verdict 
 <script src="calendar_context_v1.js"></script>
 <script src="locale_core_v1.js?v=fp569r-release" defer></script>
 <script src="locale_overview_v1.js?v=fp573-terms" defer></script>
-<script src="consumer_overview_v1.js?v=fp573-terms" defer></script>
+<script src="consumer_overview_v1.js?v=fp577-fast-handoff" defer></script>
 <script src="locale_bridge_v1.js?v=fp569r-release" defer></script>
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
-<link rel="preload" as="script" href="./product_shell_v1.js?v=fp573-health-read">
+<link rel="preload" as="script" href="./product_shell_v1.js?v=fp578-back-scroll-c">
 <link rel="preload" as="script" href="./onboarding_v1.js">
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
 <link rel="preload" as="script" href="./audit_copy_v1.js">
-<link rel="preload" as="script" href="./core_runtime_v1.js?v=fp572-hourly-receipt">
-<style data-inline-source="nocturne_v1.css" data-css-sha256="ba4c8b803bd55178913cd65c88d44b61c669bb72dfb51f988316b4a2a2e978ab">
+<link rel="preload" as="script" href="./core_runtime_v1.js?v=fp578-receipt-zone-c">
+<style data-inline-source="nocturne_v1.css" data-css-sha256="61d45b5027c809f79a0072beb9589386aba61e72341b1fd473efe174f1404f03">
 :root{--sr-page:#0c1220;--sr-panel:#131d30;--sr-raised:#19243a;--sr-nav:#111a2b;--sr-hero-start:#1c2b45;--sr-hero-end:#151e32;--sr-accent:#f0cc87;--sr-text:#f3efe6;--sr-muted:#c4cede;--sr-line:#465169;--sr-input:#101a2c;--sr-negative:#ff9fa6;}
 /* Nocturne presentation. Forecast and authority logic remain in their existing modules. */
 :is(#nrRoute-forecast,#nrRoute-calendar) .nr-overview .nr-o-route-tools{background:var(--sr-panel)!important;border:1px solid var(--sr-line)!important;border-radius:16px;padding:20px!important;margin:20px 0!important}
@@ -3110,6 +3190,7 @@ body.fp434-app>header {background:var(--sr-page)!important;border-bottom:1px sol
 :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview .nr-o-verdict h3 {font-size:20px!important;line-height:1.35!important;max-width:20em}
 :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview .nr-o-scale {font-size:14px!important;color:var(--sr-muted)!important;max-width:55em!important;margin:16px 0 0!important}
 :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview button {background:var(--sr-raised)!important;color:var(--sr-text)!important;border-color:#586780!important;border-radius:12px!important;min-height:48px!important;white-space:normal!important;font-size:15px!important;line-height:1.45!important}
+:is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview :is(button[data-hourly-toggle],button.sr-ds-sky-open) {font-size:.9375rem!important}
 :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview button[aria-pressed=true] {background:var(--sr-accent)!important;color:#152039!important;border-color:var(--sr-accent)!important}
 :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview .nr-o-journey {gap:12px;margin:20px 0!important}
 :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-overview .nr-o-journey button {padding:18px!important}
@@ -4978,8 +5059,7 @@ let _deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   _deferredInstall = e;
-  const bar = document.getElementById('pwaInstallBar');
-  if (bar) { bar.style.display = 'flex'; }
+  window.SRInstallBanner?.show();
 });
 
 function pwaInstall() {
@@ -5006,8 +5086,7 @@ function pwaInstallOrHelp() {
   }
 }
 function pwaDismiss() {
-  const bar = document.getElementById('pwaInstallBar');
-  if (bar) bar.style.display = 'none';
+  window.SRInstallBanner.dismiss();
 }
 
 function pwaReload() {
@@ -7494,15 +7573,15 @@ window.getEffectiveGForDate = getEffectiveGForDate;
 //      в KV і на Cron Trigger шле push через web-push (nodejs_compat).
 // ═══════════════════════════════════════════════════════════════════════════
 </script>
-<script src="./push_client_v1.js"></script>
-<script src="./core_runtime_v1.js?v=fp572-hourly-receipt"></script>
+<script src="./push_client_v1.js?v=fp577-permission"></script>
+<script src="./core_runtime_v1.js?v=fp578-receipt-zone-c"></script>
 
 <!-- PWA disabled v59fix -->
 
-<div id="pwaInstallBar" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9999;background:var(--card);border-top:1px solid #2a3b61;padding:12px 16px;align-items:center;gap:12px;font-size:13px;color: var(--text);">
-  <span style="flex:1">📲 <strong>Встановити SkyRhythm</strong> як застосунок</span>
-  <button onclick="pwaInstall()" style="background: var(--alt);color:#001026;padding:7px 14px;border-radius:8px;font-weight:700;border:none;cursor:pointer">Встановити</button>
-  <button aria-label="Закрити пропозицію встановлення" onclick="pwaDismiss()" style="background:transparent;color: var(--muted);padding:7px 10px;border-radius:8px;border:1px solid #2a3b61;cursor:pointer">✕</button>
+<div id="pwaInstallBar" style="display:none;position:fixed;bottom:var(--nr-nav-height,84px);left:0;right:0;z-index:9999;background:#101b30;border-top:1px solid #546781;padding:12px 16px;align-items:center;gap:12px;font-size:13px;color:#f5f8ff">
+  <strong data-install-title style="flex:1">Встановити SkyRhythm як застосунок</strong>
+  <button type="button" data-install-action onclick="pwaInstall()" style="background:#a6e2ff;color:#001026;padding:7px 14px;border-radius:8px;font-weight:700;border:none;cursor:pointer">Встановити</button>
+  <button type="button" data-install-close aria-label="Закрити пропозицію встановлення" onclick="pwaDismiss()" style="background:transparent;color:#f5f8ff;padding:7px 10px;border-radius:8px;border:1px solid #73849c;cursor:pointer">✕</button>
 </div>
 
 <div id="swStaleBar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:10000;background:#2a1a00;border-bottom:1px solid #e8b84b;padding:6px 16px;font-size:12px;color:#e8b84b;text-align:center;"></div>
@@ -7674,7 +7753,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="./plan_calendar_v1.js"></script>
 <script src="./native_reminder_v1.js"></script>
 <script defer src="./native_reminder_ui_v1.js"></script>
-<script id="fp435FullRedesignRouter" src="./product_shell_v1.js?v=fp573-health-read"></script>
+<script id="fp435FullRedesignRouter" src="./product_shell_v1.js?v=fp578-back-scroll-c"></script>
 
 <!-- ═══ ONBOARDING v65 ═══════════════════════════════════ -->
 <div id="onboardOverlay" style="display:none;position:fixed;inset:0;z-index:20000;
@@ -8304,7 +8383,7 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 <script src="dayline_adapter_v1.js?v=fp572-lunar"></script>
 <script src="dayline_async_v1.js?v=fp573-offline"></script>
 <script src="transition_runtime_v1.js"></script>
-<script src="transition_client_v1.js"></script>
+<script src="transition_client_v1.js?v=fp577-permission"></script>
 <script src="dayline_view_v1.js?v=fp573-names"></script>
 <script src="personal_dayline_model.js?v=fp572-natal" defer></script>
 <script src="natal_sky_v1.js?v=fp577-snapshot" defer></script>
@@ -8316,7 +8395,9 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 <script src="day_context_v1.js?v=mobile-clarity1" defer></script>
 <script src="moon_month_v1.js?v=fp569h-p8" defer></script>
 <script src="kp_threshold_v1.js?v=fp569f-global" defer></script>
-<script src="sky_time_v1.js?v=fp577-map" defer></script>
-<script src="sky_live_loader_v1.js?v=fp569r-cosmos" defer></script>
+<script src="cloud_cover_v1.js?v=fp579-cloud-optin" defer></script>
+<script src="sky_time_v1.js?v=fp579-cloud" defer></script>
+<script src="event_reminder_v1.js?v=fp579-reminders-android-https" defer></script>
+<script src="sky_live_loader_v1.js?v=fp579-look" defer></script>
 </body>
 </html>

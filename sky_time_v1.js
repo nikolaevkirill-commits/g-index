@@ -52,6 +52,8 @@ const copy={
  moonsetEvent:['Захід Місяця','Moonset','Puesta de la Luna','Coucher de la Lune'],
  tithiEvent:['Новий місячний день','New lunar day','Nuevo día lunar','Nouveau jour lunaire'],
  nakshatraEvent:['Накшатра Місяця','Moon’s nakshatra','Nakshatra lunar','Nakshatra lunaire'],
+ planetEvent:['{p} над горизонтом','{p} above the horizon','{p} sobre el horizonte','{p} au-dessus de l’horizon'],
+ Venus:['Венера','Venus','Venus','Vénus'],Mars:['Марс','Mars','Marte','Mars'],Jupiter:['Юпітер','Jupiter','Júpiter','Jupiter'],Saturn:['Сатурн','Saturn','Saturno','Saturne'],
  unavailable:['Шлях Сонця недоступний','Sun path unavailable','Trayectoria solar no disponible','Trajectoire solaire indisponible']
 };
 const t=k=>copy[k][Math.max(0,language())];
@@ -126,6 +128,16 @@ function selectMoment(instant){
  const at=typeof instant==='string'?Date.parse(instant):NaN;
  if(!Number.isFinite(at))return false;
  stop();selected=at;notify();
+ return true;
+}
+function openMoment(instant){
+ const at=Date.parse(instant);
+ if(!Number.isFinite(at)||typeof window.fp434Go!=='function')return false;
+ const entering=!document.querySelector('#nrRoute-panch.active');
+ stop();selected=at;
+ window.fp434Go('panch',true);
+ // On entry the route observer publishes the selected clock to all views once.
+ if(!entering)notify();
  return true;
 }
 function toggle(){
@@ -222,11 +234,46 @@ function nextSkyEvent(loc,now){
    if(next?.utcMs>now)candidates.push({at:next.utcMs,kind:kind+'Event',sector:kind==='nakshatra'?next.to:null});
   }
  }
+ const planet=nextPlanetWindow(observer,now);
+ if(planet)candidates.push(planet);
  const event=candidates.sort((a,b)=>a.at-b.at)[0]||null;
  nextSkyCache={key,event,time:now,until:event?.at||now+60000};
  return event;
 }
 
+// First 10-minute step within 12 h at geometric solar altitude ≤ −6° and apparent planet altitude ≥ 10°.
+function nextPlanetWindow(observer,now){
+ const STEP=600000,END=now+12*3600000,bodies=['Venus','Jupiter','Saturn','Mars'];
+ const alt=(body,date,refraction)=>{const eq=Astronomy.Equator(body,date,observer,true,true);return Astronomy.Horizon(date,observer,eq.ra,eq.dec,refraction).altitude;};
+ for(let at=(Math.floor(now/STEP)+1)*STEP;at<=END;at+=STEP){
+  const date=new Date(at);
+  if(alt('Sun',date)>-6)continue;
+  const seen=bodies.map(body=>({body,mag:Astronomy.Illumination(body,date).mag})).filter(v=>v.mag<=1.5&&alt(v.body,date,'normal')>=10).sort((a,b)=>a.mag-b.mag);
+  if(seen.length)return {at,kind:'planetEvent',planet:seen[0].body};
+ }
+ return null;
+}
+function eventLabel(event){return event.kind==='planetEvent'?t('planetEvent').replace('{p}',t(event.planet)):t(event.kind);}
+
+function usesLargeText(){
+ const style=getComputedStyle(document.documentElement);
+ return parseFloat(style.fontSize)>=24 || parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+}
+function positionFirstSky(hero,large){
+ firstSky.toggleAttribute('data-large-text',large);
+ const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
+ if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
+}
+let skyTextFrame=0;
+const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+ if(skyTextFrame)return;
+ // Repositioning changes the observed box. Apply it outside ResizeObserver delivery.
+ skyTextFrame=requestAnimationFrame(()=>{
+  skyTextFrame=0;
+  const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
+  if(hero && !firstSky.hidden && firstSky.hasAttribute('data-large-text')!==large)positionFirstSky(hero,large);
+ });
+}):null;
 function renderFirstSky(s,orbit,x,y){
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
  if(!hero||!matchMedia('(max-width:600px)').matches){if(firstSky)firstSky.hidden=true;return;}
@@ -235,20 +282,21 @@ function renderFirstSky(s,orbit,x,y){
   firstSky.className='sr-p0-sky-preview';
   firstSky.dataset.placement='after-hero';
   firstSky.setAttribute('translate','no');
-  firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg>';
-  const button=firstSky.querySelector('button');
+  firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg><div data-sky-cloud hidden></div>';
+  skyTextObserver?.disconnect();
+  skyTextObserver?.observe(firstSky);
+  const button=firstSky.querySelector('[data-p0-next-sky]');
   button.onclick=()=>{
-   if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
+   if(!button.dataset.at)return;
+   window.SRLastSkyEvent={at:button.dataset.at,label:button.firstElementChild.textContent,body:button.dataset.body||'',loc:{...place(true)}};
+   if(selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
- const style=getComputedStyle(document.documentElement);
- const large=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
- firstSky.toggleAttribute('data-large-text',large);
- const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
- if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
+ positionFirstSky(hero,usesLargeText());
  firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
- const button=firstSky.querySelector('button'),time=button.querySelector('time');
+ const button=firstSky.querySelector('[data-p0-next-sky]'),time=button.querySelector('time');
+ const cloud=firstSky.querySelector('[data-sky-cloud]');
  const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):{at:s.at,kind:'selected'};
  const preview=firstSky.querySelector('svg');
  preview.setAttribute('aria-label',t('title'));
@@ -259,16 +307,25 @@ function renderFirstSky(s,orbit,x,y){
  button.disabled=!event;
  if(!event){
   delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');time.textContent='';
-  button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
+  button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');
+  if(cloud){cloud.hidden=true;cloud.cloudKey='';cloud.cloudToken=null;}
+  return;
  }
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
  const format=new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
  button.dataset.at=moment.toISOString();
+ button.dataset.body=event.planet||(/^(sun|evNoon)/.test(event.kind)?'Sun':/^moon/.test(event.kind)?'Moon':'');
  time.dateTime=button.dataset.at;
  time.textContent=format.format(moment);
- button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc);
+ button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:eventLabel(event))+' · '+placeLabel(s.loc);
  button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
+ const cover=window.SRCloudCover;
+ if(cloud&&cover){
+  const [lat,lon]=cover.cell(s.loc.lat,s.loc.lon);
+  const key=[button.dataset.at,lat,lon,s.zone,language(),cover.enabled()].join('|');
+  if(cloud.cloudKey!==key){cloud.cloudKey=key;cover.render(cloud,s.loc,event.at);}
+ }
 }
 
 function paintNextSky(panel,s,loc){
@@ -278,14 +335,14 @@ function paintNextSky(panel,s,loc){
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
  const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();time.textContent=timeText(next.at,s.zone);
- const glyph={sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓'}[next.kind]||'';
- const long=document.createElement('span');long.className='sr-time-next-long';long.textContent=' '+t(next.kind);
+ const glyph={sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓',planetEvent:'✦'}[next.kind]||'';
+ const long=document.createElement('span');long.className='sr-time-next-long';long.textContent=' '+eventLabel(next);
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
  const line=document.createElement('small');line.className='sr-time-next';line.append(short,time,long);
  button.append(line);
  button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);button.dataset.at=time.dateTime;
  const city=placeLabel(loc);
- button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
+ button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+eventLabel(next)+' · '+city);
 }
 function renderToday(s){
  const loc=place(true), panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
@@ -364,7 +421,7 @@ function sync(){
  if(!document.hidden)notify();
 }
 // FP569k: live() exported so other views (Лінія дня) can return the one shared clock to «now».
-window.SRSkyTime=Object.freeze({live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment,openMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
@@ -496,7 +553,12 @@ function state(){
  for(const b of BODIES){try{const lon=norm(L.bodyLongitude(at,b));const later=norm(L.bodyLongitude(at+6*3600000,b));let d=later-lon;if(d>180)d-=360;if(d<-180)d+=360;out.push({body:b,lon,retro:b!=='Sun'&&b!=='Moon'&&d<0});}catch(_){return null;}}
  return {at,bodies:out};
 }
-const view={yaw:-90,raf:0,last:0,state:null,host:null};
+const view={yaw:-90,raf:0,last:0,state:null,host:null,visible:!window.IntersectionObserver};
+const orbitObserver=window.IntersectionObserver&&new IntersectionObserver(([entry])=>{
+ view.visible=entry.isIntersecting;
+ if(view.visible&&view.state)animate(entry.target);
+ else cancelAnimationFrame(view.raf);
+},{rootMargin:'128px'});
 function draw(canvas,s,t){
  const r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),Wd=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
  if(canvas.width!==Wd*dpr||canvas.height!==H*dpr){canvas.width=Wd*dpr;canvas.height=H*dpr;}
@@ -549,6 +611,7 @@ function render(host){
 }
 function animate(host){
  cancelAnimationFrame(view.raf);
+ if(!view.visible||document.hidden)return;
  const canvas=host.querySelector('canvas'),still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
  const frame=t=>{if(!host.isConnected||host.hidden||document.hidden)return;if(!view.last)view.last=t;const dt=t-view.last;
   if(still||dt>=50){if(!still)view.yaw=(view.yaw+dt*0.004)%360;view.last=t;draw(canvas,view.state,t);}
@@ -561,7 +624,7 @@ function mount(){
  let host=route.querySelector(':scope > [data-sky-orrery]');
  if(!host){host=document.createElement('section');host.className='nr-card sr-orrery';host.dataset.skyOrrery='';host.setAttribute('aria-labelledby','srOrreryTitle');
   host.innerHTML='<h3 id="srOrreryTitle"></h3><p class="sr-or-lead"></p><canvas role="img"></canvas><ul class="sr-or-list"></ul><p class="sr-or-note"></p>';}
- if(!host.isConnected)anchor.after(host);
+ if(!host.isConnected){anchor.after(host);orbitObserver?.observe(host);}
  render(host);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
@@ -717,7 +780,11 @@ function mount(){
  const mapTime=pick.now?Date.now():pick.start+SLOT/2;
  const target=kp;if(!introAt)introAt=performance.now();
  cancelAnimationFrame(raf);
- if(!host.srSeen){host.srSeen=true;host.srVisible=false;new IntersectionObserver(e=>{host.srVisible=e[0].isIntersecting;if(host.srVisible)soon();}).observe(canvas);}
+ if(!host.srSeen){
+  host.srSeen=true;host.srVisible=false;
+  new IntersectionObserver(e=>{host.srVisible=e[0].isIntersecting;if(host.srVisible)soon();}).observe(canvas);
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>{if(host.srVisible)soon();}).observe(canvas);
+ }
  let lastPaint=0;
  const frame=now=>{raf=0;if(!host.isConnected||!route.classList.contains('active')||document.hidden||!host.srVisible)return;
   if(now-lastPaint<45){raf=requestAnimationFrame(frame);return;}lastPaint=now;

@@ -21,7 +21,8 @@ try{for(const lang of ['uk','en']){
  const uk=lang==='uk';
  assert.match(w.text,uk?/Можлива магнітна буря · G1 · 10.*UTC/:/Possible magnetic storm · G1 · 10.*UTC/);n++;
  assert.match(w.text,uk?/Геомагнітної бурі не спостерігається/:/No geomagnetic storm observed/);n++;
- assert.match(w.text,uk?/оновлено 10:30 · Київ/:/updated 10:30 · Kyiv/);n++;
+ assert.match(w.text,uk?/стан на 9.*10:30 · Київ/:/conditions at 9.*10:30 · Kyiv/);n++;
+ assert.match(w.text,uk?/Дати прогнозу · 9.*11.*UTC/:/Forecast dates · 9.*11.*UTC/);n++;
  assert.doesNotMatch(w.text,/\bS0\b|\bR0\b|завтра|tomorrow/);n++;
  assert.equal(w.fc,1);assert.match(w.fcText,uk?/G1 · прогноз/:/G1 · forecast/);n+=2;
 
@@ -175,8 +176,29 @@ try{for(const lang of ['uk','en']){
     assert.equal(await dlg.locator('.sr-dl-group-item').count(),count);
     await p.clock.fastForward(65000);
    }
-   await dlg.getByRole('button',{name:uk?'Закрити':'Close',exact:true}).tap();
+   // Rebuild the track while its dialog is open. Wait for both layouts so
+   // the closing tap always observes a replacement marker at the original width.
+   for(const nextWidth of [width+1,width]){
+    const previousMarker=await marker.elementHandle();
+    try{
+     await p.setViewportSize({width:nextWidth,height:844});
+     await p.waitForFunction(el=>!el.isConnected,previousMarker);
+    }finally{await previousMarker.dispose();}
+   }
+   const close=dlg.getByRole('button',{name:uk?'Закрити':'Close',exact:true});
+   // A later Playwright poll cannot distinguish immediate from delayed focus.
+   await close.evaluate(button=>button.addEventListener('click',()=>{
+    button.dataset.focusAtClose=document.activeElement?.querySelector('time')?.dateTime||'';
+   },{once:true}));
+   const closingButton=await close.elementHandle();
+   try{
+    await close.tap();
+    assert.equal(await closingButton.evaluate(button=>button.dataset.focusAtClose),time,
+     'focus at end of closing tap after track redraw');
+   }finally{await closingButton.dispose();}
    await dlg.waitFor({state:'hidden'});
+   // A routine overview refresh can run immediately after the closing tap.
+   await p.evaluate(()=>NRConsumerOverview.update(null,'today'));
    await p.waitForFunction(t=>document.activeElement?.querySelector('time')?.dateTime===t,time);
   }
   assert.deepEqual(explained,allEvents,'every calendar transition appears in order exactly once');

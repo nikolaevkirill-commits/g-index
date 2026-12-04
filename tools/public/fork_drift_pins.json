@@ -1,7 +1,7 @@
 {
  "preview-v4/product_shell_v1.js#buildShell": {
-  "pair": "f47ba1583f0aedb7:71c5dbbd0d219045",
-  "reason": "design-specific shell markup per entry (pre-existing at 19189e5); nav Today В· Sky В· Forecast В· Calendar В· More applied to all three (02.11.2026); preview-v4 (main index.html since 02.11.2026) adds a More card linking to classic.html | FP569j: same birth-date sentence change applied to root and fork (reviewed 09.11) + Claude 13.11 FP571: personal day line card in More",
+  "pair": "f47ba1583f0aedb7:de9a7e13430da027",
+  "reason": "design-specific shell markup per entry (pre-existing at 19189e5); nav Today В· Sky В· Forecast В· Calendar В· More applied to all three (02.11.2026); preview-v4 (main index.html since 02.11.2026) adds a More card linking to classic.html | FP569j: same birth-date sentence change applied to root and fork (reviewed 09.11) + Claude 13.11 FP571: personal day line card in More | The main entry mounts consumer routes before the historical engine and waits to enable legacy forms.",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#cancelConsumerRetry": {
@@ -15,13 +15,13 @@
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#loadConsumerForecast": {
-  "pair": "174748ce345836c1:041367938ff3e8f7",
+  "pair": "2eb86b04c30e082c:e85b8bb51cbd246f",
   "reason": "v4 retry state / b17 __nrConsumerLoadState; feed, expertModels, stamp, journal and consumer-ready event aligned with index (audit FP549)",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#renderPanchGuide": {
-  "pair": "dc9ff4192eb840b2:9597c3516860466b",
-  "reason": "cards/timeline/until-line aligned with index (audit FP549); remaining: v4 weekday helper, countdown hint placement, heading aria-level",
+  "pair": "7f41db9f8275cef4:e15dd5b7fbc7b95f",
+  "reason": "cards/timeline/until-line aligned with index (audit FP549); remaining: v4 weekday helper, countdown hint placement, heading aria-level | Main entry initializes this legacy guide after its HTML escaping function has loaded.",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#renderDataTruthGate": {
@@ -30,8 +30,8 @@
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#renderCompetitiveCover": {
-  "pair": "9dc9217c1349c04f:50713ccb12103319",
-  "reason": "v4 design candidate (pre-existing)",
+  "pair": "9dc9217c1349c04f:5b83aee5f8c02fc2",
+  "reason": "v4 design candidate (pre-existing) | Main entry defers the historical cover to its original engine.",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#init": {
@@ -50,7 +50,7 @@
   "since": "19189e5"
  },
  "preview-b17/product_shell_v1.js#loadConsumerForecast": {
-  "pair": "174748ce345836c1:37b7466c934d1a1d",
+  "pair": "2eb86b04c30e082c:fee5dfbda5f01680",
   "reason": "v4 retry state / b17 __nrConsumerLoadState; feed, expertModels, stamp, journal and consumer-ready event aligned with index (audit FP549)",
   "since": "19189e5"
  },
@@ -60,7 +60,7 @@
   "since": "19189e5"
  },
  "preview-b17/product_shell_v1.js#renderPanchGuide": {
-  "pair": "dc9ff4192eb840b2:0b65fbfdb5fd53f8",
+  "pair": "7f41db9f8275cef4:5e1f96de23de9c60",
   "reason": "cards/timeline/until-line aligned with index (audit FP549); remaining: v4 weekday helper, countdown hint placement, heading aria-level",
   "since": "19189e5"
  },
@@ -75,8 +75,8 @@
   "since": "19189e5"
  },
  "preview-v4/consumer_overview_v1.js#renderWeatherBrief": {
-  "pair": "b57f9597d8c4ccc8:703558eaf68f5faf",
-  "reason": "fork NOAA brief presentation (pre-existing; v4 placement marker added in audit) | FP569m: plain NOAA-unavailable wording and renamed Forecast buttons in the main design (reviewed 09.11)",
+  "pair": "b57f9597d8c4ccc8:a952acfaf8fb89a7",
+  "reason": "Main design presents observation date and time in Kyiv and actual covered forecast dates in UTC. Classic and B17 retain compact UTC-only alert summaries. Reviewed with the 12 city/language cases.",
   "since": "19189e5"
  },
  "preview-v4/consumer_overview_v1.js#renderFeedback": {
@@ -147,5 +147,30 @@
   "pair": "eb1eed9fec61d3b4:c4e3cb09dc0c99f5",
   "reason": "FP569m: plain NOAA-unavailable wording in the main design (reviewed 09.11)",
   "since": "FP569m"
+ },
+ "preview-v4/product_shell_v1.js#enhanceFunctionalRoutes": {
+  "pair": "c1d236e1ca56a47c:504c811ef9256578",
+  "reason": "Main entry restores historical forms after their dependencies are available.",
+  "since": "54da257"
+ },
+ "preview-v4/product_shell_v1.js#expertDecisionForDate": {
+  "pair": "d5aa1d10b9d9f919:bfa79c1b0aef59ff",
+  "reason": "Main entry can inspect an absent legacy row before its numeric parser is loaded. Only verified rows are parsed.",
+  "since": "54da257"
+ },
+ "preview-v4/product_shell_v1.js#requestProductRender": {
+  "pair": "838a9ba511697702:3b79531d2afb184e",
+  "reason": "Legacy panel renders in the main entry start after the engine and are requested on its load.",
+  "since": "54da257"
+ },
+ "preview-v4/product_shell_v1.js#resolveDateLayers": {
+  "pair": "39ad4a99a670b95b:5940f6e3f9a1a927",
+  "reason": "Main entry represents a missing historical value as NaN before the numeric parser is loaded.",
+  "since": "54da257"
+ },
+ "preview-v4/product_shell_v1.js#showCategory": {
+  "pair": "7abc45bfeac744f3:5ca2ad6b3a125555",
+  "reason": "Main entry restores a saved category after its HTML escaping function is available.",
+  "since": "54da257"
  }
 }

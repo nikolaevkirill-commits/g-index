@@ -40,21 +40,45 @@ module.exports = async function verifyPolarMap(browser, base) {
   await p.goto(base+'/index.html?channel=play#panch',{waitUntil:'domcontentloaded'});
   const card=p.locator('[data-kp-pulse]'), canvas=card.locator('canvas'), bars=card.locator('.sr-pu-bars button');
   await p.waitForFunction(()=>document.querySelector('[data-kp-pulse]')?.dataset.tone==='unsettled');
+  // The section can change height as content-visibility materializes its children.
+  async function revealMap(){
+   await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   await p.waitForFunction(()=>{
+    const host=document.querySelector('[data-kp-pulse]'), el=host?.querySelector('canvas');
+    if(!el)return false;
+    const box=el.getBoundingClientRect();
+    if(box.top>=0&&box.bottom<=innerHeight)return true;
+    el.scrollIntoView({block:'center',behavior:'instant'});
+    return false;
+   },null,{timeout:10000});
+  }
   const firstLabels=[];
   for(const [id,pole] of [['kyiv','Північний полюс'],['sao-paulo','Південний полюс'],['tokyo','Північний полюс']]){
    await p.evaluate(city=>NRLocalContext.choose(SRSkyTime.cityPresets().find(v=>v.cityId===city)),id);
-   await canvas.scrollIntoViewIfNeeded();
+   await revealMap();
    await p.waitForFunction(expected=>window.lastPolarLabel===expected,pole);
    assert.equal(await bars.count(),8);
    firstLabels.push(await bars.first().getAttribute('aria-label'));
   }
   assert.equal(new Set(firstLabels).size,3,'intervals must show city-local times');
+  const size=await canvas.evaluate(el=>el.getBoundingClientRect().width);
+  await canvas.evaluate(el=>{el.parentElement.style.width='75%';});
+  const checkMapSize=()=>p.waitForFunction(()=>{
+   const el=document.querySelector('[data-kp-pulse] canvas'), box=el.getBoundingClientRect();
+   const ratio=Math.min(2,devicePixelRatio||1);
+   return box.width>0&&el.width===Math.round(box.width*ratio)&&el.height===Math.round(box.height*ratio);
+  },null,{timeout:8000});
+  assert(await canvas.evaluate(el=>el.getBoundingClientRect().width)<size,'map layout must change without changing route or viewport');
+  await checkMapSize();
+  await canvas.evaluate(el=>{el.parentElement.style.removeProperty('width');});
+  await checkMapSize();
+  console.log('PASS polar map canvas resize with reduced motion');
   const before=await p.evaluate(()=>window.nightMaskHash);
   const choice=bars.nth(6);
   await choice.focus();await p.keyboard.press('Enter');
   await p.waitForFunction(()=>document.activeElement?.getAttribute('aria-pressed')==='true');
   assert(await choice.evaluate(el=>el===document.activeElement),'keyboard focus stays on the chosen interval');
-  await canvas.scrollIntoViewIfNeeded();
+  await revealMap();
   await p.waitForFunction(hash=>window.nightMaskHash!==hash,before);
   for(const minutes of [359,361]){
    await p.clock.setFixedTime(new Date(start+minutes*60000));

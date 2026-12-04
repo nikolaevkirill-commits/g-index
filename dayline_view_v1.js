@@ -190,7 +190,7 @@ function updateTrack(t){
   cursor.hidden=followNow;
   if(!followNow){
    const a=Date.parse(data.start),b=Date.parse(data.end);
-   cursor.style.left=(MARKER_INSET+(bar.clientWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
+   cursor.style.left=(MARKER_INSET+(trackWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
   }
  }
  for(const marker of bar.querySelectorAll('button[data-event-times]')){
@@ -201,6 +201,7 @@ function updateTrack(t){
 function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available'){q('[data-moment]').textContent='';q('figure:not([data-solar-profile])').hidden=true;return;}
  const t0=at(),mode=followNow?(inLiveDay()?w(4):timeCopy().start):timeCopy().selected;
  q('input[type=range]').setAttribute('aria-valuetext',mode+' · '+stamp(t0));
+ if(!followNow&&!trackWidth)markers();
  updateTrack(t0);
  const p=window.SkyRhythmLunar?.available?.()?window.SkyRhythmLunar.at(t0):MeeusCore.panchangaAt(t0+69184),key=({"1": "ashwini", "2": "bharani", "3": "krittika", "4": "rohini", "5": "mrigashira", "6": "ardra", "7": "punarvasu", "8": "pushya", "9": "ashlesha", "10": "magha", "11": "purvaphalguni", "12": "uttaraphalguni", "13": "hasta", "14": "chitra", "15": "swati", "16": "vishakha", "17": "anuradha", "18": "jyeshtha", "19": "mula", "20": "purvaashadha", "21": "uttaraashadha", "22": "shravana", "23": "dhanishta", "24": "water", "25": "fire", "26": "depth", "27": "nourish"})[p.nakshatra],target=key&&pref.style!=='none'&&(pref.style==='engraving'||p.nakshatra>=24)?key+'-'+pref.style:'';
  const summary=q('[data-moment]');
@@ -265,6 +266,7 @@ function renderStory(){let box=q('[data-dl-today]');if(!box){box=create('div','s
  const rows=lines.map(l=>{const r=create('div','sr-dl-row');const t=create('span','sr-dl-when',l.when);const body=create('div','sr-dl-row-body');body.append(create('b','',l.head),create('span','sr-dl-row-sub',l.sub));r.append(t,body);return r});
  box.replaceChildren(create('strong','sr-dl-today-title',['Місячний календар доби','Lunar calendar for this day'][L]),...rows,create('small','sr-dl-muted',['Традиційні групи за «Бріхат-самхітою». Бал дня розраховується окремо.','Traditional groups from the Brihat Samhita. The day score is calculated separately.'][L]));}
 const MARKER_GAP=120,MARKER_INSET=60;
+let trackWidth=0,markerLayout=null;
 const dayKey=t=>NRCivilTime.dayKey(t,pref.zone);
 const nextDay=e=>dayKey(Date.parse(e.at))!==dayKey(Date.parse(data.start));
 function markerTime(e){
@@ -285,10 +287,23 @@ function markerGroups(events,x){
  return groups.reverse();
 }
 function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]');
+ // Keep the actual buttons connected across clock ticks and repeat renders.
+ // Native dialog focus restoration and touch activation both depend on their identity.
+ if(data?.status==='available'&&markerLayout?.data===data&&markerLayout.width===trackWidth&&
+    markerLayout.lang===lang&&markerLayout.sunset===sunset&&markerLayout.zone===pref.zone&&bar.querySelector('.sr-dl-preview-cursor')){
+  const now=Date.now(),start=Date.parse(data.start),end=Date.parse(data.end),live=bar.querySelector('.sr-dl-now');
+  if(Boolean(live)===(now>=start&&now<end)){
+   if(live){live.style.left=(MARKER_INSET+(trackWidth-2*MARKER_INSET)*(now-start)/(end-start))+'px';live.setAttribute('aria-label',w(4)+' '+fmt(now));}
+   updateTrack(at());return;
+  }
+ }
+ markerLayout=null;
  const focus=bar.contains(document.activeElement)?document.activeElement.dataset.index:null;
  const dialogOrigin=bar.contains(returnFocus)?returnFocus.dataset.index:null;
  bar.replaceChildren();axis.replaceChildren();bar.style.background='';if(data?.status!=='available'){const l=q('[data-marker-legend]');if(l)l.hidden=true;return;}
- const width=bar.clientWidth;if(width<MARKER_GAP)return;
+ // Read a closed track only for an explicit time preview. Ordinary startup waits for ResizeObserver.
+ if(!trackWidth&&!followNow)trackWidth=bar.clientWidth;
+ const width=trackWidth;if(width<MARKER_GAP)return;
  const a=Date.parse(data.start),b=Date.parse(data.end),x=p=>MARKER_INSET+(width-2*MARKER_INSET)*p;
  if(sunset){const pct=x((sunset-a)/(b-a))/width*100;bar.style.background=`linear-gradient(90deg,var(--dl-day) ${pct}%,var(--dl-night) ${pct}%)`;}
  function tick(t,label,align){const s=create('span',align,`${label} ${fmt(t)}`);s.style.left=x((t-a)/(b-a))+'px';s.title=stamp(t);axis.append(s);}
@@ -323,6 +338,7 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
   if(focus!=null&&items.some(item=>String(item.i)===focus))b.focus({preventScroll:true});
   if(dialogOrigin!=null&&items.some(item=>String(item.i)===dialogOrigin))returnFocus=b;
  }
+ markerLayout={data,width,lang,sunset,zone:pref.zone};
  updateTrack(at());
 }
 function headline(){renderCivil();if(data?.status!=='available'){renderStory();q('[data-transition-mean]')?.remove();q('[data-headline]').textContent=tr('tlNoInterval');q('[data-transition-name]').textContent='';q('[data-explain]').disabled=true;q('[data-now]').disabled=true;return;}
@@ -341,7 +357,17 @@ function headline(){renderCivil();if(data?.status!=='available'){renderStory();q
  q('[data-explain]').disabled=!event;
  q('[data-now]').disabled=!inDay;q('[data-now]').title=inDay?w(5):w(30);
 }
-function openDialog(title,origin=document.activeElement){mountDialog();const wasOpen=dialog.open;if(!wasOpen)returnFocus=origin;dialog.replaceChildren();const h=create('h2','',title);h.id='sr-dl-dialog-title';dialog.append(button(w(14),()=>dialog.close()),h);if(!wasOpen)dialog.showModal();return dialog;}
+function restoreDialogFocus(){
+ if(dialog.open||!returnFocus)return;
+ const origin=returnFocus;
+ returnFocus=null;
+ if(origin.isConnected)origin.focus({preventScroll:true});
+}
+function closeDialog(){
+ dialog.close();
+ restoreDialogFocus();
+}
+function openDialog(title,origin=document.activeElement){mountDialog();const wasOpen=dialog.open;if(!wasOpen){returnFocus=origin;if(origin?.isConnected)origin.focus({preventScroll:true});}dialog.replaceChildren();const h=create('h2','',title);h.id='sr-dl-dialog-title';dialog.append(button(w(14),closeDialog),h);if(!wasOpen)dialog.showModal();return dialog;}
 const GROUP_COPY={
  uk:{title:'Переходи на позначці',primary:'Головний перехід',back:'← До всіх переходів',detail:'Деталі',meaning:{
   tithi:'Починається новий місячний день.',nakshatra:'Місяць переходить до наступної з 27 ділянок свого шляху.',
@@ -389,7 +415,7 @@ function explain(i,back){const e=data?.events[i];if(!e)return;const d=openDialog
   shareClock();
   const summary=q('[data-moment]'),explore=summary.closest('details');
   if(explore)explore.open=true;
-  returnFocus=summary;dialog.close();
+  returnFocus=summary;closeDialog();
   summary.scrollIntoView({block:'center',behavior:'instant'});
  }));
  const facts=create('section','sr-dl-fact');facts.append(create('h3','',w(8)),create('p','',(defs[lang]||defs.uk)[e.kind]),create('h3','',w(9)),create('p','',tr('pa.conv')));
@@ -470,7 +496,7 @@ function settings(origin){
    if(!window.NRLocalContext?.choose?.({cityId,lat,lon,zone,...identity})){out.textContent=w(28);return;}
    if(changed)window.dispatchEvent(new Event('sr:place-changed'));
   }
-  d.close();
+  closeDialog();
  }
  const geo=button(myPlace,()=>{
   if(locating)return;
@@ -544,8 +570,8 @@ function settings(origin){
  art.append(artSave,artStatus);art.onsubmit=e=>{e.preventDefault();artStatus.textContent=setArt(art.elements.style.value)?w(27):w(28);};
  d.append(manual,appearance,credit);
 }
-function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');dialog.setAttribute('translate','no');dialog.setAttribute('aria-labelledby','sr-dl-dialog-title');document.body.append(dialog);dialog.addEventListener('close',()=>!dialog.open&&returnFocus?.isConnected&&returnFocus.focus({preventScroll:true}));
- document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();dialog.close();}},true);
+function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');dialog.setAttribute('translate','no');dialog.setAttribute('aria-labelledby','sr-dl-dialog-title');document.body.append(dialog);dialog.addEventListener('close',restoreDialogFocus);
+ document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();closeDialog();}},true);
  dialog.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select,textarea,summary')].filter(x=>x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 }
 function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayline');node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2></h2><button type="button" data-settings></button></div><p data-place class="sr-dl-muted"></p><div class="sr-dl-story"><small data-kicker></small><p data-headline></p><p data-transition-name class="sr-dl-muted"></p><button type="button" data-explain></button></div><p data-status role="status"></p><div data-track></div><div data-axis></div><div class="sr-dl-actions"><button type="button" data-now></button><button type="button" data-share></button></div><label><span data-scrub-label></span><input type="range" min="0" max="999" value="0"></label><p data-moment tabindex="-1"></p><figure hidden><img width="720" height="480" decoding="async" loading="lazy" alt=""><figcaption><small></small><strong></strong><span></span></figcaption></figure><details data-events><summary></summary><ol></ol></details><details data-method><summary></summary><p data-artnote></p><p data-source></p><p data-convention></p></details><p data-scope class="sr-dl-muted"></p>';
@@ -561,7 +587,10 @@ function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayl
  q('[data-place]').after(loadStatus,civilSummary,periods,precise);
  root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();
  q('[data-settings]').onclick=()=>settings(q('[data-settings]'));q('[data-explain]').onclick=()=>explain(currentEvent);q('[data-share]').onclick=share;q('[data-now]').onclick=()=>{followNow=true;previewAt=null;if(!syncing)try{window.SRSkyTime?.live?.()}catch(_){}minute=nowMinute();q('input[type=range]').value=minute;moment();};
- q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(markers).observe(q('[data-track]'));
+ q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(([entry])=>{
+  const width=Math.round(entry.contentRect.width);
+  if(width>0&&width!==trackWidth){trackWidth=width;markers();}
+ }).observe(q('[data-track]'));
  const closeDay=create('div','sr-dl-close-day');closeDay.setAttribute('translate','no');closeDay.append(create('p','',w(39)),button(w(20),()=>window.NRConsumerOverview.openOutcome()));root.append(closeDay);
 }
 function syncPlace(){
@@ -607,12 +636,22 @@ function solarProfile(){
  return Array.from({length:97},(_,i)=>{const at=start+(end-start)*i/96,t=new Date(at),eq=Astronomy.Equator('Sun',t,observer,true,true),alt=Astronomy.Horizon(t,observer,eq.ra,eq.dec,null).altitude;return {at:new Date(at).toISOString(),altitude:alt};});
 }
 function renderSolar(){
- let fig=q('[data-solar-profile]');if(!fig){fig=create('figure','sr-solar-profile');fig.dataset.solarProfile='';q('[data-events] ol').before(fig);}
- fig.replaceChildren();fig.hidden=true;
- if(data?.status!=='available')return;
- try{const samples=solarProfile();if(samples.some(x=>!Number.isFinite(x.altitude)))return;
+ let fig=q('[data-solar-profile]');
+ if(!fig){
+  fig=create('figure','sr-solar-profile');fig.dataset.solarProfile='';q('[data-events] ol').before(fig);
+  new ResizeObserver(([entry])=>{
+   const width=Math.round(entry.contentRect.width);
+   if(width>0&&width!==fig._solarWidth){fig._solarWidth=width;if(fig.isConnected)renderSolar();}
+  }).observe(fig);
+ }
+ if(data?.status!=='available'){fig.hidden=true;fig._solarKey=null;return;}
+ const available=fig._solarWidth||0,compact=available>0&&available<520;
+ const key=JSON.stringify([data.start,data.end,sunset,pref.lat,pref.lon,pref.zone,lang,window.NRLocale?.locale,compact?available:600]);
+ fig.hidden=false;
+ if(fig._solarKey===key){updateSolarMoment();return;}
+ try{const samples=solarProfile();if(samples.some(x=>!Number.isFinite(x.altitude))){fig.hidden=true;return;}
  const labels={uk:['Шлях Сонця','Висота Сонця над горизонтом від сходу до наступного сходу. Пунктир показує шлях Сонця під горизонтом.','горизонт','Схід','Полудень','Захід','Схід'],en:['Sun path','Height of the Sun above the horizon from sunrise to the next sunrise. The dashed line traces the Sun below the horizon.','horizon','Sunrise','Noon','Sunset','Sunrise'],es:['Trayectoria solar','Altura del Sol sobre el horizonte desde el amanecer hasta el siguiente. La línea discontinua indica el recorrido del Sol bajo el horizonte.','horizonte','Amanecer','Mediodía','Ocaso','Amanecer'],fr:['Trajectoire solaire','Hauteur du Soleil au-dessus de l’horizon, d’un lever au lever suivant. Le pointillé indique la trajectoire du Soleil sous l’horizon.','horizon','Lever','Midi','Coucher','Lever']}[lang];
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');fig.hidden=false;const available=fig.clientWidth-parseFloat(getComputedStyle(fig).paddingLeft||0)-parseFloat(getComputedStyle(fig).paddingRight||0),compact=available>0&&available<520,W=compact?available:600,H=compact?160:120,left=32,span=compact?W-52:536,base=compact?70:52,scale=compact?.65:.42;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);Object.assign(svg.dataset,{left,span,base,scale});if(compact){svg.style.setProperty('height','160px','important');svg.style.setProperty('max-height','none','important');}svg.setAttribute('role','img');svg.setAttribute('aria-label',labels[1]);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');const W=compact?available:600,H=compact?160:120,left=32,span=compact?W-52:536,base=compact?70:52,scale=compact?.65:.42;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);Object.assign(svg.dataset,{left,span,base,scale});if(compact){svg.style.setProperty('height','160px','important');svg.style.setProperty('max-height','none','important');}svg.setAttribute('role','img');svg.setAttribute('aria-label',labels[1]);
  const add=(tag,attrs,text)=>{const e=document.createElementNS(svg.namespaceURI,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);if(text)e.textContent=text;svg.append(e);return e;};
  const x=i=>left+span*i/96,y=a=>base-a*scale;
  add('rect',{x:left,y:y(0),width:span,height:Math.max(0,H-y(0)-36),fill:'#0b1430',opacity:'.55','data-night':''});add('line',{x1:left,x2:left+span,y1:y(0),y2:y(0),stroke:'#a8bbd7',opacity:'.8','stroke-width':1.2,'data-horizon-line':''});add('text',{x:left+span,y:y(0)-5,fill:'#a8bbd7','text-anchor':'end','font-size':11},labels[2]);
@@ -626,7 +665,8 @@ function renderSolar(){
  for(const [at,word] of [[Date.parse(data.start),labels[3]],...(sunset?[[sunset,labels[5]]]:[]),[Date.parse(data.end),labels[6]]]){const f=(at-Date.parse(data.start))/(Date.parse(data.end)-Date.parse(data.start))*96,anchor=f===0?'start':f===96?'end':'middle',tx=f===0?left:f===96?left+span:x(f);add('text',{x:tx,y:compact?136:96,fill:'#a8bbd7','text-anchor':anchor,'font-size':11},(f===96?'↑ ':f===0?'↑ ':'↓ ')+word);add('text',{x:tx,y:compact?152:112,fill:'#eef3fb','text-anchor':anchor,'font-size':13,'font-weight':600},new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{hour:'2-digit',minute:'2-digit',timeZone:pref.zone}).format(new Date(at)));}
  const caption=create('figcaption','sr-solar-caption'),heading=create('span','',labels[0]),choose=button(({uk:'Обрати час',en:'Choose time',es:'Elegir hora',fr:'Choisir l’heure'})[lang],()=>{const slider=q('input[type=range]');for(let parent=slider.parentElement;parent&&parent!==node;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;slider.focus();slider.scrollIntoView({block:'center',behavior:'instant'});});choose.dataset.solarChoose='';caption.append(heading,choose);
  svg.addEventListener('click',e=>{const matrix=svg.getScreenCTM();if(!matrix)return;const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());followNow=false;minute=Math.round(Math.max(0,Math.min(999,(point.x-left)/span*1000)));q('input[type=range]').value=minute;moment();});
- fig.append(caption,svg,create('small','',labels[1]));fig.hidden=false;for(const text of svg.querySelectorAll('text'))if(compact)text.style.setProperty('font-size','13px','important');updateSolarMoment();if(!fig._solarObserver){let width=fig.clientWidth;fig._solarObserver=new ResizeObserver(()=>{const next=fig.clientWidth;if(next>0&&Math.abs(next-width)>1){width=next;requestAnimationFrame(()=>{if(fig.isConnected)renderSolar();});}});fig._solarObserver.observe(fig);}
+ fig.replaceChildren(caption,svg,create('small','',labels[1]));fig._solarKey=key;
+ for(const text of svg.querySelectorAll('text'))if(compact)text.style.setProperty('font-size','13px','important');updateSolarMoment();
  }catch(_){fig.hidden=true;}
 }
 
@@ -656,6 +696,7 @@ window.addEventListener('sr:sky-time',e=>{const s=e.detail;if(syncing||!node||!s
  if(!(s.at>=start&&s.at<end))return; // another day: the panchanga-day slider keeps its own range
  syncing=true;try{selectPreview(s.at);}finally{syncing=false}});
 function selectPreview(time){
+ if(!followNow&&previewAt===time)return;
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(!(time>=start&&time<end))return;
  followNow=false;previewAt=time;

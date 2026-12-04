@@ -1,6 +1,6 @@
 /* Presentation only. All scores remain owned by NRConsumerAuthority.resolveFinal. */
 (function(){'use strict';
-const COPY=[["Прогноз Kp", "Kp forecast", "Pronóstico Kp", "Prévision Kp"], ["На початок дня", "At the start of the day", "Al inicio del día", "Au début du jour"], ["Хронологія неба", "Sky timeline", "Cronología del cielo", "Chronologie du ciel"], ["Розраховані події", "Calculated events", "Eventos calculados", "Événements calculés"], ["Календарні дані відсутні", "Calendar data unavailable", "Datos de calendario no disponibles", "Données du calendrier indisponibles"], ["Рух тла", "Background motion", "Movimiento del fondo", "Animation du fond"],["День", "Day", "Día", "Jour"], ["Тиждень", "Week", "Semana", "Semaine"], ["27 днів", "27 days", "27 días", "27 jours"], ["Попередній місяць", "Previous month", "Mes anterior", "Mois précédent"], ["Наступний місяць", "Next month", "Mes siguiente", "Mois suivant"], ["Порівняти до трьох дат", "Compare up to three dates", "Comparar hasta tres fechas", "Comparer jusqu’à trois dates"], ["Додати обрану дату", "Add selected date", "Añadir fecha elegida", "Ajouter la date choisie"], ["Прибрати", "Remove", "Quitar", "Retirer"], ["Надані складові", "Provided components", "Componentes proporcionados", "Composantes fournies"], ["Детально: джерела, розрахунок і календар", "Details: sources, calculation and calendar", "Detalles: fuentes, cálculo y calendario", "Détails : sources, calcul et calendrier"], ["Усі події, час і традиційні образи", "All events, times and traditional imagery", "Eventos, horarios e imágenes tradicionales", "Événements, horaires et images traditionnelles"], ["Астрономія й NOAA", "Astronomy and NOAA", "Astronomía y NOAA", "Astronomie et NOAA"], ["Панчанга", "Panchanga", "Panchanga", "Panchanga"], ["Оцінка дня", "Day score", "Puntuación del día", "Note du jour"], ["Формульні дані актуальні", "Formula data are current", "Datos de la fórmula actualizados", "Données de formule à jour"], ["Формульні дані застаріли", "Formula data are stale", "Datos de la fórmula obsoletos", "Données de formule périmées"], ["Офлайн: перевірте час збережених даних", "Offline: check the saved data timestamp", "Sin conexión: compruebe la fecha de los datos guardados", "Hors ligne : vérifiez la date des données enregistrées"], ["Оновлюємо дані…", "Updating data…", "Actualizando datos…", "Mise à jour des données…"], ["Формульні дані відсутні", "Formula data are missing", "Faltan datos de la fórmula", "Données de formule absentes"], ["Не вдалося оновити дані", "Could not update data", "No se pudieron actualizar los datos", "Impossible de mettre à jour les données"], ["Спробувати ще", "Try again", "Reintentar", "Réessayer"], ["Дата · Київ", "Date · Kyiv", "Fecha · Kyiv", "Date · Kyiv"], ["Розрахована фаза Місяця", "Calculated Moon phase", "Fase lunar calculada", "Phase lunaire calculée"], ["зростає", "waxing", "creciente", "croissante"], ["росте", "waxing", "creciente", "croissante"], ["спадає", "waning", "menguante", "décroissante"], ["Місяць: освітлено", "Moon: illuminated", "Luna: iluminada", "Lune : éclairée"], ["Теми дня за календарем джерела:", "Day themes from the source calendar:", "Temas del día según el calendario fuente:", "Thèmes du jour selon le calendrier source :"], ["Перегляньте календарні теми й підстави оцінки дня.", "Explore calendar themes and the reasons for the day score.", "Consulte los temas del calendario y los motivos de la puntuación.", "Consultez les thèmes du calendrier et les raisons de la note."], ["Актуальної оцінки немає. Порожнє значення не означає нейтральний день.", "No current score. A missing value does not mean a neutral day.", "No hay puntuación actual. Un valor ausente no indica un día neutro.", "Aucune note actuelle. Une valeur absente ne signifie pas un jour neutre."], ["Джерело: експертна оцінка", "Source: expert assessment", "Fuente: valoración experta", "Source : évaluation experte"], ["Джерело: формула календаря", "Source: calendar formula", "Fuente: fórmula del calendario", "Source : formule du calendrier"], ["Оцінка недоступна", "Score unavailable", "Puntuación no disponible", "Note indisponible"], ["Експертна оцінка", "Expert assessment", "Valoración experta", "Évaluation experte"], ["Формула джерела", "Source formula", "Fórmula de la fuente", "Formule de la source"], ["▲ Позитивна · ● Нейтральна · ▼ Негативна · ○ Немає оцінки", "▲ Positive · ● Neutral · ▼ Negative · ○ No score", "▲ Positiva · ● Neutra · ▼ Negativa · ○ Sin puntuación", "▲ Positive · ● Neutre · ▼ Négative · ○ Sans note"], ["Три складові дня", "Three parts of the day", "Tres aspectos del día", "Trois aspects du jour"]];
+const COPY=[["розраховано", "calculated", "calculado", "calculé"], ["Прогноз Kp", "Kp forecast", "Pronóstico Kp", "Prévision Kp"], ["На початок дня", "At the start of the day", "Al inicio del día", "Au début du jour"], ["Хронологія неба", "Sky timeline", "Cronología del cielo", "Chronologie du ciel"], ["Розраховані події", "Calculated events", "Eventos calculados", "Événements calculés"], ["Календарні дані відсутні", "Calendar data unavailable", "Datos de calendario no disponibles", "Données du calendrier indisponibles"], ["Рух тла", "Background motion", "Movimiento del fondo", "Animation du fond"],["День", "Day", "Día", "Jour"], ["Тиждень", "Week", "Semana", "Semaine"], ["27 днів", "27 days", "27 días", "27 jours"], ["Попередній місяць", "Previous month", "Mes anterior", "Mois précédent"], ["Наступний місяць", "Next month", "Mes siguiente", "Mois suivant"], ["Порівняти до трьох дат", "Compare up to three dates", "Comparar hasta tres fechas", "Comparer jusqu’à trois dates"], ["Додати обрану дату", "Add selected date", "Añadir fecha elegida", "Ajouter la date choisie"], ["Прибрати", "Remove", "Quitar", "Retirer"], ["Надані складові", "Provided components", "Componentes proporcionados", "Composantes fournies"], ["Детально: джерела, розрахунок і календар", "Details: sources, calculation and calendar", "Detalles: fuentes, cálculo y calendario", "Détails : sources, calcul et calendrier"], ["Усі події, час і традиційні образи", "All events, times and traditional imagery", "Eventos, horarios e imágenes tradicionales", "Événements, horaires et images traditionnelles"], ["Астрономія й NOAA", "Astronomy and NOAA", "Astronomía y NOAA", "Astronomie et NOAA"], ["Панчанга", "Panchanga", "Panchanga", "Panchanga"], ["Оцінка дня", "Day score", "Puntuación del día", "Note du jour"], ["Формульні дані актуальні", "Formula data are current", "Datos de la fórmula actualizados", "Données de formule à jour"], ["Формульні дані застаріли", "Formula data are stale", "Datos de la fórmula obsoletos", "Données de formule périmées"], ["Офлайн: перевірте час збережених даних", "Offline: check the saved data timestamp", "Sin conexión: compruebe la fecha de los datos guardados", "Hors ligne : vérifiez la date des données enregistrées"], ["Оновлюємо дані…", "Updating data…", "Actualizando datos…", "Mise à jour des données…"], ["Формульні дані відсутні", "Formula data are missing", "Faltan datos de la fórmula", "Données de formule absentes"], ["Не вдалося оновити дані", "Could not update data", "No se pudieron actualizar los datos", "Impossible de mettre à jour les données"], ["Спробувати ще", "Try again", "Reintentar", "Réessayer"], ["Дата · Київ", "Date · Kyiv", "Fecha · Kyiv", "Date · Kyiv"], ["Розрахована фаза Місяця", "Calculated Moon phase", "Fase lunar calculada", "Phase lunaire calculée"], ["зростає", "waxing", "creciente", "croissante"], ["росте", "waxing", "creciente", "croissante"], ["спадає", "waning", "menguante", "décroissante"], ["Місяць: освітлено", "Moon: illuminated", "Luna: iluminada", "Lune : éclairée"], ["Теми дня за календарем джерела:", "Day themes from the source calendar:", "Temas del día según el calendario fuente:", "Thèmes du jour selon le calendrier source :"], ["Перегляньте календарні теми й підстави оцінки дня.", "Explore calendar themes and the reasons for the day score.", "Consulte los temas del calendario y los motivos de la puntuación.", "Consultez les thèmes du calendrier et les raisons de la note."], ["Актуальної оцінки немає. Порожнє значення не означає нейтральний день.", "No current score. A missing value does not mean a neutral day.", "No hay puntuación actual. Un valor ausente no indica un día neutro.", "Aucune note actuelle. Une valeur absente ne signifie pas un jour neutre."], ["Джерело: експертна оцінка", "Source: expert assessment", "Fuente: valoración experta", "Source : évaluation experte"], ["Джерело: формула календаря", "Source: calendar formula", "Fuente: fórmula del calendario", "Source : formule du calendrier"], ["Оцінка недоступна", "Score unavailable", "Puntuación no disponible", "Note indisponible"], ["Експертна оцінка", "Expert assessment", "Valoración experta", "Évaluation experte"], ["Формула джерела", "Source formula", "Fórmula de la fuente", "Formule de la source"], ["▲ Позитивна · ● Нейтральна · ▼ Негативна · ○ Немає оцінки", "▲ Positive · ● Neutral · ▼ Negative · ○ No score", "▲ Positiva · ● Neutra · ▼ Negativa · ○ Sin puntuación", "▲ Positive · ● Neutre · ▼ Négative · ○ Sans note"], ["Три складові дня", "Three parts of the day", "Tres aspectos del día", "Trois aspects du jour"]];
 // FP542 (F1): COPY is sorted once per size and results are memoised per language and locale registry version.
 let trSorted=null,trSize=-1;const trMemo=new Map();
 function tr(text){let value=String(text),lang=window.NRLocale?.language,idx={uk:0,en:1,es:2,fr:3}[lang]||0;if(!idx)return value;if(trSize!==COPY.length){trSorted=[...COPY].sort((a,b)=>b[0].length-a[0].length);trSize=COPY.length;trMemo.clear();}const key=lang+'\u0000'+(window.NRLocale?.version??0)+'\u0000'+value,hit=trMemo.get(key);if(hit!==undefined)return hit;for(const row of trSorted)value=value.split(row[0]).join(row[idx]);const out=window.NRLocale?.text(value)||value;if(trMemo.size>=4000)trMemo.clear();trMemo.set(key,out);return out;}
@@ -33,6 +33,9 @@ function renderForecastGraph(root){
   const plot=make('div','');plot.dataset.forecastScroll='';
   figure.append(make('figcaption',''),plot,make('p',''));host.before(figure);
  }
+ // Layout follows the ResizeObserver; only new data or a new locale needs a new SVG.
+ const signature=JSON.stringify([window.NRLocale?.language,window.NRLocale?.locale,points]);
+ if(figure._plotSignature===signature)return;
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');const baseWidth=360;
  svg.setAttribute('viewBox','0 0 360 225');svg.setAttribute('role','img');
  const node=(tag,attrs,text)=>{const e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;svg.append(e);return e;};
@@ -54,8 +57,18 @@ function renderForecastGraph(root){
  figure.lastElementChild.textContent=tr('Окремі денні оцінки. Риска означає відсутні дані; 0 — нейтральну оцінку.');
  plot.replaceChildren(svg);
  const geometry=[...svg.querySelectorAll('[x],[x1],[cx]')].map(el=>({el,values:['x','x1','x2','cx'].filter(a=>el.hasAttribute(a)).map(a=>[a,Number(el.getAttribute(a))])}));
- const resizeLabels=()=>{const width=svg.getBoundingClientRect().width;if(!svg.isConnected||!(width>0))return;const W=innerWidth>=900?width:360;svg.setAttribute('viewBox','0 0 '+W+' 225');for(const {el,values} of geometry)for(const [a,v]of values)el.setAttribute(a,W===360||v<30?v:30+(v-30)*(W-40)/320);for(const label of svg.querySelectorAll('text'))label.style.setProperty('font-size',(13*W/width)+'px','important');};
- figure._labelObserver?.disconnect();figure._labelObserver=new ResizeObserver(()=>requestAnimationFrame(resizeLabels));figure._labelObserver.observe(svg);resizeLabels();
+ let previousWidth,previousWide;
+ const resizeLabels=([{contentRect:{width}}])=>{
+  const wide=innerWidth>=900;
+  if(!svg.isConnected||width<=0||(previousWidth===width&&previousWide===wide))return;
+  const W=wide?width:360;
+  svg.setAttribute('viewBox','0 0 '+W+' 225');
+  for(const {el,values} of geometry)for(const [a,v] of values)el.setAttribute(a,W===360||v<30?v:30+(v-30)*(W-40)/320);
+  for(const label of svg.querySelectorAll('text'))label.style.setProperty('font-size',(13*W/width)+'px','important');
+  previousWidth=width;previousWide=wide;
+ };
+ figure._labelObserver?.disconnect();figure._labelObserver=new ResizeObserver(resizeLabels);figure._labelObserver.observe(svg);
+ figure._plotSignature=signature;
 
 }
 function moon(at){
@@ -223,7 +236,7 @@ function forecastOverview(root,ds){
   es:['Puntuación desactualizada','Puntuación no disponible sin conexión'],
   fr:['Note périmée','Note indisponible hors ligne']
  }[window.NRLocale?.language||'uk'];
- const source=value?.available?words[value.authority==='expert_pdf'?5:6]
+ const source=value?.available?(window.NRConsumerAuthority?.registryNotice?.(value)||words[value.authority==='expert_pdf'?5:6])
   :value?.state==='stale'?unavailable[0]:!navigator.onLine?unavailable[1]:words[4];
  const head=make('div','sr-fv-header');
  const date=make('h2','',long.format(forecastDate(ds)));date.id='srForecastDay';
@@ -372,11 +385,11 @@ function compactForecast(root){
 function compactRouteHero(root){
  const hero=root.querySelector('.nr-o-hero'),details=root.querySelector('[data-forecast-details]');if(!hero||!details)return;
  hero.classList.add('sr-compact-header');const heading=hero.querySelector('.nr-o-heading');if(heading)root.prepend(heading);
- for(const child of [...hero.children])if(!child.matches('label,.nr-o-verdict,[data-scoped-opinion]'))details.append(child);
+ for(const child of [...hero.children])if(!child.matches('label,.nr-o-verdict,[data-scoped-opinion],[data-compact-source]'))details.append(child);
  const source=hero.querySelector('[data-score-source]');if(source)details.append(source);
  let chip=hero.querySelector('[data-compact-source]');if(!chip){chip=make('span','sr-compact-source');chip.dataset.compactSource='';hero.append(chip);}
  const result=resolvedFor(root.querySelector('select')?.value).consumer;
- chip.textContent=tr(result?.authority==='expert_pdf'?'Експертна оцінка':result?.available?'Формула джерела':'Оцінка недоступна');
+ chip.textContent=window.NRConsumerAuthority?.registryNotice?.(result)||tr(result?.authority==='expert_pdf'?'Експертна оцінка':result?.available?'Формула джерела':'Оцінка недоступна');
  const state=root.querySelector('[data-p0-feed-state]');if(state)details.append(state);
  if(root.dataset.overview==='forecast'){
   const tools=root.querySelector('.nr-o-route-tools');
@@ -484,19 +497,25 @@ const driverLabel=x=>x.factor==='Kp'?'Геомагнітна складова':x
   chip.after(forecast);
  }
  forecast.textContent=forecastWords()[15];
- chip.textContent=resolved.authority==='expert_pdf'?'Джерело: експертна оцінка':resolved.available?'Джерело: формула календаря':'Оцінка недоступна';
+ const dailySource=window.NRConsumerAuthority?.registryNotice?.(resolved)||tr(resolved.authority==='expert_pdf'?'Джерело: експертна оцінка':resolved.available?'Джерело: формула календаря':'Оцінка недоступна');
+ const dailyLabel=chip.firstChild;
+ if(!dailyLabel||dailyLabel.nodeType!==3)chip.prepend(document.createTextNode(dailySource));
+ else if(dailyLabel.data!==dailySource)dailyLabel.data=dailySource;
  const label=hero.querySelector(':scope > label');if(label){label.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=tr('Дата · Київ');});label.dataset.p0Date='';}
  // Keep the original accessible route heading, while removing duplicate visual chrome.
  const heading=root.querySelector('.nr-o-heading');if(heading&&heading.parentElement!==hero)hero.prepend(heading);
  for(const e of [...hero.children])if(!e.matches('[data-reference-title],[data-p0-date],[data-p0-moon],[data-p0-sentence],.nr-o-verdict,[data-p0-source],[data-today-forecast],[data-share-card],.sr-p0-accessible-heading,[data-placement="after-hero"]'))details.append(e);
- sentence.textContent=tr(sentence.textContent);chip.textContent=tr(chip.textContent);
+ sentence.textContent=tr(sentence.textContent);window.NRThreeDayForecast?.mountHourlySource(chip);
  details.querySelector(':scope > summary').textContent=tr('Детально: джерела, розрахунок і календар');
  signals.querySelectorAll(':scope > button').forEach((b,i)=>b.textContent=tr(['Астрономія й NOAA','Панчанга','Оцінка дня'][i]));
  const source=root.querySelector('[data-score-source]');if(source)details.prepend(source);
  for(const e of [...root.children])if(e!==hero&&e!==details&&e!==signals&&!e.matches('.sr-dayline,.nr-o-journey,.nr-o-heading,[data-p0-feed-state],[data-expert-caution],[data-placement="after-hero"]'))details.append(e);// DES-12: a block that declares its own placement (design-v4 NOAA brief) is not moved back and forth.
 
  // Hide duplicate weather summaries only by putting them in the existing details; no data are dropped.
- const line=root.querySelector('.sr-dayline');if(line){signals.after(line);let explore=line.querySelector('[data-p0-explore]');if(!explore){explore=make('details','sr-p0-explore');explore.dataset.p0Explore='';explore.append(make('summary','','Усі події, час і традиційні образи'));line.append(explore);}
+ const line=root.querySelector('.sr-dayline');if(line){
+ // The Today layout owns this order once mounted. Moving the line disconnects its focused marker.
+ if(!root.hasAttribute('data-app-today')&&signals.nextElementSibling!==line)signals.after(line);
+ let explore=line.querySelector('[data-p0-explore]');if(!explore){explore=make('details','sr-p0-explore');explore.dataset.p0Explore='';explore.append(make('summary','','Усі події, час і традиційні образи'));line.append(explore);}
  for(const selector of ['.sr-dl-actions','label','[data-moment]','figure:not([data-solar-profile])','[data-events]','[data-method]','[data-scope]']){const item=line.querySelector(':scope > '+selector);if(item)explore.append(item);}}
  const exp=root.querySelector('[data-p0-explore]>summary');if(exp)exp.textContent=tr('Усі події, час і традиційні образи');
  const journey=root.querySelector('.nr-o-journey');if(journey){(line||signals).after(journey);}if(root.lastElementChild!==details)root.append(details);
@@ -516,7 +535,7 @@ function feedStatus(root,ds,result){
  const reg=window.NRConsumerAuthority?.registryStatus?.();
  if(reg&&['partial','stale','unavailable'].includes(reg.status)){const note=make('small','sr-p0-registry-note',' · '+tr(reg.status==='partial'?'Частину експертних рішень відхилено перевіркою':reg.status==='stale'?'Експертний реєстр не оновився; показано останню перевірену версію':'Експертний реєстр недоступний'));note.dataset.registry=reg.status;box.append(note);}
  const own=resolvedFor(ds).feed?.channels?.source_formula,stamp=own?.generated_at;
- if(typeof stamp==='string'&&Number.isFinite(Date.parse(stamp)))box.append(make('small','', ' · '+new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Kyiv'}).format(new Date(stamp))+' · '+tr('за київським часом')));
+ if(typeof stamp==='string'&&Number.isFinite(Date.parse(stamp)))box.append(make('small','', ' · '+tr('розраховано')+' '+new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Kyiv'}).format(new Date(stamp))+' · '+tr('за київським часом')));
  if(state==='error'){const retry=make('button','','Спробувати ще');retry.type='button';retry.onclick=()=>window.fp469LoadConsumerForecast?.();box.append(retry);}
 }
 window.addEventListener('sr:consumer-load',()=>{for(const root of document.querySelectorAll('[data-overview]')){const ds=root.querySelector('select')?.value;if(ds){const result=resolvedFor(ds).consumer;feedStatus(root,ds,result);renderSignals(root,ds,result);}}});

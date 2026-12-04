@@ -5,13 +5,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'..','..');
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
-const TAG='<script src="lunar_core_v1.js?v=fp572"></script>';
+const lunarScript=/<script src="lunar_core_v1\.js(?:\?[^"]*)?"><\/script>/g;
 const server=http.createServer((request,response)=>{
  const url=new URL(request.url,'http://local'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
  if(!file.startsWith(root+path.sep)){response.writeHead(403);return response.end();}
  fs.readFile(file,(error,data)=>{
   if(!error&&url.pathname==='/personal_dayline.html'&&url.searchParams.has('cached_before_fp572')){
-   const html=data.toString('utf8');assert.ok(html.includes(TAG),'personal page must load the shared lunar source');data=Buffer.from(html.replace(TAG,''));
+   const html=data.toString('utf8');assert.equal([...html.matchAll(lunarScript)].length,1,'personal page must load exactly one shared lunar source');data=Buffer.from(html.replace(lunarScript,''));
   }
   response.writeHead(error?404:200,{'content-type':types[path.extname(file)]||'application/octet-stream'});response.end(error?'':data);
  });
