@@ -278,3 +278,38 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 [data-event-reminder] button { min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 .82rem/1.2 system-ui; }
 [data-event-reminder] button[aria-pressed="true"] { background: rgba(127,180,255,.18); }
 [data-event-reminder] small { flex: 1 1 12rem; font-size: .76rem; }
+
+/* FP581: «Живе небо» — background from the Sun's altitude at the displayed moment. */
+html[data-sr-appearance=live]:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app{
+ background:radial-gradient(70% 46% at var(--sr-live-glow-x,50%) var(--sr-live-glow-y,90%),var(--sr-live-glow,transparent),transparent 72%),
+  radial-gradient(140% 90% at 50% -10%,var(--sr-live-top,#0e1d40),var(--sr-live-middle,#0a1630) 48%,var(--sr-live-bottom,#050a18) 100%) fixed!important;
+}
+.sr-live-stars{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;
+ background:
+  radial-gradient(1px 1px at 12% 18%,#fff 60%,transparent 61%),radial-gradient(1px 1px at 37% 9%,#dfe9ff 60%,transparent 61%),
+  radial-gradient(1.4px 1.4px at 64% 22%,#fff 60%,transparent 61%),radial-gradient(1px 1px at 83% 13%,#ffeedd 60%,transparent 61%),
+  radial-gradient(1px 1px at 22% 47%,#fff 60%,transparent 61%),radial-gradient(1.2px 1.2px at 51% 39%,#e6efff 60%,transparent 61%),
+  radial-gradient(1px 1px at 76% 51%,#fff 60%,transparent 61%),radial-gradient(1px 1px at 91% 36%,#fff 60%,transparent 61%),
+  radial-gradient(1px 1px at 7% 71%,#fff 60%,transparent 61%),radial-gradient(1.3px 1.3px at 43% 77%,#fff3e6 60%,transparent 61%);
+ background-size:230px 230px;}
+html[data-sr-appearance=live]:is([data-nr-theme=dark],[data-sr-glass]) .sr-live-stars{opacity:calc(var(--sr-live-stars,0)*.85)}
+.sr-live-stars[hidden],html:not([data-sr-appearance=live]) .sr-live-stars{display:none}
+@media (prefers-reduced-motion:no-preference){html[data-sr-appearance=live].sr-sky-motion .sr-live-stars{transition:opacity 1.2s ease}}
+/* FP581: 3D sky dome in «Небо». */
+html[data-sr-appearance=live][data-nr-theme=light] body.fp434-app,
+html[data-sr-appearance=live][data-nr-theme=auto]:not([data-sr-glass]) body.fp434-app{
+ background:linear-gradient(#f5f8ffdd,#f5f8ffed),linear-gradient(var(--sr-live-top,#0e1d40),var(--sr-live-bottom,#050a18)) fixed!important;
+}
+.sr-dome{min-width:0;margin:14px 0;padding:12px;border-radius:22px;border:1px solid rgba(170,205,255,.18);background:#111d35;color:#eaf1ff}
+.sr-dome h3{margin:0 0 8px;font:700 1rem/1.25 system-ui}
+.sr-dome-canvas{display:block;width:100%;height:clamp(192px,62vw,340px);border-radius:16px;touch-action:pan-y;cursor:grab;outline-offset:3px}
+.sr-dome-canvas:focus-visible{outline:2px solid #a6ebff}
+.sr-dome-controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin:8px 0 6px}
+.sr-dome-controls button{min-height:44px;min-width:0;padding:6px 4px;overflow-wrap:anywhere;border-radius:12px;border:1px solid rgba(170,205,255,.4);background:transparent;color:inherit;font:600 .84rem/1.2 system-ui}
+.sr-dome-controls :is([data-dome=left],[data-dome=right]){font-size:1.125rem}
+.sr-dome-controls [data-dome=compass]{grid-column:1/-1}
+.sr-dome-controls button:disabled{opacity:.62}
+#nrRoute-panch .sr-dome .sr-dome-text{margin:4px 0;font-size:.84rem!important;line-height:1.4}
+#nrRoute-panch .sr-dome small{display:block;font-size:.76rem!important;opacity:.9}
+
+.sr-dome [role=status]:empty{display:none}

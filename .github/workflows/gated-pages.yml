@@ -165,7 +165,9 @@ jobs:
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_day_context_guards.cjs
       - if: steps.scope.outputs.mode != 'data'
-        run: node tools/public/verify_sky_live.cjs
+        run: |
+          node tools/public/verify_sky_live.cjs
+          node tools/public/verify_sky_design_fp581.cjs
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_sky_live_guards.cjs
       - if: steps.scope.outputs.mode != 'data'

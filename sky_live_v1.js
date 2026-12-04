@@ -387,7 +387,9 @@ function render(state){
   content.innerHTML=html;content.dataset.sig=sig;
   const credit=window.SRP0Layout?.cosmosCredit?.();
   if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
-  drawMoon(c);return;
+  drawMoon(c);
+  window.SRSkyDome?.update(s,c,content,selectedEventBody(c,s.mode));
+  return;
  }
  const tmp=document.createElement('div');tmp.innerHTML=html;
  if(c.loc)content.querySelector('.nr-sl-sky').dataset.at=c.time.toISOString();
@@ -410,6 +412,7 @@ function render(state){
   if(old&&next&&!old.isEqualNode(next))old.replaceWith(next);
  }
  drawMoon(c);
+ window.SRSkyDome?.update(s,c,content,selectedEventBody(c,s.mode));
 }
 function sync(){
  clearTimeout(retry);motion();
