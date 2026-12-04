@@ -4,6 +4,8 @@
 (function(root){
  const KEY='sr_event_reminder_v1', MOMENT='skyAt', LEAD=15*60000, MAX=24*3600000, LATE=60000;
  const copy={
+  android:['Системне нагадування Android','Android system reminder','Recordatorio del sistema Android','Rappel système Android'],
+  skyEvent:['Подія неба','Sky event','Evento del cielo','Événement céleste'],
   set:['Нагадати за 15 хв · {t}','Remind me 15 min before · {t}','Recordar 15 min antes · {t}','Rappel 15 min avant · {t}'],
   replace:['Замінити нагадування о {old} на {t}','Replace the {old} reminder with {t}','Cambiar el recordatorio de las {old} a las {t}','Remplacer le rappel de {old} par {t}'],
   changed:['Нагадування змінилося. Перевірте час і повторіть дію.','The reminder changed. Check the time and try again.','El recordatorio cambió. Comprueba la hora e inténtalo de nuevo.','Le rappel a changé. Vérifiez l’heure et réessayez.'],
@@ -44,6 +46,14 @@
     root.history.replaceState(root.history.state,'',url);
    }
   }finally{restoring=false;}
+ }
+ function nativeDestination(){
+  const event=root.SRLastSkyEvent;
+  const label=event&&Date.parse(event.at)===state.at&&samePlace(event.loc,state.loc)?event.label:t('skyEvent');
+  const params=new URLSearchParams({at:String(state.at),title:label});
+  const fallback=new URL(destination(state.at),root.location.href);
+  return 'intent://set/?'+params+'#Intent;scheme=skyrhythm-reminder;package=com.neborythm.reminders;S.browser_fallback_url='+
+   encodeURIComponent(fallback.href)+';end';
  }
  function destination(at){
   const query=new URLSearchParams();
@@ -120,11 +130,17 @@
   }
   if(!host)return;
   const button=host.querySelector('button'), status=host.querySelector('[data-reminder-status]');
+  const native=host.querySelector('[data-android-reminder]');
   const pending=missed?null:saved;
   const usable=state&&state.at-LEAD>Date.now()&&state.at-Date.now()<MAX;
   const mine=!!(pending&&state&&pending.at===state.at);
   host.hidden=!usable&&!mine&&!missed;
   button.hidden=!usable&&!mine;
+  if(native){
+   native.hidden=!usable;
+   if(usable){native.textContent=t('android');native.href=nativeDestination();}
+   else native.removeAttribute('href');
+  }
   const message=missedText||lastStatus;
   if(status.textContent!==message)status.textContent=message;
   if(button.hidden)return;
@@ -140,7 +156,14 @@
   host=document.createElement('div');host.dataset.eventReminder='';host.hidden=true;
   const button=document.createElement('button');button.type='button';button.onclick=toggle;
   const status=document.createElement('small');status.dataset.reminderStatus='';status.setAttribute('role','status');
-  host.append(button,status);controls.after(host);
+  host.append(button,status);
+  if(root.location.hostname==='127.0.0.1'&&root.location.port==='52679'&&/Android/i.test(root.navigator.userAgent)){
+   const native=document.createElement('a');
+   native.dataset.androidReminder='';
+   native.hidden=true;
+   host.append(native);
+  }
+  controls.after(host);
   return host;
  }
  root.addEventListener('sr:sky-time',event=>{

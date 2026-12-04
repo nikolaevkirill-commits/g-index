@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp579-reminder-replacement-20261204';
+const CACHE_VERSION = 'fp579-reminder-android-20261204';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -99,7 +99,7 @@ const SHELL_ASSETS = [
   './day_context_v1.js?v=mobile-clarity1',
   './cloud_cover_v1.js?v=fp579-cloud-optin',
   './sky_time_v1.js?v=fp579-cloud',
-  './event_reminder_v1.js?v=fp579-reminders-replacement',
+  './event_reminder_v1.js?v=fp579-reminders-android',
   './sky_live_loader_v1.js?v=fp579-look',
   './sky_live_v1.js?v=fp579-look',
   './sky_ovation_v1.js?v=1',
