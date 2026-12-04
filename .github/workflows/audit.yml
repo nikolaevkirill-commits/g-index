@@ -1,0 +1,57 @@
+name: SkyRhythm cache and reminder audit
+
+on:
+  push:
+    branches: [codex/fp581-audit-b7-repeat]
+
+permissions:
+  contents: read
+
+jobs:
+  b7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 906204542bf9cf877478787c4c7124476f599db5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - name: Ten consecutive B7 runs
+        shell: bash
+        run: |
+          expected=906204542bf9cf877478787c4c7124476f599db5
+          test "$(git rev-parse HEAD)" = "$expected"
+          git diff --exit-code HEAD
+          for run in {1..10}; do
+            node tools/public/verify_b7_install.cjs
+            echo "B7 PASS $run/10 at $expected"
+          done
+          git diff --exit-code HEAD
+
+  reminders:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: a5b6ffd2d15ddd349e5d89cb1ff92e130df498da
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps webkit chromium
+      - name: Run the same reminder scenarios in both browsers
+        shell: bash
+        run: |
+          expected=a5b6ffd2d15ddd349e5d89cb1ff92e130df498da
+          test "$(git rev-parse HEAD)" = "$expected"
+          git diff --exit-code HEAD
+          node tools/public/verify_event_reminder_fp579.cjs
+          node tools/public/verify_event_reminder_fp579.cjs --webkit
+          git diff --exit-code HEAD
