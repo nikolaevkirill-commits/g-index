@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: e4fff453a56ad799577f183bbe4e76cb52d69cce
+          ref: 932d49aa7985830bb06196be105af4467c11adaa
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -24,7 +24,7 @@ jobs:
       - name: Run the same reminder scenarios in both browsers
         shell: bash
         run: |
-          expected=e4fff453a56ad799577f183bbe4e76cb52d69cce
+          expected=932d49aa7985830bb06196be105af4467c11adaa
           test "$(git rev-parse HEAD)" = "$expected"
           git diff --exit-code HEAD
           node tools/public/verify_event_reminder_fp579.cjs
