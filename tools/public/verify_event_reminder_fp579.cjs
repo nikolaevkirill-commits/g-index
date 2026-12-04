@@ -78,6 +78,7 @@ async function waitForDelivery(p,due){
  const fireAt=due-15*60000;
  if(useWebKit){
   // Advance Date independently of WebKit's native timers and let the real timer fire.
+  await p.waitForLoadState('networkidle');
   await setWebKitTime(p,fireAt-5000);
   await p.reload({waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>window.SREventReminder?.pending(),null,{timeout:10000});
