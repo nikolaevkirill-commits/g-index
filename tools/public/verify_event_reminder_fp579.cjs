@@ -64,6 +64,12 @@ async function openSky(p){
     const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('sr_event_reminder_v1')));
     assert.equal(saved.at,Date.parse('2026-11-16T14:11:10.851Z'));
     assert.equal(saved.label,'Захід Сонця · Київ · 16:11');
+    const later=new Date(saved.at+30*60000).toISOString();
+    await p.evaluate(iso=>window.SRSkyTime.selectMoment(iso),later);
+    assert.equal(await button.innerText(),'Замінити нагадування о 15:56 на 16:26');
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),saved.at,'changing the sky moment does not replace a reminder');
+    await button.click();
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),Date.parse(later));
     await button.click();
     assert.equal(await p.evaluate(()=>localStorage.getItem('sr_event_reminder_v1')),null,'cancel removes the reminder');
     assert.match(await box.locator('[data-reminder-status]').innerText(),/скасовано/);
@@ -114,7 +120,12 @@ async function openSky(p){
    try{
     await p.clock.fastForward(3*60000);
     assert.equal(await p.evaluate(()=>window.__shown.length),0,'a suspended browser must not show an expired notification on wake');
-    assert.equal(await p.evaluate(()=>localStorage.getItem('sr_event_reminder_v1')),null,'expired reminder is removed');
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()),null,'expired reminder is no longer pending');
+    await p.evaluate(()=>window.SRSkyTime.openMoment(new Date(Date.now()).toISOString()));
+    const notice=p.locator('#nrRoute-panch [data-reminder-status]');
+    await notice.filter({hasText:'Нагадування о 15:03 пропущено.'}).waitFor();
+    await p.reload({waitUntil:'load'});
+    await p.getByText('Нагадування о 15:03 пропущено.').waitFor();
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
