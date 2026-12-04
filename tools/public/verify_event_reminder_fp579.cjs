@@ -85,6 +85,43 @@ async function openSky(p){
    }finally{await context.close();}
   }
   {
+   const {p,context,errors}=await open(browser,base);
+   try{
+    await p.evaluate(()=>{
+     let permission='default';
+     window.Notification=class {
+      static get permission(){return permission;}
+      static requestPermission(){
+       return new Promise(resolve=>{
+        window.grantReminderPermission=()=>{permission='granted';resolve(permission);};
+       });
+      }
+     };
+    });
+    const first=await openSky(p);
+    const button=first.locator('button');
+    assert.match(await button.innerText(),/^Нагадати за 15 хв/);
+    await button.click();
+    await p.waitForFunction(()=>typeof window.grantReminderPermission==='function');
+
+    const other=await context.newPage();
+    other.on('pageerror',e=>errors.push(String(e)));
+    await other.clock.install({time:new Date(at)});
+    await other.goto(base+'/index.html?channel=play#today',{waitUntil:'load'});
+    const second=await openSky(other);
+    const moment='2026-11-16T15:34:56.789Z';
+    await other.evaluate(instant=>SRSkyTime.selectMoment(instant),moment);
+    await second.locator('button').click();
+    assert.equal(await other.evaluate(()=>SREventReminder.pending()?.at),Date.parse(moment));
+    await p.evaluate(()=>window.grantReminderPermission());
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),Date.parse(moment),
+     'consenting to notifications must not authorize replacement of a newly saved reminder');
+    assert.match(await button.innerText(),/^Замінити нагадування/);
+    assert.match(await first.locator('[data-reminder-status]').innerText(),/^Нагадування змінилося/);
+    assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+  {
    const due=at+16*60000+851;
    const label='Захід Сонця · Київ · 15:17';
    const {p,context,errors}=await open(browser,base,{stored:{at:due,zone:'Europe/Kyiv',label,token:'test-wakeup'}});

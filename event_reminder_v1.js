@@ -6,6 +6,7 @@
  const copy={
   set:['Нагадати за 15 хв · {t}','Remind me 15 min before · {t}','Recordar 15 min antes · {t}','Rappel 15 min avant · {t}'],
   replace:['Замінити нагадування о {old} на {t}','Replace the {old} reminder with {t}','Cambiar el recordatorio de las {old} a las {t}','Remplacer le rappel de {old} par {t}'],
+  changed:['Нагадування змінилося. Перевірте час і повторіть дію.','The reminder changed. Check the time and try again.','El recordatorio cambió. Comprueba la hora e inténtalo de nuevo.','Le rappel a changé. Vérifiez l’heure et réessayez.'],
   missed:['Нагадування о {t} пропущено.','The {t} reminder was missed.','Se perdió el recordatorio de las {t}.','Le rappel de {t} a été manqué.'],
   cancel:['Скасувати нагадування на {t}','Cancel the reminder for {t}','Cancelar el recordatorio de las {t}','Annuler le rappel de {t}'],
   armed:['Нагадування о {t}. Залиште застосунок відкритим.','Reminder at {t}. Keep the app open.','Recordatorio a las {t}. Mantén la app abierta.','Rappel à {t}. Gardez l’application ouverte.'],
@@ -101,6 +102,8 @@
   let permission=root.Notification.permission;
   if(permission==='default')permission=await root.Notification.requestPermission();
   if(permission!=='granted'){say(t('denied'));return;}
+  // A different tab may have scheduled a reminder while the permission prompt was open.
+  if(read()?.token!==saved?.token){say(t('changed'));return;}
   const current=state;if(!current||current.at!==selected?.at||current.at-LEAD<=Date.now()||current.at-Date.now()>=MAX)return paint();
   const last=root.SRLastSkyEvent;
   const label=last&&Date.parse(last.at)===current.at&&samePlace(last.loc,current.loc)?last.label+' · '+clock(current.at,current.zone):t('generic',{t:clock(current.at,current.zone)});
