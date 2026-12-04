@@ -214,12 +214,12 @@ async function openSky(p){
     assert.equal(await p.evaluate(()=>window.__shown.length),0,'a suspended browser must not show an expired notification on wake');
     assert.equal(await p.evaluate(()=>SREventReminder.pending()),null,'expired reminder is no longer pending');
     await p.evaluate(()=>window.SRSkyTime.openMoment(new Date(Date.now()).toISOString()));
-    const notice=p.locator('#nrRoute-panch [data-reminder-status]');
+    const notice=p.locator('#nrRoute-panch.active [data-reminder-status]');
     const missedTime=useWebKit?'15:02':'15:03';
     await notice.filter({hasText:`Нагадування о ${missedTime} пропущено.`}).waitFor();
     if(useWebKit)await p.waitForLoadState('networkidle');
     await p.reload({waitUntil:'load'});
-    await p.getByText(`Нагадування о ${missedTime} пропущено.`).waitFor();
+    await notice.filter({hasText:`Нагадування о ${missedTime} пропущено.`}).waitFor();
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
