@@ -1,6 +1,6 @@
 {
   "schema": "independent_forecast_feed_v1",
-  "generated_at": "2026-12-06T03:14:22.175448+00:00",
+  "generated_at": "2026-12-06T13:27:43.418017+00:00",
   "executor": "github-actions-source-only-v1",
   "source_integrity": {
     "status": "PASS",
@@ -41,21 +41,70 @@
       "date": "2026-12-06",
       "channels": {
         "source_formula": {
-          "value": null,
-          "available": false,
-          "status": "missing_kp",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "value": 3,
+          "available": true,
+          "status": "calculated_short_range",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": null,
-          "kp_source": null,
-          "kp_input": null,
-          "noaa_retrieved_at": null,
-          "kp_daily_max": null,
+          "kp_source": "NOAA_3day_slots",
+          "kp_input": {
+            "input_protocol": "kp_input_v2_kyiv_complete_slots",
+            "target_timezone": "Europe/Kyiv",
+            "slot_count": 8,
+            "expected_slots": 8,
+            "window_start_utc": "2026-12-05T22:00:00+00:00",
+            "window_end_utc_exclusive": "2026-12-06T22:00:00+00:00",
+            "slot_assignment": "slot_start_in_half_open_local_day",
+            "short_range_error": null,
+            "kp": 3.0,
+            "kp_statistic": "daily_maximum",
+            "timezone": "Europe/Kyiv",
+            "source": "NOAA_3day_slots",
+            "kp_synthetic": false,
+            "quality": "complete_slot_forecast",
+            "fallback": false,
+            "issued_at": null,
+            "retrieved_at": "2026-12-06T13:27:43.416212+00:00",
+            "raw_sha256": "2ced52474ef0178fb52a574e69c1999c95ac68f8e05e0fb9cb522c17a2ee8393",
+            "receipt": "receipts/cloud.json",
+            "slot_classes": [
+              "estimated",
+              "observed"
+            ]
+          },
+          "noaa_retrieved_at": "2026-12-06T13:27:43.416212+00:00",
+          "kp_daily_max": 3.0,
           "score_effect": 0,
           "validation": "unvalidated_source_formula",
           "expert_override_used": false,
-          "factors": [],
-          "raw": null,
-          "kp_timezone": null,
+          "factors": [
+            {
+              "factor": "Kp",
+              "value": -1.0
+            },
+            {
+              "factor": "Moon",
+              "value": 0
+            },
+            {
+              "factor": "Eclipse",
+              "value": 0
+            },
+            {
+              "factor": "Гучномовець",
+              "value": 2
+            },
+            {
+              "factor": "Сукня",
+              "value": 1
+            },
+            {
+              "factor": "Прадош врат",
+              "value": 1
+            }
+          ],
+          "raw": 3.0,
+          "kp_timezone": "Europe/Kyiv",
           "threshold_policy": "symmetric_intervals_candidate",
           "independence": "shared_source_formula_not_independent_validation",
           "model_version": "expert-factor-model-v2",
@@ -399,13 +448,11 @@
               "score_adjustment": 0,
               "normative_selection_confirmed": false
             }
-          },
-          "kp_source_requirement": "NOAA_3day_slots",
-          "availability_reason": "short_range_coverage_lost"
+          }
         }
       },
       "source_formula_result": {
-        "score": null,
+        "score": 3,
         "authority": "source_formula_unvalidated",
         "expert_override_used": false
       },
@@ -419,10 +466,10 @@
       "date": "2026-12-07",
       "channels": {
         "source_formula": {
-          "value": -2,
+          "value": -3,
           "available": true,
           "status": "calculated_short_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": null,
           "kp_source": "NOAA_3day_slots",
           "kp_input": {
@@ -434,7 +481,7 @@
             "window_end_utc_exclusive": "2026-12-07T22:00:00+00:00",
             "slot_assignment": "slot_start_in_half_open_local_day",
             "short_range_error": null,
-            "kp": 2.67,
+            "kp": 3.0,
             "kp_statistic": "daily_maximum",
             "timezone": "Europe/Kyiv",
             "source": "NOAA_3day_slots",
@@ -442,22 +489,22 @@
             "quality": "complete_slot_forecast",
             "fallback": false,
             "issued_at": null,
-            "retrieved_at": "2026-12-06T03:14:22.172735+00:00",
-            "raw_sha256": "271ea73cfc7ff45f3f5452a59d805056a8f2b4b7d0a24b5132b9f5204d39a314",
+            "retrieved_at": "2026-12-06T13:27:43.416212+00:00",
+            "raw_sha256": "2ced52474ef0178fb52a574e69c1999c95ac68f8e05e0fb9cb522c17a2ee8393",
             "receipt": "receipts/cloud.json",
             "slot_classes": [
               "predicted"
             ]
           },
-          "noaa_retrieved_at": "2026-12-06T03:14:22.172735+00:00",
-          "kp_daily_max": 2.67,
+          "noaa_retrieved_at": "2026-12-06T13:27:43.416212+00:00",
+          "kp_daily_max": 3.0,
           "score_effect": 0,
           "validation": "unvalidated_source_formula",
           "expert_override_used": false,
           "factors": [
             {
               "factor": "Kp",
-              "value": -0.6699999999999999
+              "value": -1.0
             },
             {
               "factor": "Moon",
@@ -476,7 +523,7 @@
               "value": -3
             }
           ],
-          "raw": -2.67,
+          "raw": -3.0,
           "kp_timezone": "Europe/Kyiv",
           "threshold_policy": "symmetric_intervals_candidate",
           "independence": "shared_source_formula_not_independent_validation",
@@ -809,7 +856,7 @@
         }
       },
       "source_formula_result": {
-        "score": -2,
+        "score": -3,
         "authority": "source_formula_unvalidated",
         "expert_override_used": false
       },
@@ -826,7 +873,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_short_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": null,
           "kp_source": "NOAA_3day_slots",
           "kp_input": {
@@ -846,14 +893,14 @@
             "quality": "complete_slot_forecast",
             "fallback": false,
             "issued_at": null,
-            "retrieved_at": "2026-12-06T03:14:22.172735+00:00",
-            "raw_sha256": "271ea73cfc7ff45f3f5452a59d805056a8f2b4b7d0a24b5132b9f5204d39a314",
+            "retrieved_at": "2026-12-06T13:27:43.416212+00:00",
+            "raw_sha256": "2ced52474ef0178fb52a574e69c1999c95ac68f8e05e0fb9cb522c17a2ee8393",
             "receipt": "receipts/cloud.json",
             "slot_classes": [
               "predicted"
             ]
           },
-          "noaa_retrieved_at": "2026-12-06T03:14:22.172735+00:00",
+          "noaa_retrieved_at": "2026-12-06T13:27:43.416212+00:00",
           "kp_daily_max": 2.67,
           "score_effect": 0,
           "validation": "unvalidated_source_formula",
@@ -1234,7 +1281,7 @@
           "value": 2,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -1634,7 +1681,7 @@
           "value": 2,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -2028,7 +2075,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -2418,7 +2465,7 @@
           "value": -1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -2827,7 +2874,7 @@
           "value": 2,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -3244,7 +3291,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -3654,7 +3701,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -4048,7 +4095,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -4442,7 +4489,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -4843,7 +4890,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -5248,7 +5295,7 @@
           "value": 1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -5642,7 +5689,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -6052,7 +6099,7 @@
           "value": 1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -6458,7 +6505,7 @@
           "value": -1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -6867,7 +6914,7 @@
           "value": 2,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -7276,7 +7323,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -7692,7 +7739,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -8106,7 +8153,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -8515,7 +8562,7 @@
           "value": null,
           "available": false,
           "status": "missing_kp",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": null,
           "kp_input": {},
@@ -8883,7 +8930,7 @@
           "value": null,
           "available": false,
           "status": "missing_kp",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": null,
           "kp_input": {},
@@ -9240,7 +9287,7 @@
           "value": null,
           "available": false,
           "status": "missing_kp",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": null,
           "kp_input": {},
@@ -9597,7 +9644,7 @@
           "value": null,
           "available": false,
           "status": "missing_kp",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": null,
           "kp_input": {},
@@ -9954,7 +10001,7 @@
           "value": null,
           "available": false,
           "status": "missing_kp",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": null,
           "kp_input": {},
@@ -10322,7 +10369,7 @@
           "value": null,
           "available": false,
           "status": "missing_calendar",
-          "generated_at": "2026-12-06T03:14:22.175448+00:00",
+          "generated_at": "2026-12-06T13:27:43.418017+00:00",
           "noaa_issued_at": "2026-11-30T05:08:00+00:00",
           "kp_source": null,
           "kp_input": {},
@@ -10742,9 +10789,7 @@
   },
   "availability_projection": {
     "policy": "no_short_range_downgrade_v1",
-    "withheld_dates": [
-      "2026-12-06"
-    ],
+    "withheld_dates": [],
     "scope": "Source replay precedes availability suppression; no replacement score is introduced"
   }
 }
