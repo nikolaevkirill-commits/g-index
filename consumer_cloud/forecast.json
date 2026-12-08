@@ -1,12 +1,12 @@
 {
   "schema": "independent_forecast_feed_v1",
-  "generated_at": "2026-12-07T15:16:28.092716+00:00",
+  "generated_at": "2026-12-08T05:00:19.391331+00:00",
   "executor": "github-actions-source-only-v1",
   "source_integrity": {
     "status": "PASS",
     "protocol": "kp_input_v2_kyiv_complete_slots",
     "replayed_days": 27,
-    "calculated_days": 25,
+    "calculated_days": 24,
     "scope": "source integrity and deterministic replay; not independent predictive validation",
     "expert_model": {
       "status": "PASS",
@@ -37,411 +37,6 @@
   "noaa_transport": "live",
   "noaa_fetch_error": null,
   "days": {
-    "2026-12-07": {
-      "date": "2026-12-07",
-      "channels": {
-        "source_formula": {
-          "value": -3,
-          "available": true,
-          "status": "calculated_short_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
-          "noaa_issued_at": null,
-          "kp_source": "NOAA_3day_slots",
-          "kp_input": {
-            "input_protocol": "kp_input_v2_kyiv_complete_slots",
-            "target_timezone": "Europe/Kyiv",
-            "slot_count": 8,
-            "expected_slots": 8,
-            "window_start_utc": "2026-12-06T22:00:00+00:00",
-            "window_end_utc_exclusive": "2026-12-07T22:00:00+00:00",
-            "slot_assignment": "slot_start_in_half_open_local_day",
-            "short_range_error": null,
-            "kp": 3.0,
-            "kp_statistic": "daily_maximum",
-            "timezone": "Europe/Kyiv",
-            "source": "NOAA_3day_slots",
-            "kp_synthetic": false,
-            "quality": "complete_slot_forecast",
-            "fallback": false,
-            "issued_at": null,
-            "retrieved_at": "2026-12-07T15:16:28.091467+00:00",
-            "raw_sha256": "4c951bbd10233d5e162fef6723e1d10fabb250dfeb56c8e4e16202d5e9e34174",
-            "receipt": "receipts/cloud.json",
-            "slot_classes": [
-              "estimated",
-              "observed"
-            ]
-          },
-          "noaa_retrieved_at": "2026-12-07T15:16:28.091467+00:00",
-          "kp_daily_max": 3.0,
-          "score_effect": 0,
-          "validation": "unvalidated_source_formula",
-          "expert_override_used": false,
-          "factors": [
-            {
-              "factor": "Kp",
-              "value": -1.0
-            },
-            {
-              "factor": "Moon",
-              "value": 0
-            },
-            {
-              "factor": "Eclipse",
-              "value": 0
-            },
-            {
-              "factor": "Масік Шиваратрі",
-              "value": 1
-            },
-            {
-              "factor": "День порожні руки, несприятливий",
-              "value": -3
-            }
-          ],
-          "raw": -3.0,
-          "kp_timezone": "Europe/Kyiv",
-          "threshold_policy": "symmetric_intervals_candidate",
-          "independence": "shared_source_formula_not_independent_validation",
-          "model_version": "expert-factor-model-v2",
-          "expert_model": {
-            "version": "expert-factor-model-v2",
-            "date": "2026-12-07",
-            "zone": "Europe/Kyiv",
-            "latitude": 50.45,
-            "longitude": 30.52,
-            "location_basis": "MODEL_KYIV_SCENARIO_NOT_CONFIRMED_AUTHOR_LOCATION",
-            "observed_bolt": true,
-            "computed_bolt": true,
-            "selected_bolt": true,
-            "selected_origin": "observed_calendar",
-            "sample_fraction": 1.0,
-            "threshold": 0.3,
-            "step_minutes": 15,
-            "symbol": "bolt",
-            "source_model_conflict": false,
-            "intervals": [
-              {
-                "tithi": 29,
-                "start_local": "2026-12-06T22:52:35+02:00",
-                "end_local": "2026-12-08T00:43:04+02:00",
-                "start_in_day": false,
-                "end_in_day": false,
-                "start_hhmm": null,
-                "end_hhmm": null,
-                "minutes_in_day": 1440.0
-              }
-            ],
-            "interval_basis": "COMPUTED_NOT_AUTHOR_PRINTED_CLOCKS",
-            "factor_weight": -3,
-            "selected_contribution": -3,
-            "scope": "new_starts",
-            "applied_to_score": true,
-            "full_calendar_available": true,
-            "missing": [],
-            "physical_uncertainty_ms": null,
-            "validation": "LABEL_REPRODUCTION_NOT_OUTCOME_VALIDATION",
-            "calendar_components": {
-              "version": "calendar-components-v1",
-              "date": "2026-12-07",
-              "city": "Kyiv",
-              "zone": "Europe/Kyiv",
-              "location_status": "SCENARIO_NOT_CONFIRMED_AUTHOR_LOCATION",
-              "lunar": {
-                "date": "2026-12-07",
-                "zone": "Europe/Kyiv",
-                "civil_day_seconds": 86400.0,
-                "interval_convention": "[start,end)",
-                "tithis": [
-                  {
-                    "tithi": 29,
-                    "start_local": "2026-12-06T22:52:35.573282+02:00",
-                    "end_local": "2026-12-08T00:43:04.097819+02:00",
-                    "overlap_start_local": "2026-12-07T00:00:00+02:00",
-                    "overlap_end_local": "2026-12-08T00:00:00+02:00",
-                    "duration_seconds": 86400.0
-                  }
-                ],
-                "phase_events": [],
-                "physical_uncertainty_ms": null
-              },
-              "sunrise_tithi": 29,
-              "sunrise_convention": "upper_limb_standard_refraction_swe",
-              "parana": {
-                "status": "EXPLORATORY_NOT_VALIDATED",
-                "score_adjustment": 0,
-                "physical_uncertainty_ms": null,
-                "normative_status": "UNVERIFIED",
-                "city_status": "SCENARIO_NOT_CONFIRMED",
-                "feature": "parana_publisher_comparison",
-                "date": "2026-12-07",
-                "city": "Kyiv",
-                "observance_date_selected": true,
-                "normative_selection_confirmed": false,
-                "day_rule_applied": true,
-                "full_vaishnava_rules_implemented": false,
-                "convention": "pratah_or_aparahna_v1",
-                "day_convention": "smarta_drik",
-                "available": false,
-                "reason": "NO_FAST_YESTERDAY"
-              },
-              "pradosh": {
-                "status": "EXPLORATORY_NOT_VALIDATED",
-                "score_adjustment": 0,
-                "physical_uncertainty_ms": null,
-                "normative_status": "UNVERIFIED",
-                "city_status": "SCENARIO_NOT_CONFIRMED",
-                "feature": "pradosh_trayodashi_overlap",
-                "date": "2026-12-07",
-                "city": "Kyiv",
-                "variant": "night_fifth",
-                "observance_date_selected": false,
-                "interval_convention": "[start,end)",
-                "evening_date_convention": "local_noon_to_next_noon",
-                "evening_date_convention_status": "EXPLICIT_RESEARCH_CHOICE",
-                "available": true,
-                "base_window_available": true,
-                "overlap_available": false,
-                "base_window": {
-                  "start_utc": "2026-12-07T13:54:54.014990+00:00",
-                  "end_utc": "2026-12-07T17:04:50.751202+00:00",
-                  "start_local": "2026-12-07T15:54:54.014990+02:00",
-                  "end_local": "2026-12-07T19:04:50.751202+02:00"
-                },
-                "overlaps": [],
-                "reason": "NO_TRAYODASHI_OVERLAP"
-              },
-              "symbols": {
-                "bolt": {
-                  "observed": true,
-                  "selected": true,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "books": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "diwali": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "dress": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "ekadashi": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": {
-                    "smarta_drik_partial": false,
-                    "reason": "NO_FAST_YESTERDAY",
-                    "full_vaishnava_rules_implemented": false
-                  },
-                  "automatic_score_authorized": false
-                },
-                "first_lunar_day": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": {
-                    "tithi1_overlap": false,
-                    "sunrise_tithi1": false
-                  },
-                  "automatic_score_authorized": false
-                },
-                "full_moon": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": {
-                    "phase_event_in_civil_day": false,
-                    "tithi15_overlap": false
-                  },
-                  "automatic_score_authorized": false
-                },
-                "hand": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "heart": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "masik_shivaratri": {
-                  "observed": true,
-                  "selected": true,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "medical_cross": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "megaphone": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "navaratri": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "new_moon": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": {
-                    "phase_event_in_civil_day": false,
-                    "tithi30_overlap": false
-                  },
-                  "automatic_score_authorized": false
-                },
-                "pill": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "pitru_paksha": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "plane": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "pradosh": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": {
-                    "night_fifth_trayodashi_overlap": false
-                  },
-                  "automatic_score_authorized": false
-                },
-                "sankashti": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "scissors": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "solah_somvar": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "sun_transition_filled": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "sun_transition_outline": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "syringe": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "target": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "triangle": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "vijaya_dashami": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                },
-                "vinayaka_chaturthi": {
-                  "observed": false,
-                  "selected": false,
-                  "status": "SOURCE_OBSERVED",
-                  "candidate": null,
-                  "automatic_score_authorized": false
-                }
-              },
-              "missing_selection_rules": [],
-              "score_adjustment": 0,
-              "normative_selection_confirmed": false
-            }
-          }
-        }
-      },
-      "source_formula_result": {
-        "score": -3,
-        "authority": "source_formula_unvalidated",
-        "expert_override_used": false
-      },
-      "consumer_authority": {
-        "channel": "source_formula",
-        "fallback": null,
-        "version": "consumer-authority-v1"
-      }
-    },
     "2026-12-08": {
       "date": "2026-12-08",
       "channels": {
@@ -449,7 +44,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_short_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": null,
           "kp_source": "NOAA_3day_slots",
           "kp_input": {
@@ -469,14 +64,15 @@
             "quality": "complete_slot_forecast",
             "fallback": false,
             "issued_at": null,
-            "retrieved_at": "2026-12-07T15:16:28.091467+00:00",
-            "raw_sha256": "4c951bbd10233d5e162fef6723e1d10fabb250dfeb56c8e4e16202d5e9e34174",
+            "retrieved_at": "2026-12-08T05:00:19.389390+00:00",
+            "raw_sha256": "090ba05b9c95e006c921014d40ffbc369c65e67c4507ec29fde73fddcf43322c",
             "receipt": "receipts/cloud.json",
             "slot_classes": [
-              "predicted"
+              "estimated",
+              "observed"
             ]
           },
-          "noaa_retrieved_at": "2026-12-07T15:16:28.091467+00:00",
+          "noaa_retrieved_at": "2026-12-08T05:00:19.389390+00:00",
           "kp_daily_max": 2.67,
           "score_effect": 0,
           "validation": "unvalidated_source_formula",
@@ -857,7 +453,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_short_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": null,
           "kp_source": "NOAA_3day_slots",
           "kp_input": {
@@ -877,14 +473,14 @@
             "quality": "complete_slot_forecast",
             "fallback": false,
             "issued_at": null,
-            "retrieved_at": "2026-12-07T15:16:28.091467+00:00",
-            "raw_sha256": "4c951bbd10233d5e162fef6723e1d10fabb250dfeb56c8e4e16202d5e9e34174",
+            "retrieved_at": "2026-12-08T05:00:19.389390+00:00",
+            "raw_sha256": "090ba05b9c95e006c921014d40ffbc369c65e67c4507ec29fde73fddcf43322c",
             "receipt": "receipts/cloud.json",
             "slot_classes": [
               "predicted"
             ]
           },
-          "noaa_retrieved_at": "2026-12-07T15:16:28.091467+00:00",
+          "noaa_retrieved_at": "2026-12-08T05:00:19.389390+00:00",
           "kp_daily_max": 3.67,
           "score_effect": 0,
           "validation": "unvalidated_source_formula",
@@ -1259,40 +855,43 @@
         "source_formula": {
           "value": 1,
           "available": true,
-          "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
-          "noaa_issued_at": "2026-12-07T03:44:00+00:00",
-          "kp_source": "NOAA_27day_outlook",
+          "status": "calculated_short_range",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
+          "noaa_issued_at": null,
+          "kp_source": "NOAA_3day_slots",
           "kp_input": {
-            "kp": 3,
-            "kp_statistic": "daily_maximum",
-            "timezone": "UTC",
-            "source": "NOAA_27day_outlook",
-            "kp_synthetic": false,
-            "quality": "fallback_27day_UTC_not_local_max",
-            "f107_forecast": 130,
-            "ap_forecast": 8,
-            "issued_at": "2026-12-07T03:44:00+00:00",
             "input_protocol": "kp_input_v2_kyiv_complete_slots",
             "target_timezone": "Europe/Kyiv",
-            "slot_count": 1,
+            "slot_count": 8,
             "expected_slots": 8,
             "window_start_utc": "2026-12-09T22:00:00+00:00",
             "window_end_utc_exclusive": "2026-12-10T22:00:00+00:00",
             "slot_assignment": "slot_start_in_half_open_local_day",
             "short_range_error": null,
-            "fallback": true,
-            "fallback_reason": "incomplete_local_day"
+            "kp": 2.67,
+            "kp_statistic": "daily_maximum",
+            "timezone": "Europe/Kyiv",
+            "source": "NOAA_3day_slots",
+            "kp_synthetic": false,
+            "quality": "complete_slot_forecast",
+            "fallback": false,
+            "issued_at": null,
+            "retrieved_at": "2026-12-08T05:00:19.389390+00:00",
+            "raw_sha256": "090ba05b9c95e006c921014d40ffbc369c65e67c4507ec29fde73fddcf43322c",
+            "receipt": "receipts/cloud.json",
+            "slot_classes": [
+              "predicted"
+            ]
           },
-          "noaa_retrieved_at": null,
-          "kp_daily_max": 3,
+          "noaa_retrieved_at": "2026-12-08T05:00:19.389390+00:00",
+          "kp_daily_max": 2.67,
           "score_effect": 0,
           "validation": "unvalidated_source_formula",
           "expert_override_used": false,
           "factors": [
             {
               "factor": "Kp",
-              "value": -1
+              "value": -0.6699999999999999
             },
             {
               "factor": "Moon",
@@ -1307,8 +906,8 @@
               "value": 2
             }
           ],
-          "raw": 1.0,
-          "kp_timezone": "UTC",
+          "raw": 1.33,
+          "kp_timezone": "Europe/Kyiv",
           "threshold_policy": "symmetric_intervals_candidate",
           "independence": "shared_source_formula_not_independent_validation",
           "model_version": "expert-factor-model-v2",
@@ -1654,7 +1253,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -1669,7 +1268,7 @@
             "issued_at": "2026-12-07T03:44:00+00:00",
             "input_protocol": "kp_input_v2_kyiv_complete_slots",
             "target_timezone": "Europe/Kyiv",
-            "slot_count": 0,
+            "slot_count": 1,
             "expected_slots": 8,
             "window_start_utc": "2026-12-10T22:00:00+00:00",
             "window_end_utc_exclusive": "2026-12-11T22:00:00+00:00",
@@ -2044,7 +1643,7 @@
           "value": -1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -2453,7 +2052,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -2870,7 +2469,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -3280,7 +2879,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -3674,7 +3273,7 @@
           "value": -2,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -4068,7 +3667,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -4469,7 +4068,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -4874,7 +4473,7 @@
           "value": 1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -5268,7 +4867,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -5678,7 +5277,7 @@
           "value": 1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -6084,7 +5683,7 @@
           "value": -1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -6493,7 +6092,7 @@
           "value": 2,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -6902,7 +6501,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -7318,7 +6917,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -7732,7 +7331,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -8141,7 +7740,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -8550,7 +8149,7 @@
           "value": 0,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -8940,7 +8539,7 @@
           "value": -1,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -9334,7 +8933,7 @@
           "value": 3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -9744,7 +9343,7 @@
           "value": -3,
           "available": true,
           "status": "calculated_long_range",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -10153,7 +9752,7 @@
           "value": null,
           "available": false,
           "status": "missing_calendar",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -10597,7 +10196,7 @@
           "value": null,
           "available": false,
           "status": "missing_calendar",
-          "generated_at": "2026-12-07T15:16:28.092716+00:00",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
           "noaa_issued_at": "2026-12-07T03:44:00+00:00",
           "kp_source": "NOAA_27day_outlook",
           "kp_input": {
@@ -10800,6 +10399,419 @@
                   "candidate": {
                     "smarta_drik_partial": false,
                     "reason": "NO_FAST_YESTERDAY",
+                    "full_vaishnava_rules_implemented": false
+                  },
+                  "automatic_score_authorized": false
+                },
+                "first_lunar_day": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "CANDIDATE_CALCULATED_SELECTION_UNCONFIRMED",
+                  "candidate": {
+                    "tithi1_overlap": false,
+                    "sunrise_tithi1": false
+                  },
+                  "automatic_score_authorized": false
+                },
+                "full_moon": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "CANDIDATE_CALCULATED_SELECTION_UNCONFIRMED",
+                  "candidate": {
+                    "phase_event_in_civil_day": false,
+                    "tithi15_overlap": false
+                  },
+                  "automatic_score_authorized": false
+                },
+                "hand": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "heart": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "masik_shivaratri": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "medical_cross": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "megaphone": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "navaratri": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "new_moon": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "CANDIDATE_CALCULATED_SELECTION_UNCONFIRMED",
+                  "candidate": {
+                    "phase_event_in_civil_day": false,
+                    "tithi30_overlap": false
+                  },
+                  "automatic_score_authorized": false
+                },
+                "pill": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "pitru_paksha": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "plane": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "pradosh": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "CANDIDATE_CALCULATED_SELECTION_UNCONFIRMED",
+                  "candidate": {
+                    "night_fifth_trayodashi_overlap": false
+                  },
+                  "automatic_score_authorized": false
+                },
+                "sankashti": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "scissors": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "solah_somvar": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "sun_transition_filled": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_DEGREE_WINDOW_UNRESOLVED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "sun_transition_outline": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_DEGREE_WINDOW_UNRESOLVED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "syringe": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "target": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "triangle": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "vijaya_dashami": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "vinayaka_chaturthi": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                }
+              },
+              "missing_selection_rules": [
+                "books",
+                "diwali",
+                "dress",
+                "ekadashi",
+                "first_lunar_day",
+                "full_moon",
+                "hand",
+                "heart",
+                "masik_shivaratri",
+                "medical_cross",
+                "megaphone",
+                "navaratri",
+                "new_moon",
+                "pill",
+                "pitru_paksha",
+                "plane",
+                "pradosh",
+                "sankashti",
+                "scissors",
+                "solah_somvar",
+                "sun_transition_filled",
+                "sun_transition_outline",
+                "syringe",
+                "target",
+                "triangle",
+                "vijaya_dashami",
+                "vinayaka_chaturthi"
+              ],
+              "score_adjustment": 0,
+              "normative_selection_confirmed": false
+            }
+          }
+        }
+      },
+      "source_formula_result": {
+        "score": null,
+        "authority": "source_formula_unvalidated",
+        "expert_override_used": false
+      },
+      "consumer_authority": {
+        "channel": "source_formula",
+        "fallback": null,
+        "version": "consumer-authority-v1"
+      }
+    },
+    "2027-01-03": {
+      "date": "2027-01-03",
+      "channels": {
+        "source_formula": {
+          "value": null,
+          "available": false,
+          "status": "missing_calendar",
+          "generated_at": "2026-12-08T05:00:19.391331+00:00",
+          "noaa_issued_at": "2026-12-07T03:44:00+00:00",
+          "kp_source": null,
+          "kp_input": {},
+          "noaa_retrieved_at": null,
+          "kp_daily_max": null,
+          "score_effect": 0,
+          "validation": "unvalidated_source_formula",
+          "expert_override_used": false,
+          "factors": [],
+          "raw": null,
+          "kp_timezone": null,
+          "threshold_policy": null,
+          "independence": "shared_source_formula_not_independent_validation",
+          "model_version": "expert-factor-model-v2",
+          "expert_model": {
+            "version": "expert-factor-model-v2",
+            "date": "2027-01-03",
+            "zone": "Europe/Kyiv",
+            "latitude": 50.45,
+            "longitude": 30.52,
+            "location_basis": "MODEL_KYIV_SCENARIO_NOT_CONFIRMED_AUTHOR_LOCATION",
+            "observed_bolt": null,
+            "computed_bolt": false,
+            "selected_bolt": false,
+            "selected_origin": "computed_rikta",
+            "sample_fraction": 0.0,
+            "threshold": 0.3,
+            "step_minutes": 15,
+            "symbol": null,
+            "source_model_conflict": false,
+            "intervals": [],
+            "interval_basis": "COMPUTED_NOT_AUTHOR_PRINTED_CLOCKS",
+            "factor_weight": -3,
+            "selected_contribution": 0,
+            "scope": "new_starts",
+            "applied_to_score": false,
+            "full_calendar_available": false,
+            "missing": [
+              "books",
+              "diwali",
+              "dress",
+              "ekadashi",
+              "first_lunar_day",
+              "full_moon",
+              "hand",
+              "heart",
+              "masik_shivaratri",
+              "medical_cross",
+              "megaphone",
+              "navaratri",
+              "new_moon",
+              "pill",
+              "pitru_paksha",
+              "plane",
+              "pradosh",
+              "sankashti",
+              "scissors",
+              "solah_somvar",
+              "sun_transition_filled",
+              "sun_transition_outline",
+              "syringe",
+              "target",
+              "triangle",
+              "vijaya_dashami",
+              "vinayaka_chaturthi"
+            ],
+            "physical_uncertainty_ms": null,
+            "validation": "LABEL_REPRODUCTION_NOT_OUTCOME_VALIDATION",
+            "calendar_components": {
+              "version": "calendar-components-v1",
+              "date": "2027-01-03",
+              "city": "Kyiv",
+              "zone": "Europe/Kyiv",
+              "location_status": "SCENARIO_NOT_CONFIRMED_AUTHOR_LOCATION",
+              "lunar": {
+                "date": "2027-01-03",
+                "zone": "Europe/Kyiv",
+                "civil_day_seconds": 86400.0,
+                "interval_convention": "[start,end)",
+                "tithis": [
+                  {
+                    "tithi": 26,
+                    "start_local": "2027-01-02T10:54:41.260630+02:00",
+                    "end_local": "2027-01-03T12:38:51.874444+02:00",
+                    "overlap_start_local": "2027-01-03T00:00:00+02:00",
+                    "overlap_end_local": "2027-01-03T12:38:51.874444+02:00",
+                    "duration_seconds": 45531.874457001686
+                  },
+                  {
+                    "tithi": 27,
+                    "start_local": "2027-01-03T12:38:51.874444+02:00",
+                    "end_local": "2027-01-04T14:46:11.642339+02:00",
+                    "overlap_start_local": "2027-01-03T12:38:51.874444+02:00",
+                    "overlap_end_local": "2027-01-04T00:00:00+02:00",
+                    "duration_seconds": 40868.125542998314
+                  }
+                ],
+                "phase_events": [],
+                "physical_uncertainty_ms": null
+              },
+              "sunrise_tithi": 26,
+              "sunrise_convention": "upper_limb_standard_refraction_swe",
+              "parana": {
+                "status": "EXPLORATORY_NOT_VALIDATED",
+                "score_adjustment": 0,
+                "physical_uncertainty_ms": null,
+                "normative_status": "UNVERIFIED",
+                "city_status": "SCENARIO_NOT_CONFIRMED",
+                "feature": "parana_publisher_comparison",
+                "date": "2027-01-03",
+                "city": "Kyiv",
+                "observance_date_selected": true,
+                "normative_selection_confirmed": false,
+                "day_rule_applied": true,
+                "full_vaishnava_rules_implemented": false,
+                "convention": "pratah_or_aparahna_v1",
+                "day_convention": "smarta_drik",
+                "available": false,
+                "reason": "NO_FAST_YESTERDAY"
+              },
+              "pradosh": {
+                "status": "EXPLORATORY_NOT_VALIDATED",
+                "score_adjustment": 0,
+                "physical_uncertainty_ms": null,
+                "normative_status": "UNVERIFIED",
+                "city_status": "SCENARIO_NOT_CONFIRMED",
+                "feature": "pradosh_trayodashi_overlap",
+                "date": "2027-01-03",
+                "city": "Kyiv",
+                "variant": "night_fifth",
+                "observance_date_selected": false,
+                "interval_convention": "[start,end)",
+                "evening_date_convention": "local_noon_to_next_noon",
+                "evening_date_convention_status": "EXPLICIT_RESEARCH_CHOICE",
+                "available": true,
+                "base_window_available": true,
+                "overlap_available": false,
+                "base_window": {
+                  "start_utc": "2027-01-03T14:06:48.429502+00:00",
+                  "end_utc": "2027-01-03T17:16:59.547813+00:00",
+                  "start_local": "2027-01-03T16:06:48.429502+02:00",
+                  "end_local": "2027-01-03T19:16:59.547813+02:00"
+                },
+                "overlaps": [],
+                "reason": "NO_TRAYODASHI_OVERLAP"
+              },
+              "symbols": {
+                "bolt": {
+                  "observed": null,
+                  "selected": false,
+                  "status": "COMPUTED_RIKTA_HYPOTHESIS",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "books": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "diwali": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "RITUAL_DATE_RULE_UNCONFIRMED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "dress": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "AUTHOR_SELECTION_RULE_UNSPECIFIED",
+                  "candidate": null,
+                  "automatic_score_authorized": false
+                },
+                "ekadashi": {
+                  "observed": null,
+                  "selected": null,
+                  "status": "CANDIDATE_CALCULATED_SELECTION_UNCONFIRMED",
+                  "candidate": {
+                    "smarta_drik_partial": true,
+                    "reason": "FAST_ON_EKADASHI_SUNRISE",
                     "full_vaishnava_rules_implemented": false
                   },
                   "automatic_score_authorized": false
