@@ -158,11 +158,24 @@ const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)))r
 
 /* ---------- Вхід екрана й зміна бала ---------- */
 function enter(el,dy=10,dur=320){if(!el||!motionOn()||!el.animate)return;el.animate([{opacity:0,transform:`translateY(${dy}px)`},{opacity:1,transform:'none'}],{duration:dur,easing:'cubic-bezier(.2,.8,.2,1)'})}
+function restartScene(route){
+  const scene=route.querySelector('.nr-scene');
+  if(scene&&motionOn()&&scene.getAnimations)scene.getAnimations({subtree:true}).forEach(a=>{try{a.cancel();a.play()}catch{}});
+}
 function wrapRouter(){
   if(typeof window.fp434Go!=='function'||window.fp434Go.__nrs)return false;
   const orig=window.fp434Go;
   const wrapped=function(name){const before=document.querySelector('.nr-route.active');const out=orig.apply(this,arguments);
-    const now=document.querySelector('.nr-route.active');navInd();if(now&&now!==before){mount(); /* вхід екрана — чинна анімація B17 nr-route-enter 180 мс; власну не накладаємо */const s=now.querySelector('.nr-scene');if(s&&motionOn()&&s.getAnimations)s.getAnimations({subtree:true}).forEach(a=>{try{a.cancel();a.play()}catch{}}) /* повтор прокреслення без повторного розбору SVG */}
+    const now=document.querySelector('.nr-route.active');
+    if(now?.dataset.route==='panch'&&now!==before){
+      // Give the new route and selected sky one paint before fit and decorative layout reads.
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!now.classList.contains('active'))return;
+        mount();navInd();restartScene(now);
+      }));
+      return out;
+    }
+    navInd();if(now&&now!==before){mount(); restartScene(now);}
     return out};
   wrapped.__nrs=true;window.fp434Go=wrapped;return true;
 }
@@ -179,7 +192,7 @@ function watchScores(){document.querySelectorAll('.nr-o-score').forEach(s=>{cons
 function start(){if(start.done)return;start.done=true;try{mount()}catch(e){console.error('NRScenes mount',e)}if(!wrapRouter()){let n=0;const t=setInterval(()=>{if(wrapRouter()||++n>40)clearInterval(t)},100)}watchScores();
   mo.observe(document.body,{childList:true,subtree:true,characterData:true});
   window.addEventListener('nr:locale',()=>{mount();navInd()});addEventListener('resize',navInd);addEventListener('online',mount);addEventListener('offline',mount);navInd();
-  const nav=document.getElementById('mobileNav');if(nav)new MutationObserver(navInd).observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current']});reduce.addEventListener?.('change',mount);
+  const nav=document.getElementById('mobileNav');if(nav)new MutationObserver(()=>{if(!document.querySelector('#nrRoute-panch.active'))navInd();}).observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current']});reduce.addEventListener?.('change',mount);
   setInterval(()=>{if(!document.hidden)mount()},60000);
 }
 // Старт без rAF: у частині сценаріїв (мова en) перший кадр не настає до кінця збирання оболонки.
