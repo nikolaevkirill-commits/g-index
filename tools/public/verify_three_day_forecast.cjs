@@ -558,6 +558,31 @@ async function checkFirstArchiveHandoff(browser,base){
   allowed=false;await enter(null);
   assert((await p.evaluate(()=>window.testStripReads))>0,'expired handoff must request the receipt');
   assert.deepEqual(errors,[]);
+
+  // One publication feeds the overview and integrated strip at the six-hour edge.
+  async function openAtFreshnessEdge(){
+   await p.evaluate(()=>fp434Go('today',false));
+   if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+   await toggle.click();
+  }
+  allowed=true;issue(4,at-6*3600e3-1);
+  await openAtFreshnessEdge();
+  await today.locator('[data-hourly-source][data-state="stale"]').waitFor();
+  await panel.getByText('Квитанція NOAA застаріла').waitFor();
+  assert.equal(await panel.locator('li').count(),0,'Today must hide stale observations');
+  await enter(null);
+  assert.match(await strip.locator('.sr-ds-kpstate').innerText(),/квитанція NOAA застаріла/);
+  assert.equal(await strip.locator('[data-kp]').count(),0,'the strip must hide stale observations');
+  assert.equal(await strip.locator('[data-slot] .sr-ds-sky').count(),9,'calendar and sky rows survive expiry');
+
+  issue(3,at-6*3600e3);
+  await openPanel(3);
+  await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
+  await enter(3);
+  const localStamp=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',
+   hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(issued));
+  assert((await strip.locator('.sr-ds-kpstate').innerText()).includes(localStamp),'both views must show the same receipt time');
+  console.log('PASS shared NOAA freshness: overview and strip expire together and recover from the same receipt');
   console.log('PASS first NOAA handoff, changed digest, changed receipt time, identical issue and expired handoff with HTTP 503');
  }finally{releaseCore();await context.close();}
 }

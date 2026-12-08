@@ -40,12 +40,12 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
   // Consumer refresh and rAF can rebuild this card after 350 ms. Read one atomic snapshot
   // only when the selected day's expected Tara is present; incorrect/missing output still fails.
   let handle;
-  try{handle=await p.waitForFunction(({ds,tara})=>{
+  try{handle=await p.waitForFunction(({ds,tara,mode})=>{
    const sel=document.querySelector('#nrRoute-today [data-overview="today"] select');
    const y=document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you'),text=y?.innerText||'';
-   if(sel?.value!==ds||!y?.querySelector('li')||!text.includes(tara))return false;
+   if(sel?.value!==ds||!y?.querySelector('li')||!text.includes(tara)||!text.includes(mode))return false;
    return {text,signals:[...y.querySelectorAll('[data-signal]')].map(el=>({name:el.querySelector('.nr-you-signal-head strong').innerText,glyph:el.querySelector('.nr-you-glyph').innerText,tone:el.querySelector('.nr-you-tone').innerText,explanation:el.querySelector('.nr-you-signal-content > p').innerText})),score:document.querySelector('#nrRoute-today .nr-o-score').textContent,ref:String(fp469ConsumerForDate({ds}).consumer.score)};
-  },{ds:day.date,tara:expectedTara},{timeout:10000,polling:50});}
+  },{ds:day.date,tara:expectedTara,mode},{timeout:10000,polling:50});}
   catch(e){throw Error(entry+' '+lang+' '+day.date+' natal readiness: '+await p.locator('#nrRoute-today [data-day-you]').textContent().catch(()=>'(card missing)')+'; '+e.message);}
   const r=await handle.jsonValue();await handle.dispose();
   assert.ok(r.signals.every(x=>x.name&&x.glyph&&/^[▲▼●]/.test(x.tone)&&x.explanation.length>15),'each signal must visibly carry a glyph, name, status and explanation');

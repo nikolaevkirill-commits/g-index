@@ -886,7 +886,19 @@
      event.preventDefault();
      skyButton.focus({preventScroll:true});
     });
-    skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.openMoment?.(live?new Date().toISOString():skyButton.dataset.at);});
+    skyButton.addEventListener('click',()=>{
+      const now=Date.now();
+      const live=item.classList.contains('is-now')&&now>=b.from&&now<b.to;
+      const instant=live?new Date(now).toISOString():skyButton.dataset.at;
+      if(root.SRSkyTime?.openMoment){root.SRSkyTime.openMoment(instant);return;}
+      if(!root.location.pathname.endsWith('/design-b17.html')||!instant)return;
+      // B17 has the day strip, but its legacy shell does not load the selected sky clock.
+      const destination=new URL('index.html',root.location.href);
+      if(root.GINDEX_PLAY_CHANNEL)destination.searchParams.set('channel','play');
+      destination.searchParams.set('skyAt',instant);
+      destination.hash='panch';
+      root.location.assign(destination);
+    });
     if(compactIntro)time.after(skyButton);else head.append(skyButton);
     const title=node('p','sr-ds-headline',headline);
     const kpLine=node('p','sr-ds-kp');kpLine.append(node('b','',p.field+': '));
