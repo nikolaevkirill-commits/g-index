@@ -237,6 +237,13 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
  html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) {
   grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:3px!important; padding:4px!important;
  }
+ /* Keep the receipt above the event preview and its optional cloud control. */
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > .sr-p0-source {
+  grid-row:2/3!important;
+ }
+ html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > .sr-p0-sky-preview {
+  grid-row:3/4!important;
+ }
  html.wow body #fp434Shell #nrRoute-today [data-app-today][data-overview] .nr-o-hero:has(>.sr-p0-sky-preview[data-large-text]:not([hidden])) > .nr-o-verdict {
   grid-area:1/1/2/-1!important; display:grid!important; grid-template-columns:68px minmax(0,1fr) minmax(0,1fr)!important;
   align-items:center!important; column-gap:4px!important;
