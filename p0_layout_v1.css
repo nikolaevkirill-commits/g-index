@@ -376,3 +376,19 @@ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text][data
 .nr-dv-you .nr-you-group-long details[open]>summary>span::after{content:' ▾'}
 .nr-dv-you .nr-you-group-long details>summary>small{font-weight:500;opacity:.9}
 .nr-dv-you .nr-you-group-long details>.nr-you-items{margin-top:10px}
+
+/* Keep the place and local time in the masthead. The event inherits that place;
+   its accessible name still describes the destination, including the city. */
+@media (max-width:360px) and (max-height:640px) {
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-compact-reason=text]:not([hidden])) > header .sr-short-sun-status,
+ #nrRoute-today.active:has(.sr-p0-sky-preview[data-compact-reason=text]:not([hidden])) .nr-dc-date-full,
+ #nrRoute-today.active .sr-p0-sky-preview[data-compact-reason=text] .sr-short-event-place {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+ }
+ #nrRoute-today.active:has(.sr-p0-sky-preview[data-compact-reason=text]:not([hidden])) .nr-dc-date-short {display:inline!important}
+ html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-compact-reason=text] > [data-p0-next-sky] {
+  display:block; padding-block:2px!important; min-height:44px;
+ }
+ #nrRoute-today .sr-p0-sky-preview[data-compact-reason=text] > [data-p0-next-sky] time {margin-inline-start:.3em}
+}

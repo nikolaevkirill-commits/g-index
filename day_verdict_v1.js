@@ -99,7 +99,15 @@ function render(){
  box.innerHTML=`<p class="nr-dv-tone" data-tone-key="${v.tone}">${esc(t(v.tone))}</p>${line('good',v.good)}${line('avoid',v.avoid)}${line('check',v.care)}`;fitTone(box.firstElementChild);
  let whyBox=hero.querySelector('[data-day-why]');
  if(!whyBox){whyBox=document.createElement('details');whyBox.className='nr-day-why';whyBox.dataset.dayWhy='';whyBox.setAttribute('translate','no')}
- if(verdict.nextElementSibling!==whyBox)verdict.after(whyBox);
+ // The disclosure follows the source on desktop and the compact grid actions on mobile.
+ const more=hero.querySelector(':scope > [data-space-alert]');
+ const source=hero.querySelector(':scope > [data-p0-source]');
+ if(matchMedia('(max-width:600px)').matches){
+  if(more){if(whyBox.nextElementSibling!==more)more.before(whyBox);} else if(hero.lastElementChild!==whyBox)hero.append(whyBox);
+ }else{
+  const anchor=source||verdict;
+  if(anchor.nextElementSibling!==whyBox)anchor.after(whyBox);
+ }
  // Keep optional personal tools below the public DayLine and weather.
  let youBox=r.querySelector(':scope > [data-day-you]');
  if(!youBox){

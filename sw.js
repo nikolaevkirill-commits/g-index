@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp581-sky-route-20261208';
+const CACHE_VERSION = 'fp581-noaa-compact-20261211';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -310,12 +310,13 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': 'db02498178ae97b9cca8f71aa905603b1646dbf2f567a4be84caa8db35214b63',
-  './product_shell_v1.js': '925ac9e11ab24333ca3cd9e20a2dd6f4520f6d7c80212c011c5aec6e24d3d206',
+  './sky_time_v1.js': 'b1fde7bdb1736a0eb8c3155a50d4469756f37a97198b56665bc5fec5ad507e9a',
+  './preview-v4/product_shell_v1.js': '2210322a46e795841e26e63ce6d124093e9d1c2ed5ae0bd81f7b6d5a7b84d61b',
+  './product_shell_v1.js': '60c7e6d8e403de100ca8f60030164fb05e58d1747098447b1019eb38b7cf26f2',
   './core_runtime_v1.js': 'f9e68e9ca94b7fb9bf17d64e9f7349c02a9acd32d6535c0e89fe87289e32e586',
-  './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
+  './locale_overview_v1.js': '5d5255667f927c83c6343185ae383cc98fafe1cdb1cf9285807d5a02bb1c76aa',
   './preview-v4/core_runtime_v1.js': '280ea267be74a090d9f6a4f1e43c22b62e1b781e5531fa80a01e54b5bd230580',
-  './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
+  './preview-v4/locale_overview_v1.js': '6025604a9d732ee41a857507634c6edc55332cbc5434668bc27c832562197dd7',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';
 const packedShellScripts = new Map();

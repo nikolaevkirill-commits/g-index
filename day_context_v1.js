@@ -122,7 +122,10 @@ function bar(root,ds,sel){
  const t=todayKey(),isToday=ds===t;
  el.dataset.state=isToday?'today':'other';el.dataset.selectedDate=ds;
  const dt=deltaText(ds);
- const html='<span class="nr-dc-head"><strong>'+esc(isToday?tr('Сьогодні')+' · '+dayLabel(ds):dayLabel(ds)+' · '+tr('не сьогодні'))+'</strong>'+(dt?'<span class="nr-dc-delta" data-day-delta>'+esc(dt)+'</span>':'')+'</span>'+
+ const fullDay=dayLabel(ds);
+ const shortDay=isToday?new Intl.DateTimeFormat(loc(),{timeZone:'UTC',day:'2-digit',month:'2-digit'}).format(new Date(ds+'T12:00:00Z')):'';
+ const caption=isToday?esc(tr('Сьогодні'))+' · <span class="nr-dc-date-full">'+esc(fullDay)+'</span><span class="nr-dc-date-short" hidden aria-hidden="true">'+esc(shortDay)+'</span>':esc(fullDay+' · '+tr('не сьогодні'));
+ const html='<span class="nr-dc-head"><strong>'+caption+'</strong>'+(dt?'<span class="nr-dc-delta" data-day-delta>'+esc(dt)+'</span>':'')+'</span>'+
   (isToday||!sel?'':'<button type="button" class="nr-dc-today">'+esc(tr('До сьогодні'))+'</button>');
  // Idempotent: rewriting unchanged markup would re-trigger layout observers and drop focus elsewhere.
  if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html;}

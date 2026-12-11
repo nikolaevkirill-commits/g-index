@@ -205,7 +205,12 @@ function renderFirstSun(s,above){
  const text=status+' · '+label+' · '+timeText(s.at,s.zone);
  const state=above===null?'unavailable':above?'above':'below';
  if(firstSun.dataset.state!==state)firstSun.dataset.state=state;
- if(firstSun.textContent!==text)firstSun.textContent=text;
+ if(firstSun.textContent!==text){
+  const statusPart=document.createElement('span');
+  statusPart.className='sr-short-sun-status';
+  statusPart.textContent=status+' · ';
+  firstSun.replaceChildren(statusPart,document.createTextNode(label+' · '+timeText(s.at,s.zone)));
+ }
  showFirstSun(!!today.closest('.nr-route.active'));
 }
 function showFirstSun(show){
@@ -278,6 +283,9 @@ function positionFirstSky(hero,large){
  // Wide large-text grid shows the receipt above the score row; elsewhere the receipt follows the sky preview.
  if(chip&&verdict&&large&&!narrow){if(chip.nextElementSibling!==verdict)verdict.before(chip);}
  else if(chip&&!large&&(chip.compareDocumentPosition(firstSky)&Node.DOCUMENT_POSITION_FOLLOWING))firstSky.after(chip);
+ const why=hero.querySelector(':scope > [data-day-why]');
+ const more=hero.querySelector(':scope > [data-space-alert]');
+ if(why&&more&&matchMedia('(max-width:600px)').matches&&why.nextElementSibling!==more)more.before(why);
 }
 let skyTextFrame=0;
 const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
@@ -337,7 +345,11 @@ function renderFirstSky(s,orbit,x,y){
  button.dataset.body=event.planet||(/^(sun|evNoon)/.test(event.kind)?'Sun':/^moon/.test(event.kind)?'Moon':'');
  time.dateTime=button.dataset.at;
  time.textContent=format.format(moment);
- button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:eventLabel(event))+' · '+placeLabel(s.loc);
+ const eventTitle=name?t(event.kind)+' → '+name:eventLabel(event);
+ const placePart=document.createElement('span');
+ placePart.className='sr-short-event-place';
+ placePart.textContent=' · '+placeLabel(s.loc);
+ button.firstElementChild.replaceChildren(document.createTextNode(eventTitle),placePart);
  button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
  const cover=window.SRCloudCover;
  if(cloud&&cover){
