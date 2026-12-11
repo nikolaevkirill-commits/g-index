@@ -123,12 +123,24 @@ function bar(root,ds,sel){
  el.dataset.state=isToday?'today':'other';el.dataset.selectedDate=ds;
  const dt=deltaText(ds);
  const fullDay=dayLabel(ds);
- const shortDay=isToday?new Intl.DateTimeFormat(loc(),{timeZone:'UTC',day:'2-digit',month:'2-digit'}).format(new Date(ds+'T12:00:00Z')):'';
- const caption=isToday?esc(tr('Сьогодні'))+' · <span class="nr-dc-date-full">'+esc(fullDay)+'</span><span class="nr-dc-date-short" hidden aria-hidden="true">'+esc(shortDay)+'</span>':esc(fullDay+' · '+tr('не сьогодні'));
- const html='<span class="nr-dc-head"><strong>'+caption+'</strong>'+(dt?'<span class="nr-dc-delta" data-day-delta>'+esc(dt)+'</span>':'')+'</span>'+
+ const shortDay=isToday?new Intl.DateTimeFormat(loc(),{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit'}).format(new Date(ds+'T12:00:00Z')):'';
+ const caption=isToday?'<strong class="nr-dc-date-full">'+esc(tr('Сьогодні')+' · '+fullDay)+'</strong>'+
+  '<details class="nr-dc-date-short" hidden><summary>'+esc(shortDay)+'</summary><div data-date-and-sun></div></details>':
+  '<strong>'+esc(fullDay+' · '+tr('не сьогодні'))+'</strong>';
+ const html='<div class="nr-dc-head">'+caption+(dt?'<span class="nr-dc-delta" data-day-delta>'+esc(dt)+'</span>':'')+'</div>'+
   (isToday||!sel?'':'<button type="button" class="nr-dc-today">'+esc(tr('До сьогодні'))+'</button>');
  // Idempotent: rewriting unchanged markup would re-trigger layout observers and drop focus elsewhere.
  if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html;}
+ const compact=el.querySelector('.nr-dc-date-short');
+ if(compact){
+  const showContext=()=>{
+   if(!compact.open)return;
+   const status=document.querySelector('header [data-sun-first-screen]')?.textContent.trim();
+   compact.querySelector('[data-date-and-sun]').textContent=[fullDay,status].filter(Boolean).join(' · ');
+  };
+  compact.ontoggle=showContext;
+  showContext();
+ }
  const b=el.querySelector('.nr-dc-today');
  if(b)b.onclick=()=>{sel.value=t;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));};
 }
