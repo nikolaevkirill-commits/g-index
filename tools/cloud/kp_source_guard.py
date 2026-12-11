@@ -109,4 +109,6 @@ def bulletin_evidence(raw, body, retrieved_at):
     if len(matches) < 8 or matches != {instant for instant in table if instant >= min(matches)}:
         raise ValueError('Incomplete forecast overlap')
     return {'url': BULLETIN_URL, 'issued_at': issued.isoformat(), 'matched_slots': len(matches),
+            'table_sha256': hashlib.sha256(body).hexdigest(),
+            'coverage_from': min(table).isoformat(), 'coverage_until': (max(table)+timedelta(hours=3)).isoformat(),
             'sha256': hashlib.sha256(raw).hexdigest(), 'text': text}
