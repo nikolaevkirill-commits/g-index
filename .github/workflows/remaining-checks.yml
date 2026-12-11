@@ -1,0 +1,137 @@
+name: SkyRhythm independent remaining checks 11a1b20
+on:
+  push:
+    branches: [codex/qa-remainder-11a1b20]
+permissions:
+  contents: read
+jobs:
+  remaining:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 11a1b20d5d73f03a2670389e7c0f19fdd8b51293
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "11a1b20d5d73f03a2670389e7c0f19fdd8b51293" && test -z "$(git status --porcelain)"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install pyswisseph==2.10.3.2
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - id: ready
+        run: node -e "require('playwright')" && python -c "import swisseph"
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_day_match.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_natal_sky.cjs --slow-render
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_natal_shared_moon.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_notification_navigation.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_panchanga_cache.cjs cache-regression
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_text_reflow.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_all_routes_reflow.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_no_overlap.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_calendar_selection.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_day_context.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_day_context_guards.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
+          node tools/public/verify_sky_live.cjs
+          node tools/public/verify_sky_design_fp581.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_sky_live_guards.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_shared_clock.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_moon_gl.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_moon_gl_integration.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_motion_settings.cjs
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_first_screen_order.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_week_ahead.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        name: Verify three-day forecast and NOAA fallbacks
+        run: node tools/public/verify_three_day_forecast.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        name: Verify chronological sky event, exact UTC, Back scroll and NOAA state
+        run: node tools/public/verify_event_route_fp578.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        name: Verify opt-in cloud cover under the first-screen event
+        run: node tools/public/verify_cloud_cover_fp579.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        name: Verify reminder before the selected sky moment
+        run: node tools/public/verify_event_reminder_fp579.cjs
+      # FP571: published personal day line (calculation contracts, Swiss references, page in browser)
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_activity.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_audit_fixes.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_correlated.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_dayline.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_election.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_factors.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_interval_chain.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_moon_readings.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_page_browser.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_phase_convention.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_priority.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_personal_sidereal_nutation.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_lunar_core.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_lunar_pages_browser.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_ovation_light.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_review_fp569d.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_moon_kp_fp569f.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_polish_fp569j.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_mobile_polish_fp569k.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_wow_fp569n.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/verify_plain_fp569o.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/check_final_score_v113.cjs . final-score-regression.json
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/check_legacy_sync_v112.cjs . legacy-regression.json
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/check_product_brand_v123.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/science_festival_engine.cjs festival-unit
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/science_festival_ui.cjs festival-ui
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/science_festival_offline.cjs festival-offline
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node tools/public/science_festival_library.cjs
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python tools/public/build_pages.py
