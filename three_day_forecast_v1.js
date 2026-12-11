@@ -517,7 +517,7 @@
    tithi:'тітхі',nakshatra:'накшатра',yoga:'йога',
    sunrise:'схід Сонця',sunset:'захід Сонця',noon:'полудень',dawn:'світанок',dusk:'кінець сутінків',moonrise:'схід Місяця',moonset:'захід Місяця',
    quarter:['молодик','перша чверть Місяця','повня','остання чверть Місяця'],
-   note:'Kp — планетарний тригодинний індекс NOAA, однаковий для всіх міст. Тітхі, накшатра та йога — розрахунок панчанги на момент початку блоку; стрілка показує зміну всередині блоку. Світанок і кінець сутінків відповідають Сонцю на 6° під горизонтом. Події неба розраховано для вибраного місця. Окремого значення на кожну годину NOAA не публікує.'},
+   note:'Kp — планетарний тригодинний індекс NOAA, однаковий для всіх міст. Тітхі, накшатра та йога — розрахунок панчанги на момент початку блоку; стрілка показує зміну всередині блоку. Світанок і кінець сутінків відповідають Сонцю на 6° під горизонтом. Події неба розраховано для вибраного місця. Окремого значення на кожну годину NOAA не публікує. На історичних даних тригодинний прогноз NOAA не був точнішим за просте стале значення Kp 2.'},
   en:{clockShift:'clock change',openSky:'in the sky →',skyAt:'Open the sky at {t}',noDayKp:'NOAA publishes no three-hour Kp values for this date',peak:'highest Kp of the day',openDay:'Day in 3-hour blocks →',title:'Day in 3-hour blocks',lead:'NOAA Kp, Jyotish and the sky in one schedule. Block edges match the NOAA three-hour intervals.',
    place:'Place',kp:'Kp',jyotish:'Jyotish',sky:'Sky',observed:'observed',estimated:'preliminary estimate',predicted:'forecast',
    noKp:'no NOAA data for this interval',staleKp:'NOAA receipt is out of date, values hidden',loadingKp:'checking the NOAA receipt…',failKp:'no verified NOAA receipt',
@@ -525,7 +525,7 @@
    tithi:'tithi',nakshatra:'nakshatra',yoga:'yoga',
    sunrise:'sunrise',sunset:'sunset',noon:'solar noon',dawn:'dawn',dusk:'end of dusk',moonrise:'moonrise',moonset:'moonset',
    quarter:['new Moon','first quarter Moon','full Moon','last quarter Moon'],
-   note:'Kp is the NOAA planetary three-hour index, the same for every city. Tithi, nakshatra and yoga are panchanga calculations at the start of each block; an arrow marks a change inside the block. Dawn and end of dusk mean the Sun is 6° below the horizon. Sky events are computed for the selected place. NOAA does not publish a separate value for every hour.'},
+   note:'Kp is the NOAA planetary three-hour index, the same for every city. Tithi, nakshatra and yoga are panchanga calculations at the start of each block; an arrow marks a change inside the block. Dawn and end of dusk mean the Sun is 6° below the horizon. Sky events are computed for the selected place. NOAA does not publish a separate value for every hour. On past data the NOAA three-hour forecast was no more accurate than a constant Kp 2.'},
   es:{clockShift:'cambio de hora',openSky:'en el cielo →',skyAt:'Abrir el cielo a las {t}',noDayKp:'NOAA no publica valores Kp de tres horas para esta fecha',peak:'Kp más alto del día',openDay:'Día en bloques de 3 horas →',title:'El día en bloques de 3 horas',lead:'Kp de NOAA, Jyotish y el cielo en un solo horario. Los límites coinciden con los intervalos de tres horas de NOAA.',
    place:'Lugar',kp:'Kp',jyotish:'Jyotish',sky:'Cielo',observed:'observado',estimated:'estimación preliminar',predicted:'pronóstico',
    noKp:'sin datos de NOAA para este intervalo',staleKp:'los datos de NOAA están desactualizados; valores ocultos',loadingKp:'comprobando los datos de NOAA…',failKp:'sin datos verificados de NOAA',
@@ -533,7 +533,7 @@
    tithi:'tithi',nakshatra:'nakshatra',yoga:'yoga',
    sunrise:'salida del Sol',sunset:'puesta del Sol',noon:'mediodía solar',dawn:'alba',dusk:'fin del crepúsculo',moonrise:'salida de la Luna',moonset:'puesta de la Luna',
    quarter:['luna nueva','cuarto creciente','luna llena','cuarto menguante'],
-   note:'Kp es el índice planetario de tres horas de NOAA, igual para todas las ciudades. Tithi, nakshatra y yoga se calculan al inicio de cada bloque; la flecha marca un cambio dentro del bloque. El alba y el fin del crepúsculo corresponden al Sol 6° bajo el horizonte. Los eventos del cielo se calculan para el lugar elegido. NOAA no publica un valor para cada hora.'},
+   note:'Kp es el índice planetario de tres horas de NOAA, igual para todas las ciudades. Tithi, nakshatra y yoga se calculan al inicio de cada bloque; la flecha marca un cambio dentro del bloque. El alba y el fin del crepúsculo corresponden al Sol 6° bajo el horizonte. Los eventos del cielo se calculan para el lugar elegido. NOAA no publica un valor para cada hora. Con datos históricos, el pronóstico de tres horas de NOAA no fue más preciso que un Kp 2 constante.'},
   fr:{clockShift:'changement d’heure',openSky:'dans le ciel →',skyAt:'Ouvrir le ciel à {t}',noDayKp:'La NOAA ne publie pas de valeurs Kp sur trois heures pour cette date',peak:'Kp le plus élevé du jour',openDay:'Journée par tranches de 3 h →',title:'La journée par tranches de 3 heures',lead:'Kp de la NOAA, Jyotish et ciel dans un seul horaire. Les limites suivent les intervalles de trois heures de la NOAA.',
    place:'Lieu',kp:'Kp',jyotish:'Jyotish',sky:'Ciel',observed:'observé',estimated:'estimation préliminaire',predicted:'prévision',
    noKp:'aucune donnée NOAA pour cet intervalle',staleKp:'les données de la NOAA sont périmées ; valeurs masquées',loadingKp:'vérification des données NOAA…',failKp:'aucune donnée NOAA vérifiée',
@@ -541,7 +541,7 @@
    tithi:'tithi',nakshatra:'nakshatra',yoga:'yoga',
    sunrise:'lever du Soleil',sunset:'coucher du Soleil',noon:'midi solaire',dawn:'aube',dusk:'fin du crépuscule',moonrise:'lever de la Lune',moonset:'coucher de la Lune',
    quarter:['nouvelle lune','premier quartier','pleine lune','dernier quartier'],
-   note:'Le Kp est l’indice planétaire de trois heures de la NOAA, identique pour toutes les villes. Tithi, nakshatra et yoga sont calculés au début de chaque tranche ; une flèche signale un changement dans la tranche. L’aube et la fin du crépuscule correspondent au Soleil à 6° sous l’horizon. Les événements du ciel sont calculés pour le lieu choisi. La NOAA ne publie pas de valeur pour chaque heure.'}
+   note:'Le Kp est l’indice planétaire de trois heures de la NOAA, identique pour toutes les villes. Tithi, nakshatra et yoga sont calculés au début de chaque tranche ; une flèche signale un changement dans la tranche. L’aube et la fin du crépuscule correspondent au Soleil à 6° sous l’horizon. Les événements du ciel sont calculés pour le lieu choisi. La NOAA ne publie pas de valeur pour chaque heure. Sur les données passées, la prévision sur trois heures de la NOAA n’était pas plus précise qu’un Kp 2 constant.'}
  };
  const STRIP_KINDS=['tithi','nakshatra','yoga'];
  function stripCopy(){return stripWords[root.NRLocale?.language]||stripWords.uk;}

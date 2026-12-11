@@ -3,6 +3,7 @@
    (12:00 за Києвом). Традиційні значення, не перевірено; на бал не впливає. Без часу народження знак Місяця
    може бути неоднозначним — тоді це сказано прямо. */
 (()=>{'use strict';
+let longOpen=false;
 const I=['uk','en','es','fr'],L=()=>{const l=window.NRLocale?.language||'uk';return I.includes(l)?l:'en'},ix=()=>I.indexOf(L());
 const T={
  you:['Для тебе:','For you:','Para ti:','Pour vous :'],
@@ -16,6 +17,20 @@ const T={
  sade:['Фаза {p} з 3: Сатурн у {h}-му знаку від натального Місяця','Phase {p} of 3: Saturn in the {h} sign from your natal Moon','Fase {p} de 3: Saturno en el signo {h} desde tu Luna natal','Phase {p} sur 3 : Saturne dans le signe {h} depuis votre Lune natale'],
  dhaiya:['Сатурн у {h}-му знаку від натального Місяця','Saturn in the {h} sign from your natal Moon','Saturno en el signo {h} desde tu Luna natal','Saturne dans le signe {h} depuis votre Lune natale'],
  jup:['Юпітер у {h}-му знаку від натального Місяця','Jupiter in the {h} sign from your natal Moon','Júpiter en el signo {h} desde tu Luna natal','Jupiter dans le signe {h} depuis votre Lune natale'],
+ chandrabala:['Місяць дня у {h}-му знаку від натального','The Moon of the day is in the {h} sign from your natal Moon','La Luna del día está en el signo {h} desde tu Luna natal','La Lune du jour est dans le {h} signe depuis votre Lune natale'],
+ dasha:['Махадаша {m} до {d1}; антардаша {a} до {d2}','Mahadasha of {m} until {d1}; antardasha of {a} until {d2}','Mahadasha de {m} hasta {d1}; antardasha de {a} hasta {d2}','Mahadasha de {m} jusqu’au {d1} ; antardasha de {a} jusqu’au {d2}'],
+ dashaShift:[' Година неточності в часі народження зсуває межі приблизно на {n}.',' One hour of error in the birth time shifts these dates by about {n}.',' Una hora de error en la hora de nacimiento desplaza estas fechas unos {n}.',' Une heure d’erreur sur l’heure de naissance décale ces dates d’environ {n}.'],
+ groupDay:['Сьогодні','Today','Hoy','Aujourd’hui'],
+ groupLong:['Довгі періоди','Long periods','Periodos largos','Périodes longues'],
+ sumCaution:['Обережність','Caution','Precaución','Prudence'],
+ sumGood:['Сприятливо','Favourable','Favorable','Favorable'],
+ sumNone:['Особливих сигналів на сьогодні немає.','No notable signals for today.','Hoy no hay señales destacadas.','Pas de signal notable aujourd’hui.'],
+ nowPill:['зараз','now','ahora','maintenant'],
+ period:[' Увесь період: {a} — {b}.',' Whole period: {a} – {b}.',' Periodo completo: {a} – {b}.',' Période entière : {a} – {b}.'],
+ ingress:[' Перехід у наступний знак: {d}.',' Moves to the next sign: {d}.',' Pasa al signo siguiente: {d}.',' Passe au signe suivant : {d}.'],
+ muhurta:['Абхіджит {a} · Раху калам {r} · Ямаганда {y}','Abhijit {a} · Rahu kalam {r} · Yamaganda {y}','Abhijit {a} · Rahu kalam {r} · Yamaganda {y}','Abhijit {a} · Rahu kalam {r} · Yamaganda {y}'],
+ muhurtaWed:[' У середу традиція Абхіджит не застосовує.',' On Wednesdays tradition does not use Abhijit.',' Los miércoles la tradición no usa Abhijit.',' Le mercredi, la tradition n’utilise pas Abhijit.'],
+ muhurtaNow:[' Зараз: {w}.',' Now: {w}.',' Ahora: {w}.',' Maintenant : {w}.'],
  jup_good:[' — сприятливо за традицією',' — favourable by tradition',' — favorable según la tradición',' — favorable selon la tradition'],
  jup_info:['. За цим правилом позиція довідкова.','. This position is shown for reference under this rule.','. Esta posición se muestra como referencia según esta regla.','. Cette position est donnée à titre indicatif selon cette règle.'],
  note:['традиція, не перевірено','tradition, not validated','tradición, no validado','tradition, non validé'],
@@ -69,7 +84,8 @@ function natal(d){
  const value=e.candidates.length?{
   sign:e.rashiCandidates.length===1?e.rashiCandidates[0]:null,
   nak:e.candidates.length===1?e.candidates[0]:null,
-  certain:e.rashiCandidates.length===1,nakCertain:e.candidates.length===1
+  certain:e.rashiCandidates.length===1,nakCertain:e.candidates.length===1,
+  birthAt:e.mode==='known'&&e.intervals?.length===1&&!e.instantAmbiguous?e.intervals[0].start:null
  }:null;
  lastBirth={key,value};return value;
 }
@@ -98,7 +114,7 @@ function place(){
  const loc=window.SRSkyTime?.place?.(true)||window.SRSkyTime?.snapshot?.()?.loc||null;
  const zone=loc?.zone||'Europe/Kyiv';
  let city='';try{city=window.SRSkyTime?.placeLabel?.(loc)||window.SRSkyTime?.cityLabel?.(loc)||loc?.label||''}catch{}
- return {zone,city:city||zone};
+ return {zone,city:city||zone,lat:Number.isFinite(loc?.lat)?loc.lat:50.4501,lon:Number.isFinite(loc?.lon)?loc.lon:30.5234};
 }
 function offsetMs(at,zone){const f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(at));const v=k=>Number(f.find(x=>x.type===k).value);return Date.UTC(v('year'),v('month')-1,v('day'),v('hour')%24,v('minute'),v('second'))-Math.floor(at/1000)*1000;}
 function localAt(ds,hour,zone){const [y,mo,d]=ds.split('-').map(Number),guess=Date.UTC(y,mo-1,d,hour);return guess-offsetMs(guess-offsetMs(guess,zone),zone);}
@@ -116,6 +132,48 @@ function grahasAt(at){
  try{const moon=L.bodyLongitude(at,'Moon'),sat=L.bodyLongitude(at,'Saturn'),jup=L.bodyLongitude(at,'Jupiter');
   return {Moon:{sign:Math.floor(moon/30)%12,nakshatra:L.at(at).nakshatra-1},Saturn:{sign:Math.floor(sat/30)%12},Jupiter:{sign:Math.floor(jup/30)%12}};}catch{return null}
 }
+// Vimshottari dasha from the natal Moon (Lahiri, the same lunar_core as every other screen). Year = 365.25 days.
+const DASHA_YEARS=[7,20,6,10,7,18,16,19,17],DASHA_LORD=[['Кету','Венери','Сонця','Місяця','Марса','Раху','Юпітера','Сатурна','Меркурія'],['Ketu','Venus','the Sun','the Moon','Mars','Rahu','Jupiter','Saturn','Mercury'],['Ketu','Venus','el Sol','la Luna','Marte','Rahu','Júpiter','Saturno','Mercurio'],['Ketu','Vénus','le Soleil','la Lune','Mars','Rahu','Jupiter','Saturne','Mercure']];
+function days(n){const f={uk:{one:'добу',few:'доби',many:'діб',other:'доби'},en:{one:'day',other:'days'},es:{one:'día',other:'días'},fr:{one:'jour',other:'jours'}}[L()];return n+' '+(f[new Intl.PluralRules(L()).select(n)]||f.other);}
+function dasha(birthAt,at){
+ const Lc=window.SkyRhythmLunar;if(!Number.isFinite(birthAt)||!Lc?.moonLongitude||!(at>=birthAt))return null;
+ const YEAR=365.25*864e5,W=360/27,lon=Lc.moonLongitude(birthAt),k=Math.floor(lon/W)%27,f=(lon-k*W)/W,first=k%9;
+ let start=birthAt-f*DASHA_YEARS[first]*YEAR;
+ for(let j=0;j<18;j++){const m=(first+j)%9,len=DASHA_YEARS[m]*YEAR;
+  if(at<start+len){let s=start;for(let q=0;q<9;q++){const a=(m+q)%9,al=len*DASHA_YEARS[a]/120;if(at<s+al){
+   const lon2=Lc.moonLongitude(birthAt+3600e3),dlon=((lon2-lon)%360+360)%360;
+   return {maha:m,mahaEnd:start+len,antar:a,antarEnd:s+al,shiftDays:dlon/W*DASHA_YEARS[first]*365.25};}s+=al}}
+  start+=len}
+ return null;
+}
+// Next sidereal sign change of a slow body: 2-day steps, then bisection to one hour.
+function nextSignChange(body,at,maxDays){const Lc=window.SkyRhythmLunar;if(!Lc?.bodyLongitude)return null;
+ const sign=t0=>Math.floor(Lc.bodyLongitude(t0,body)/30)%12,s0=sign(at),step=2*864e5;let a=at;
+ for(let i=0;i<maxDays/2;i++){const b=a+step;if(sign(b)!==s0){let lo=a,hi=b;while(hi-lo>36e5){const mid=(lo+hi)/2;if(sign(mid)===s0)lo=mid;else hi=mid}return hi}a=b}
+ return null;}
+// Whole Saturn period (Sade Sati: houses 12, 1, 2; Dhaiya: house 4 or 8) including retrograde returns.
+// 4-day scan over ±12 years, boundaries refined to one hour; cached per natal sign and day.
+const runCache=new Map();
+function saturnRun(natalSign,at,houses){const Lc=window.SkyRhythmLunar;if(!Lc?.bodyLongitude)return null;
+ const key=natalSign+'|'+houses.join(',')+'|'+Math.floor(at/864e5);if(runCache.has(key))return runCache.get(key);
+ const inRun=t0=>houses.includes(house(natalSign,Math.floor(Lc.bodyLongitude(t0,'Saturn')/30)%12)),step=4*864e5,span=12*365.25*864e5;
+ if(!inRun(at)){runCache.set(key,null);return null}
+ const edge=(a,b)=>{let lo=a,hi=b;const va=inRun(a);while(hi-lo>36e5){const mid=(lo+hi)/2;if(inRun(mid)===va)lo=mid;else hi=mid}return hi};
+ // Sample every 4 days; a gap shorter than 400 days (retrograde exit and return) does not end the period.
+ const GAP=Math.ceil(400/4),n=Math.ceil(span/step),v=[];for(let i=-n;i<=n;i++)v.push(inRun(at+i*step));
+ const c=n;let lo=c,hi=c;
+ for(let i=c;i>0;){if(v[i-1]){i--;lo=i;continue}let j=i-1;while(j>=0&&!v[j])j--;if(j<0||i-1-j>=GAP)break;i=j;lo=j}
+ for(let i=c;i<v.length-1;){if(v[i+1]){i++;hi=i;continue}let j=i+1;while(j<v.length&&!v[j])j++;if(j>=v.length||j-i-1>=GAP)break;i=j;hi=j}
+ const tAt=i=>at+(i-c)*step,start=lo>0?edge(tAt(lo-1),tAt(lo)):null,end=hi<v.length-1?edge(tAt(hi),tAt(hi+1)):null;
+ const r={start,end};runCache.set(key,r);return r;}
+// Muhurta windows of the local solar day: Abhijit (8th of 15), Rahu kalam and Yamaganda (eighths by weekday).
+const RAHU_PART=[8,2,7,5,6,4,3],YAMA_PART=[5,4,3,2,1,7,6];
+function dayWindows(ds){const A=window.Astronomy,pl=place();if(!A?.SearchRiseSet||!A?.Observer)return null;
+ try{const obs=new A.Observer(pl.lat,pl.lon,0),start=localAt(ds,0,pl.zone);
+  const rise=A.SearchRiseSet('Sun',obs,1,new Date(start),1)?.date?.getTime();if(!Number.isFinite(rise))return null;
+  const set=A.SearchRiseSet('Sun',obs,-1,new Date(rise+1),1)?.date?.getTime();if(!Number.isFinite(set))return null;
+  const D=set-rise,wd=new Date(ds+'T12:00:00Z').getUTCDay(),part=k=>({start:rise+D/8*(k-1),end:rise+D/8*k});
+  return {rise,set,wd,abhijit:{start:rise+D*7/15,end:rise+D*8/15},rahu:part(RAHU_PART[wd]),yama:part(YAMA_PART[wd])};}catch{return null}}
 function lines(ds,sky){
  const d=slot();if(!d)return {missing:true};
  const n=natal(d);if(!n)return {invalid:true};
@@ -138,15 +196,26 @@ function lines(ds,sky){
    }catch{}
   }else text+='.';
   text+=' '+p('tara');
-  items.push({k:relation.tone,body:'lunar',symbol:'☾',more:'tara',text});
+  items.push({k:relation.tone,body:'lunar',symbol:'☾',more:'tara',group:'day',text});
  }
  if(n.certain){
-  if(house(n.sign,g.Moon.sign)===8)items.push({k:'caution',body:'lunar',symbol:'☾',more:'chandra',text:t('chandra')});
+  if(house(n.sign,g.Moon.sign)===8)items.push({k:'caution',body:'lunar',symbol:'☾',more:'chandra',group:'day',text:t('chandra')});
   const hs=house(n.sign,g.Saturn.sign);
-  if([12,1,2].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'sade',text:t('sade').replace('{p}',hs===12?1:hs===1?2:3).replace('{h}',ord(hs))});
-  else if([4,8].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'dhaiya',text:t('dhaiya').replace('{h}',ord(hs))});
-  const hj=house(n.sign,g.Jupiter.sign);items.push({k:[2,5,7,9,11].includes(hj)?'good':'info',body:'jupiter',symbol:'♃',more:'jup',text:t('jup').replace('{h}',ord(hj))+([2,5,7,9,11].includes(hj)?t('jup_good'):t('jup_info'))});
+  const dfmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{day:'numeric',month:'long',year:'numeric',timeZone:place().zone}),ing=body=>{const x=nextSignChange(body,m.at,body==='Saturn'?1200:500);return x?t('ingress').replace('{d}',dfmt.format(x)).replace(/\.\.$/,'.'):''};const per=hh=>{const x=saturnRun(n.sign,m.at,hh);return x&&x.start&&x.end?t('period').replace('{a}',dfmt.format(x.start)).replace('{b}',dfmt.format(x.end)).replace(/\.\.$/,'.'):''};
+  if([12,1,2].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'sade',group:'long',text:t('sade').replace('{p}',hs===12?1:hs===1?2:3).replace('{h}',ord(hs))+'.'+per([12,1,2])+ing('Saturn')});
+  else if([4,8].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'dhaiya',group:'long',text:t('dhaiya').replace('{h}',ord(hs))+'.'+per([hs])+ing('Saturn')});
+  const hm=house(n.sign,g.Moon.sign);
+  if(hm!==8)items.push({k:[1,3,6,7,10,11].includes(hm)?'good':'info',body:'lunar',symbol:'☾',more:'chandrabala',group:'day',text:t('chandrabala').replace('{h}',ord(hm))+([1,3,6,7,10,11].includes(hm)?t('jup_good'):t('jup_info'))});
+  const hj=house(n.sign,g.Jupiter.sign);items.push({k:[2,5,7,9,11].includes(hj)?'good':'info',body:'jupiter',symbol:'♃',more:'jup',group:'long',text:t('jup').replace('{h}',ord(hj))+([2,5,7,9,11].includes(hj)?t('jup_good')+'.':t('jup_info'))+ing('Jupiter')});
  }
+ {const w=dayWindows(m.today?new Intl.DateTimeFormat('en-CA',{timeZone:place().zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(m.at):ds);if(w){
+  const span=x=>m.clock(x.start)+'–'+m.clock(x.end),inW=x=>m.today&&m.at>=x.start&&m.at<x.end,wed=w.wd===3;
+  const names=ix()===0?['Абхіджит','Раху калам','Ямаганда']:['Abhijit','Rahu kalam','Yamaganda'];
+  const rows=[{name:names[0],x:w.abhijit,k:wed?'info':'good'},{name:names[1],x:w.rahu,k:'caution'},{name:names[2],x:w.yama,k:'caution'}].sort((a,b)=>a.x.start-b.x.start).map(r=>({name:r.name,span:span(r.x),k:r.k,now:inW(r.x)}));
+  items.push({k:rows.some(r=>r.now&&r.k==='caution')?'caution':rows.some(r=>r.now&&r.k==='good')?'good':'info',body:'solar',symbol:'☀',more:'muhurta',group:'day',rows,text:wed?t('muhurtaWed').trim():''});}}
+ if(n.nakCertain&&n.birthAt){const ds2=dasha(n.birthAt,m.at);if(ds2){
+  const fmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{day:'numeric',month:'long',year:'numeric',timeZone:place().zone}),lord=DASHA_LORD[ix()];
+  items.push({k:'info',body:'lunar',symbol:'◷',more:'dasha',group:'long',text:t('dasha').replace('{m}',lord[ds2.maha]).replace('{d1}',fmt.format(ds2.mahaEnd)).replace('{a}',lord[ds2.antar]).replace('{d2}',fmt.format(ds2.antarEnd)).replace(/\.?$/,'.')+t('dashaShift').replace('{n}',days(Math.max(1,Math.round(ds2.shiftDays))))});}}
  return {missing:false,items,snapshot,...n};
 }
 // FP569l (owner: «розписати, і не тільки червоне чи зелене, а й знак»): plain «що це означає» for each line,
@@ -156,6 +225,9 @@ const MORE={
  tara:['Тара Бала: «зірку дня» (накшатру, де зараз Місяць) рахують від вашої зірки народження. 9 видів ідуть по колу: Віпат, Пратьяк, Найдхана і сама Джанма — обережні, решта — сприятливі. Змінюється приблизно щодня.','Tara Bala: the day’s star (the Moon’s nakshatra) is counted from your birth star. Nine kinds repeat: Vipat, Pratyak, Naidhana and Janma itself are cautious, the rest favourable. Changes about daily.','Tara Bala: la estrella del día se cuenta desde tu estrella natal. Nueve tipos se repiten; Vipat, Pratyak, Naidhana y Janma son de cautela.','Tara Bala : l’étoile du jour est comptée depuis votre étoile natale. Neuf types se répètent ; Vipat, Pratyak, Naidhana et Janma appellent à la prudence.'],
  sade:['Саде Саті — близько 7,5 року, поки Сатурн проходить знак перед вашим натальним Місяцем, сам знак і знак після нього (3 фази по ~2,5 року). У традиції — час навантаження й перевірки на міцність, а не прогноз конкретних подій.','Sade Sati: about 7.5 years while Saturn passes the sign before your natal Moon, that sign and the next (three ~2.5-year phases). In the tradition a time of load and testing, not a forecast of events.','Sade Sati: unos 7,5 años mientras Saturno pasa por el signo anterior a tu Luna natal, ese signo y el siguiente. Época de carga, no una predicción de hechos.','Sade Sati : environ 7,5 ans pendant que Saturne traverse le signe précédant votre Lune natale, ce signe et le suivant. Période d’effort, pas une prédiction.'],
  dhaiya:['Дхайя — близько 2,5 року, коли Сатурн у 4-му або 8-му знаку від вашого натального Місяця. У традиції — період зайвих турбот удома чи у справах.','Dhaiya: about 2.5 years with Saturn in the 4th or 8th sign from your natal Moon; traditionally extra worries at home or work.','Dhaiya: unos 2,5 años con Saturno en el 4.º u 8.º signo desde tu Luna natal.','Dhaiya : environ 2,5 ans avec Saturne dans le 4e ou 8e signe depuis votre Lune natale.'],
+ chandrabala:['Чандрабала: Місяць дня рахують від знака вашого натального Місяця. Сприятливими традиція вважає 1-й, 3-й, 6-й, 7-й, 10-й і 11-й знаки, 8-й знак — це Чандраштама (окремий рядок). Місяць переходить у наступний знак приблизно кожні 2,5 доби.','Chandra Bala: the Moon of the day is counted from the sign of your natal Moon. Tradition treats the 1st, 3rd, 6th, 7th, 10th and 11th signs as favourable; the 8th is Chandrashtama (a separate line). The Moon moves to the next sign about every 2.5 days.','Chandra Bala: la Luna del día se cuenta desde el signo de tu Luna natal. La tradición considera favorables los signos 1.º, 3.º, 6.º, 7.º, 10.º y 11.º; el 8.º es Chandrashtama (línea aparte). La Luna cambia de signo cada 2,5 días aproximadamente.','Chandra Bala : la Lune du jour se compte depuis le signe de votre Lune natale. La tradition juge favorables les 1er, 3e, 6e, 7e, 10e et 11e signes ; le 8e est Chandrashtama (ligne à part). La Lune change de signe environ tous les 2,5 jours.'],
+ muhurta:['Вікна дня рахують від сходу до заходу Сонця у вибраному місці. Абхіджит — 8-ма з 15 денних мухурт, біля місцевого полудня; традиція вважає її сприятливою для початку справ, окрім середи. Раху калам і Ямаганда — по одній восьмій світлового дня, порядок залежить від дня тижня; у ці проміжки традиція радить не починати нового.','Day windows are counted from sunrise to sunset at the chosen place. Abhijit is the 8th of 15 daytime muhurtas, around local noon; tradition treats it as good for starting things, except on Wednesday. Rahu kalam and Yamaganda are one eighth of daylight each, ordered by weekday; tradition advises not to start new things in them.','Las ventanas del día se cuentan del amanecer al ocaso en el lugar elegido. Abhijit es el 8.º de 15 muhurtas diurnos, cerca del mediodía local; la tradición lo considera bueno para empezar, salvo el miércoles. Rahu kalam y Yamaganda duran un octavo de la luz del día, según el día de la semana; la tradición aconseja no empezar nada nuevo en ellos.','Les fenêtres du jour se comptent du lever au coucher du Soleil au lieu choisi. Abhijit est le 8e des 15 muhurtas diurnes, vers midi local ; la tradition le juge propice pour commencer, sauf le mercredi. Rahu kalam et Yamaganda durent chacun un huitième du jour, selon le jour de la semaine ; la tradition conseille de ne rien commencer pendant ces périodes.'],
+ dasha:['Вімшоттарі даша — цикл на 120 років із 9 періодів: Кету 7, Венера 20, Сонце 6, Місяць 10, Марс 7, Раху 18, Юпітер 16, Сатурн 19, Меркурій 17 років. Перший період задає накшатра натального Місяця, а його залишок — частка накшатри, яку Місяць ще не пройшов у мить народження. Кожен період ділиться на ті самі 9 підперіодів (антардаш) пропорційно їхнім рокам. Рік — 365,25 доби, аянамша Лахірі.','Vimshottari dasha is a 120-year cycle of 9 periods: Ketu 7, Venus 20, Sun 6, Moon 10, Mars 7, Rahu 18, Jupiter 16, Saturn 19, Mercury 17 years. The nakshatra of the natal Moon sets the first period, and its remainder is the share of that nakshatra the Moon had not yet crossed at birth. Each period splits into the same 9 sub-periods (antardashas) in proportion to their years. A year is 365.25 days; Lahiri ayanamsha.','Vimshottari dasha es un ciclo de 120 años con 9 periodos: Ketu 7, Venus 20, Sol 6, Luna 10, Marte 7, Rahu 18, Júpiter 16, Saturno 19, Mercurio 17 años. La nakshatra de la Luna natal fija el primer periodo y su resto es la parte de esa nakshatra que la Luna aún no había recorrido al nacer. Cada periodo se divide en los mismos 9 subperiodos (antardashas) según sus años. Año de 365,25 días; ayanamsha Lahiri.','Le Vimshottari dasha est un cycle de 120 ans en 9 périodes : Ketu 7, Vénus 20, Soleil 6, Lune 10, Mars 7, Rahu 18, Jupiter 16, Saturne 19, Mercure 17 ans. La nakshatra de la Lune natale fixe la première période, et son reste est la part de cette nakshatra que la Lune n’avait pas encore parcourue à la naissance. Chaque période se divise en 9 sous-périodes (antardashas) proportionnelles à leurs années. Année de 365,25 jours ; ayanamsha Lahiri.'],
  jup:['Юпітер проходить один знак приблизно за рік. Положення у 2-му, 5-му, 7-му, 9-му чи 11-му знаку від вашого Місяця традиція вважає сприятливим (гроші, діти й творчість, партнерство, навчання, здобутки).','Jupiter spends about a year in each sign. The 2nd, 5th, 7th, 9th or 11th sign from your Moon is traditionally favourable (money, creativity, partnership, learning, gains).','Júpiter pasa un año por signo. Los signos 2, 5, 7, 9 y 11 desde tu Luna se consideran favorables.','Jupiter passe environ un an par signe. Les signes 2, 5, 7, 9 et 11 depuis votre Lune sont jugés favorables.']};
 const MORE_LABEL=['Як це визначають','How it is determined','Cómo se determina','Comment le détermine-t-on'];
 const SHAPE={good:'▲',caution:'▼',info:'●'};
@@ -167,7 +239,10 @@ const SIGNAL_TITLE={
  tara:T.tara,
  sade:['Саде Саті','Sade Sati','Sade Sati','Sade Sati'],
  dhaiya:['Дхайя','Dhaiya','Dhaiya','Dhaiya'],
- jup:P.jupiter
+ jup:P.jupiter,
+ chandrabala:['Чандрабала','Chandra Bala','Chandra Bala','Chandra Bala'],
+ dasha:['Вімшоттарі даша','Vimshottari dasha','Vimshottari dasha','Vimshottari dasha'],
+ muhurta:['Вікна дня','Day windows','Ventanas del día','Fenêtres du jour']
 };
 const SIGNAL_CONTEXT={
  sade:['Тривалий цикл Сатурна: ця фаза не змінюється щодня.','A long Saturn cycle: this phase does not change every day.','Un ciclo largo de Saturno: esta fase no cambia cada día.','Un cycle long de Saturne : cette phase ne change pas chaque jour.'],
@@ -184,9 +259,17 @@ function html(ds,sky){
  const badge=r.certain&&sign?`<div class="nr-you-sign"><span class="nr-you-medal" aria-hidden="true">${signGlyph[r.sign]}&#xFE0E;</span><div><p>${esc(p('moon'))} · <strong>${esc(sign)}</strong></p>${nakName?`<p class="nr-you-nak">${esc(NAK_LABEL[ix()])}: <strong>${esc(nakName)}</strong></p>`:''}<small>${esc(MOON_SIGN_NOTE[ix()])}</small></div></div>`:'';
  const nakOnly=!sign&&nakName?'<p class="nr-you-nak">'+esc(NAK_LABEL[ix()])+': <strong>'+esc(nakName)+'</strong></p>':'';
  const limits=[...(!r.certain?['uncertainSign']:[]),...(!r.nakCertain?['uncertainNak']:[])].map(k=>'<p class="nr-dv-you-warn">'+esc(t(k))+'</p>').join('');
- const rows=r.items.map(item=>`<li class="is-${item.k}" data-signal="${item.more}"><span class="nr-you-glyph" aria-hidden="true">${item.symbol}</span><div class="nr-you-signal-content"><div class="nr-you-signal-head"><strong>${esc(SIGNAL_TITLE[item.more][ix()])}</strong><small class="nr-you-tone"><span aria-hidden="true">${SHAPE[item.k]||'●'}</span> ${esc(p(item.k))}</small></div><p>${esc(item.text)}</p>${SIGNAL_CONTEXT[item.more]?'<p class="nr-you-context">'+esc(SIGNAL_CONTEXT[item.more][ix()])+'</p>':''}${MORE[item.more]?`<details class="nr-you-more"><summary>${esc(MORE_LABEL[ix()])}</summary><p>${esc(MORE[item.more][ix()])}</p></details>`:''}</div></li>`).join('');
- return `<div class="nr-dv-you"><p><b>${esc(t('you'))}</b> <small>(${esc(t('note'))})</small></p>${badge}${nakOnly}<p class="nr-you-basis">${esc(p('basis'))}${r.snapshot&&!r.nakCertain?' '+esc(r.snapshot):''}</p>${rows?'<ul class="nr-you-items">'+rows+'</ul>':''}${limits}</div>`;
+ const card=item=>`<li class="is-${item.k}" data-signal="${item.more}"><span class="nr-you-glyph" aria-hidden="true">${item.symbol}</span><div class="nr-you-signal-content"><div class="nr-you-signal-head"><strong>${esc(SIGNAL_TITLE[item.more][ix()])}</strong><small class="nr-you-tone"><span aria-hidden="true">${SHAPE[item.k]||'●'}</span> ${esc(p(item.k))}</small></div>${item.rows?'<ul class="nr-you-windows">'+item.rows.map(w=>`<li class="is-${w.k}${w.now?' is-now':''}"><span>${SHAPE[w.k]||'●'} ${esc(w.name)}</span> <span class="nr-you-time">${esc(w.span)}</span>${w.now?`<b class="nr-you-now">${esc(t('nowPill'))}</b>`:''}</li>`).join('')+'</ul>':''}${item.text?`<p>${esc(item.text)}</p>`:''}${SIGNAL_CONTEXT[item.more]?'<p class="nr-you-context">'+esc(SIGNAL_CONTEXT[item.more][ix()])+'</p>':''}${MORE[item.more]?`<details class="nr-you-more"><summary>${esc(MORE_LABEL[ix()])}</summary><p>${esc(MORE[item.more][ix()])}</p></details>`:''}</div></li>`;
+ const ORDER={tara:0,chandra:1,chandrabala:2,muhurta:3,sade:4,dhaiya:4,jup:5,dasha:6},sorted=[...r.items].sort((a,b)=>(ORDER[a.more]??9)-(ORDER[b.more]??9));
+ const day=sorted.filter(i=>i.group==='day'),long=sorted.filter(i=>i.group!=='day');
+ const pick=k=>day.flatMap(i=>i.rows?i.rows.filter(w=>w.now&&w.k===k).map(w=>w.name):i.k===k?[SIGNAL_TITLE[i.more][ix()]]:[]);
+ const cau=pick('caution'),good=pick('good');
+ const summary=day.length?`<p class="nr-you-summary">${cau.length||good.length?[cau.length?`<span class="is-caution">${SHAPE.caution} ${esc(t('sumCaution'))}: ${esc(cau.join(', '))}</span>`:'',good.length?`<span class="is-good">${SHAPE.good} ${esc(t('sumGood'))}: ${esc(good.join(', '))}</span>`:''].filter(Boolean).join(' '):esc(t('sumNone'))}</p>`:'';
+ const rows=(day.length?`<li class="nr-you-group">${esc(t('groupDay'))}</li>`+day.map(card).join(''):'')+(long.length?`<li class="nr-you-group nr-you-group-long"><details${longOpen?' open':''}><summary><span>${esc(t('groupLong'))}</span> <small>${long.map(i=>(SHAPE[i.k]||'●')+' '+esc(SIGNAL_TITLE[i.more][ix()])).join(' · ')}</small></summary><ul class="nr-you-items">${long.map(card).join('')}</ul></details></li>`:'');
+ return `<div class="nr-dv-you"><p><b>${esc(t('you'))}</b> <small>(${esc(t('note'))})</small></p>${badge}${nakOnly}<p class="nr-you-basis">${esc(p('basis'))}${r.snapshot&&!r.nakCertain?' '+esc(r.snapshot):''}</p>${summary}${rows?'<ul class="nr-you-items">'+rows+'</ul>':''}${limits}</div>`;
 }
+// Keep «Довгі періоди» open or closed across re-renders of the block.
+document.addEventListener('toggle',e=>{if(e.target?.matches?.('.nr-you-group-long details'))longOpen=e.target.open;},true);
 document.addEventListener('input',e=>{const f=e.target.closest?.('[data-natal-form]');if(f)f.elements.tz.setCustomValidity('');});
 document.addEventListener('submit',e=>{
  const f=e.target.closest?.('[data-natal-form]');if(!f)return;e.preventDefault();

@@ -143,10 +143,20 @@ function evidenceCopy(){return ({
  es:['Cálculo de la fórmula','Puntuación del experto','coinciden','La puntuación procede de la fuente experta · componentes en los detalles','Cálculo de la fórmula de origen','Puntuación actual no disponible','Suma de aportes (antes de la conversión)','puntuación de la fórmula','no disponible','La suma coincide con el total guardado en la fuente. Esto comprueba la aritmética; no demuestra que la lista esté completa.','La suma difiere del total de la fuente o falta ese total; se requiere revisión.','Faltan componentes o contienen valores no numéricos.','Todos los aportes disponibles'],
  fr:['Calcul de la formule','Note de l’expert','concordent','La note provient de la source experte · composantes dans les détails','Calcul de la formule source','Note actuelle indisponible','Somme des contributions (avant conversion)','note de la formule','indisponible','La somme correspond au total enregistré dans la source. Cela vérifie le calcul ; cela ne prouve pas que la liste est complète.','La somme diffère du total de la source ou ce total manque ; une vérification est nécessaire.','Les composantes sont absentes ou contiennent des valeurs non numériques.','Toutes les contributions fournies']
 })[window.NRLocale?.language||'uk'];}
+/* Kp pulls the formula score down: say by how much, next to the score itself. */
+function kpEffect(root,r,own,factors){const lb=root.querySelector('.nr-o-label');if(!lb)return;lb.querySelectorAll('.nr-o-kpeffect,.nr-o-kpeffect-sr').forEach(n=>n.remove());
+ const kp=(Array.isArray(factors)?factors:[]).find(x=>x.factor==='Kp'),kpIn=own?.kp_input?.kp;
+ if(!r?.available||r.state==='expert'||!Number.isFinite(kp?.value)||kp.value>-2||!Number.isFinite(kpIn))return;
+ const lang=window.NRLocale?.language||'uk',v=String(Number(kpIn.toFixed(2))).replace('.',lang==='en'?'.':','),d='\u2212'+Math.abs(kp.value),n=document.createElement('small');
+ n.className='nr-o-kpeffect';n.setAttribute('translate','no');
+ const full=({uk:'Kp '+v+' знижує оцінку на '+Math.abs(kp.value),en:'Kp '+v+' lowers the score by '+Math.abs(kp.value),es:'Kp '+v+' baja la puntuación en '+Math.abs(kp.value),fr:'Kp '+v+' abaisse le score de '+Math.abs(kp.value)})[lang];
+ n.textContent=({uk:'Kp '+v+': '+d+' бали',en:'Kp '+v+': '+d+' pts',es:'Kp '+v+': '+d+' pts',fr:'Kp '+v+' : '+d+' pts'})[lang]||('Kp '+v+': '+d);n.title=full||'';
+ const sr=document.createElement('span');sr.className='nr-o-kpeffect-sr';sr.textContent=full?' ('+full+')':'';n.setAttribute('aria-hidden','true');lb.append(n,sr)}
 function renderScoreEvidence(root,r,own,factors){
  const score=root.querySelector('.nr-o-score'),final=r.available?r.score:null,semantic=SkyScore.SEMANTIC[SkyScore.scoreClass(final)];
  score.textContent=SkyScore.formatScore(final);score.dataset.scoreTone=SkyScore.scoreClass(final);
  root.querySelector('.nr-o-label').textContent=semantic.icon+' '+semantic.label;
+ kpEffect(root,r,own,factors);
  let source=root.querySelector('[data-score-source]');
  if(!source){source=document.createElement('p');source.dataset.scoreSource='';score.parentElement.append(source);}
  const formula=r.formula||r,hasFormula=formula.available&&SkyScore.isValidFinal(formula.score);
@@ -190,8 +200,8 @@ function settings(){
  if(document.getElementById('nrThemeChoice'))return;
  const host=document.getElementById('nrRoute-profile');if(!host)return;
  const box=document.createElement('section');box.className='nr-overview nr-o-settings';
- box.innerHTML='<h1 tabindex="-1">Налаштування</h1><label for="nrThemeChoice">Оформлення</label><select id="nrThemeChoice"><option value="dark">Нічне небо (темне)</option></select><small class="nr-theme-note">Світла тема для цього оформлення ще в роботі; класичний вигляд («Ще» → «Класичний вигляд») має світлу.</small><p role="status" id="nrThemeStatus"></p><p>Мова інтерфейсу: українська.<br>Дати моделі та час планів: Europe/Kyiv. Часовий пояс пристрою: <span id="nrDeviceZone"></span>. Місцева доба може відрізнятися.</p><h2>Ваші дані</h2><p>Записи залишаються на цьому пристрої. Збережіть копію перед очищенням.</p><div class="nr-o-actions"><button type="button" data-export>Експортувати дані</button><button type="button" data-clear>Очистити мої дані</button></div>';
- host.prepend(box);box.querySelector('#nrDeviceZone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ box.innerHTML='<h1 tabindex="-1">Налаштування</h1><p class="nr-theme-current">Оформлення: нічне небо.</p><select id="nrThemeChoice" hidden aria-hidden="true" tabindex="-1"><option value="dark">Нічне небо (темне)</option></select><small class="nr-theme-note">Світлий варіант є в класичному вигляді: «Ще» → «Класичний вигляд».</small><p role="status" id="nrThemeStatus"></p><p>Мова інтерфейсу: українська.<br>Дати моделі та час планів: Europe/Kyiv. Часовий пояс пристрою: <span id="nrDeviceZone"></span>. Місцева доба може відрізнятися.</p><h2>Ваші дані</h2><p>Записи залишаються на цьому пристрої. Збережіть копію перед очищенням.</p><div class="nr-o-actions"><button type="button" data-export>Експортувати дані</button><button type="button" data-clear>Очистити мої дані</button></div>';
+ host.prepend(box);{const zone=Intl.DateTimeFormat().resolvedOptions().timeZone,shown=zone==='Europe/Kiev'?'Europe/Kyiv':zone,el=box.querySelector('#nrDeviceZone');el.textContent=shown;/* Europe/Kiev is the legacy alias of Europe/Kyiv: the calendar day is the same, so drop the warning. */if(shown==='Europe/Kyiv'&&el.nextSibling?.nodeType===3)el.nextSibling.textContent='.';}
  box.querySelector('[data-export]').onclick=()=>window.fp450ExportLocalData?.();
  box.querySelector('[data-clear]').onclick=()=>window.fp450ClearLocalData?.();
  let saved='dark';try{saved=localStorage.getItem('gindex_theme')||'dark'}catch(e){window.NRDiagnostics?.record('ui.theme_read','recoverable')}
@@ -441,6 +451,7 @@ function render(root){
  /* v5 NR-01: тип сигналу біля бала — модель дня, не прогноз бурі (бал містить прогноз Kp як одну складову) */
  if(r.available){const lb=root.querySelector('.nr-o-label'),k=document.createElement('small');k.className='nr-o-kind';k.textContent=r.state==='expert'?'Експертна правка · не прогноз бурі':'Модель дня · не прогноз бурі';lb.append(document.createTextNode(' '),k)}
  kpNote(root);
+ kpEffect(root,r,own,factors);
  caution.textContent=caution.hidden?'':'Оцінка додатна, але в календарі є позначки з мінусом: '+minus.map(x=>factorName(x.factor)+' '+fmt(x.value)).join('; ')+'.';
  const topics=practical(factors,own,ds),card=root.querySelector('.nr-o-practical');
  card.querySelector('h2').textContent=topics.title;card.querySelector('p').textContent=topics.body;card.querySelector('small').textContent=topics.limit;

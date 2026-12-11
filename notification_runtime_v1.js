@@ -17,11 +17,11 @@ const COPY={
 function lang(value){return LANGS.includes(value)?value:'uk';}
 // Morning verdict (owner review 01.11): the same tone and «good for» topics as the Today card (day_verdict_v1.js),
 // from the sign of the final score and the source calendar marks only.
-const TONE={uk:['Сприятливий день.','Рівний день.','Напружений день.'],en:['A favourable day.','A steady day.','A tense day.'],es:['Un día favorable.','Un día estable.','Un día tenso.'],fr:['Une journée favorable.','Une journée stable.','Une journée tendue.']};
-const GOOD={uk:'Підходить: ',en:'Good for: ',es:'Adecuado para: ',fr:'Propice à : '};
+const TONE={uk:['Особливо несприятливий день.','Несприятливий день.','Помірно несприятливий день.','Нейтральний день.','Помірно сприятливий день.','Сприятливий день.','Особливо сприятливий день.'],en:['An especially unfavourable day.','An unfavourable day.','A moderately unfavourable day.','A neutral day.','A moderately favourable day.','A favourable day.','An especially favourable day.'],es:['Un día especialmente desfavorable.','Un día desfavorable.','Un día moderadamente desfavorable.','Un día neutro.','Un día moderadamente favorable.','Un día favorable.','Un día especialmente favorable.'],fr:['Journée très défavorable.','Journée défavorable.','Journée plutôt défavorable.','Journée neutre.','Journée plutôt favorable.','Journée favorable.','Journée très favorable.']};
+const GOOD={uk:'Календар радить: ',en:'Calendar suggests: ',es:'Según el calendario: ',fr:'Selon le calendrier : '};
 const TOPICS=[['Книги',['навчання','learning','aprendizaje','apprentissage']],['сприятливий для подорожей',['подорожі','travel','viajes','voyages']],['1 місячний день',['планування','planning','planificación','planification']],['Мішень',['планування','planning','planificación','planification']],['сприятливий для стрижки',['догляд за собою','self-care','cuidado personal','soin de soi']],['Сукня',['новий одяг','new clothes','ropa nueva','nouveaux vêtements']],['Гучномовець',['комунікація','communication','comunicación','communication']]];
 function verdict(row,score,language){
-  const i=LANGS.indexOf(lang(language)),tone=TONE[lang(language)][score>0?0:score<0?2:1];
+  const i=LANGS.indexOf(lang(language)),tone=TONE[lang(language)][(Number.isFinite(score)?Math.max(-3,Math.min(3,Math.round(score))):0)+3];
   const names=new Set((row?.channels?.source_formula?.factors||[]).filter(x=>typeof x.value==='number').map(x=>x.factor));
   const good=[...new Set(TOPICS.filter(([n])=>names.has(n)).map(([,l])=>l[i]))];
   return tone+(good.length?' '+GOOD[lang(language)]+good.slice(0,3).join(', ')+'.':'');

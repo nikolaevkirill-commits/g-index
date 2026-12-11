@@ -7,11 +7,16 @@ const I=['uk','en','es','fr'],L=()=>{const l=window.NRLocale?.language||'uk';ret
 const T={
  conflict:['Розбіжність джерел','Sources disagree','Fuentes discrepantes','Sources divergentes'],
  conflict_text:['Формула джерела дає {f}, експерт — {e}. Показано оцінку експерта.','The source formula gives {f} and the expert gives {e}. The expert score is shown.','La fórmula da {f} y el experto da {e}. Se muestra la puntuación del experto.','La formule donne {f} et l’expert {e}. Le score de l’expert est affiché.'],
- tone_pos:['Сприятливий день.','A favourable day.','Un día favorable.','Une journée favorable.'],
- tone_zero:['Рівний день.','A steady day.','Un día estable.','Une journée stable.'],
- tone_neg:['Напружений день.','A tense day.','Un día tenso.','Une journée tendue.'],
+ // Seven levels, same wording as the technical panel scale in core_runtime_v1.js.
+tone_m3:['Особливо несприятливий день.','An especially unfavourable day.','Un día especialmente desfavorable.','Journée très défavorable.'],
+ tone_m2:['Несприятливий день.','An unfavourable day.','Un día desfavorable.','Journée défavorable.'],
+ tone_m1:['Помірно несприятливий день.','A moderately unfavourable day.','Un día moderadamente desfavorable.','Journée plutôt défavorable.'],
+ tone_0:['Нейтральний день.','A neutral day.','Un día neutro.','Journée neutre.'],
+ tone_p1:['Помірно сприятливий день.','A moderately favourable day.','Un día moderadamente favorable.','Journée plutôt favorable.'],
+ tone_p2:['Сприятливий день.','A favourable day.','Un día favorable.','Journée favorable.'],
+ tone_p3:['Особливо сприятливий день.','An especially favourable day.','Un día especialmente favorable.','Journée très favorable.'],
  tone_none:['Оцінки на цей день немає.','No score for this day.','No hay puntuación para este día.','Pas de score pour ce jour.'],
- good:['Підходить:','Good for:','Adecuado para:','Propice à :'],
+ good:['Календар радить:','Calendar suggests:','Según el calendario:','Selon le calendrier :'],
  avoid:['Краще відкласти:','Better to postpone:','Mejor posponer:','Mieux vaut reporter :'],
  check:['Уважно:','Take care:','Con atención:','Attention :'],
  why:['Чому так','Why','Por qué','Pourquoi'],
@@ -40,13 +45,18 @@ const tr=s=>window.NRLocale?.text?window.NRLocale.text(s):s;
 // Calendar marks of the source → practical topics (same mapping as the Today topics line).
 const GOOD=[['Книги','Навчання й нові знання'],['сприятливий для подорожей','Подорожі'],['1 місячний день','Планування й постановка цілей'],['Мішень','Планування й постановка цілей'],['сприятливий для стрижки','Стрижка й особистий догляд'],['Сукня','Новий одяг'],['Гучномовець','Реклама й комунікація']];
 let sky=null,skyTried=false;
+// Narrow screens: step the heading down 1px at a time until it fits one line, never below body text size.
+function fitTone(el){if(!el)return;el.style.fontSize='';if(innerWidth>359)return;
+ const min=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;let fs=parseFloat(getComputedStyle(el).fontSize);
+ for(let i=0;i<12&&fs>min;i++){const cs=getComputedStyle(el),lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.25;if(el.getBoundingClientRect().height<=lh*1.4)break;fs-=1;el.style.fontSize=Math.max(min,fs)+'px';}}
+addEventListener('resize',()=>document.querySelectorAll('.nr-dv-tone').forEach(fitTone));
 function root(){return document.querySelector('#nrRoute-today [data-overview="today"]')}
 function selected(r){return r?.querySelector('select')?.value||(()=>{try{return NRCivilTime.dayKey(Date.now(),'Europe/Kyiv')}catch{return new Date().toISOString().slice(0,10)}})()}
 function build(r,ds){
  const res=window.fp469ConsumerForDate?.({ds})||{},c=res.consumer||{},row=res.feed||null,ch=row?.channels?.source_formula||{};
  const factors=(Array.isArray(ch.factors)?ch.factors:[]).filter(x=>typeof x.value==='number'&&Number.isFinite(x.value));
  const names=new Set(factors.map(x=>x.factor));
- const tone=!c.available?'tone_none':c.score>0?'tone_pos':c.score<0?'tone_neg':'tone_zero';
+ const level=Math.max(-3,Math.min(3,Math.round(c.score))),tone=!c.available||!Number.isFinite(level)?'tone_none':level>0?'tone_p'+level:level<0?'tone_m'+(-level):'tone_0';
  const good=[...new Set(GOOD.filter(([n])=>names.has(n)).map(([,label])=>tr(label)))];
  const avoid=[],care=[];
  if(names.has('День порожні руки, несприятливий'))avoid.push(t('newStarts'));
@@ -86,7 +96,7 @@ function render(){
  let today='';try{today=NRCivilTime.dayKey(Date.now(),'Europe/Kyiv')}catch{}
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
  const line=(k,xs)=>xs.length?`<p class="nr-dv-${k}"><b>${esc(t(k))}</b> ${esc(xs.join(' · '))}</p>`:'';
- box.innerHTML=`<p class="nr-dv-tone">${esc(t(v.tone))}</p>${line('good',v.good)}${line('avoid',v.avoid)}${line('check',v.care)}`;
+ box.innerHTML=`<p class="nr-dv-tone" data-tone-key="${v.tone}">${esc(t(v.tone))}</p>${line('good',v.good)}${line('avoid',v.avoid)}${line('check',v.care)}`;fitTone(box.firstElementChild);
  let whyBox=hero.querySelector('[data-day-why]');
  if(!whyBox){whyBox=document.createElement('details');whyBox.className='nr-day-why';whyBox.dataset.dayWhy='';whyBox.setAttribute('translate','no')}
  if(verdict.nextElementSibling!==whyBox)verdict.after(whyBox);

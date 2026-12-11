@@ -255,14 +255,29 @@ function nextPlanetWindow(observer,now){
 }
 function eventLabel(event){return event.kind==='planetEvent'?t('planetEvent').replace('{p}',t(event.planet)):t(event.kind);}
 
-function usesLargeText(){
+function textIsLarge(){
  const style=getComputedStyle(document.documentElement);
- return parseFloat(style.fontSize)>=24 || parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+ return parseFloat(style.fontSize)>=18 || parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=112.5;
 }
+// Short phones (up to 700 px tall) get the compact first screen too, so the receipt fits at 100 %.
+function usesLargeText(){return textIsLarge() || (innerHeight<=700 && innerWidth<=430);}
+const narrowLargeText=typeof matchMedia==='function'?matchMedia('(max-width:375px)'):null;
 function positionFirstSky(hero,large){
  firstSky.toggleAttribute('data-large-text',large);
- const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
+ if(large)firstSky.dataset.compactReason=textIsLarge()?'text':'height';else delete firstSky.dataset.compactReason;
+ // Narrow large-text grid shows the receipt before the sky preview. Keep Tab and reading order the same.
+ const receipt=large&&narrowLargeText?.matches?hero.querySelector(':scope > [data-p0-source]'):null;
+ const anchor=receipt||hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
  if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
+ // Focus order: in the regular layout the forecast button sits next to the title, so it comes right after it in the DOM;
+ // in the narrow compact layout it is shown after the sky preview.
+ const forecast=hero.querySelector(':scope > [data-today-forecast]'),title=hero.querySelector(':scope > [data-reference-title]');
+ const chip=hero.querySelector(':scope > [data-p0-source]'),verdict=hero.querySelector(':scope > .nr-o-verdict'),narrow=!!narrowLargeText?.matches;
+ if(forecast&&title&&(!large||!narrow)&&title.nextElementSibling!==forecast)title.after(forecast);
+ else if(forecast&&large&&narrow&&firstSky.nextElementSibling!==forecast)firstSky.after(forecast);
+ // Wide large-text grid shows the receipt above the score row; elsewhere the receipt follows the sky preview.
+ if(chip&&verdict&&large&&!narrow){if(chip.nextElementSibling!==verdict)verdict.before(chip);}
+ else if(chip&&!large&&(chip.compareDocumentPosition(firstSky)&Node.DOCUMENT_POSITION_FOLLOWING))firstSky.after(chip);
 }
 let skyTextFrame=0;
 const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
@@ -271,9 +286,13 @@ const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>
  skyTextFrame=requestAnimationFrame(()=>{
   skyTextFrame=0;
   const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
-  if(hero && !firstSky.hidden && firstSky.hasAttribute('data-large-text')!==large)positionFirstSky(hero,large);
+  if(hero && !firstSky.hidden && (firstSky.hasAttribute('data-large-text')!==large || (large && firstSky.dataset.compactReason!==(textIsLarge()?'text':'height'))))positionFirstSky(hero,large);
  });
 }):null;
+narrowLargeText?.addEventListener?.('change',()=>{
+ const hero=firstSky?.closest('.nr-o-hero');
+ if(hero&&!firstSky.hidden)positionFirstSky(hero,firstSky.hasAttribute('data-large-text'));
+});
 function renderFirstSky(s,orbit,x,y){
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
  if(!hero||!matchMedia('(max-width:600px)').matches){if(firstSky)firstSky.hidden=true;return;}
