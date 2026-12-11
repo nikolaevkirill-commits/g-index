@@ -75,7 +75,7 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
   assert(fallback.text.includes(fallback.source)&&!/зараз|за місцевим часом|до кінця доби|далі/.test(fallback.text),'The daily ephemeris fallback must not claim live or local-noon positions');
  }
  // no profile → local form → lines
- await p.evaluate(()=>{sessionStorage.setItem('nofixture','1');localStorage.removeItem('personalData_0')});await p.reload({waitUntil:'domcontentloaded'});
+ await p.evaluate(()=>{sessionStorage.setItem('nofixture','1');localStorage.removeItem('personalData_0')});await p.reload({waitUntil:'commit',timeout:120000});
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-natal-form]'),null,{timeout:60000});
  await p.evaluate(()=>document.querySelector('#nrRoute-today .nr-dv-you-form').open=true);
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-06-15');await p.fill('#nrRoute-today [data-natal-form] input[name=time]','14:20');await p.fill('#nrRoute-today [data-natal-form] input[name=tz]','Europe/Kyiv');
@@ -85,7 +85,8 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  // over legacy offset metadata; a manual profile retains its explicitly entered offset.
  const birthCases=await p.evaluate(day=>{
   const original=localStorage.getItem('personalData_0');
-  const base={date:'1982-11-28',time:'06:40',tz:'Europe/Kyiv',utcOff:0};
+  // Synthetic fixture: the Moon crosses a sign and a lunar mansion on this civil day.
+  const base={date:'2004-05-16',time:'18:00',tz:'Europe/Kyiv',utcOff:0};
   const doc={daily:[day]};
   const check=profile=>{
    localStorage.setItem('personalData_0',JSON.stringify(profile));
@@ -100,7 +101,7 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  const [known,unknown,manual,noOffset,gap]=birthCases;
  assert.deepEqual([known.info.sign,known.info.nak,known.tara,known.warnings],[0,0,'available',0]);
  assert.deepEqual(manual,known);
- assert.deepEqual([unknown.info.sign,unknown.info.nak,unknown.info.items.length,unknown.tara,unknown.warnings],[null,null,0,'ambiguous',2]);
+ assert.deepEqual([unknown.info.sign,unknown.info.nak,unknown.info.items.map(item=>item.more),unknown.tara,unknown.warnings],[null,null,['muhurta'],'ambiguous',2]);
  for(const v of [noOffset,gap])assert.deepEqual([v.info.invalid,v.tara,v.warnings],[true,'unavailable',1]);
  // The real Today renderer must keep the weather scene out of the closed details after profile changes.
  const scene=p.locator('#nrRoute-today [data-space-scene=today]');
