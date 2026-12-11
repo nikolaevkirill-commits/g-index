@@ -125,7 +125,20 @@
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==receipt.sha256)throw Error('Invalid NOAA body digest');
   const reading=snapshot(parse(JSON.parse(new TextDecoder().decode(bytes))),Date.parse(receipt.retrieved_at),'cached');
-  archiveIssues.set(reading,digest+'|'+reading.at);
+  const bulletin=receipt.bulletin;
+  if(bulletin?.url==='https://services.swpc.noaa.gov/text/3-day-forecast.txt' && /^[a-f0-9]{64}$/.test(bulletin.sha256) && Number.isInteger(bulletin.matched_slots) && bulletin.matched_slots>=8){
+   const issued=Date.parse(bulletin.issued_at);
+   const text=bulletin.text;
+   if(typeof text==='string' && text.length<=32768 && issued<=reading.at && reading.at-issued<86400000){
+    const stamp=/^:Issued:[ \t]+(\d{4}) ([A-Z][a-z]{2}) (\d{1,2}) (\d{2})(\d{2}) UTC[ \t]*\r?$/m.exec(text);
+    const month=stamp?'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').indexOf(stamp[2]):-1;
+    if(month>=0 && Date.UTC(+stamp[1],month,+stamp[3],+stamp[4],+stamp[5])===issued){
+     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+     if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')===bulletin.sha256)reading.bulletinAt=issued;
+    }
+   }
+  }
+  archiveIssues.set(reading,digest+'|'+reading.at+(reading.bulletinAt==null?'':'|'+bulletin.sha256));
   return reading;
  }
  // The short alert uses the verified publication, independently of the consumer score.
@@ -167,6 +180,11 @@
   es:['NOAA por horas','sin registro verificado','registro caducado','sin intervalos','cobertura parcial','registro recibido','aún sin comprobar'],
   fr:['NOAA horaire','relevé non vérifié','relevé périmé','aucun intervalle','couverture partielle','relevé reçu','pas encore vérifié']
  };
+ const bulletinLabel=()=>({uk:'Випуск NOAA',en:'NOAA bulletin issued',es:'Boletín NOAA emitido',fr:'Bulletin NOAA émis'}[root.NRLocale?.language]||'Випуск NOAA');
+ function issueLabel(at){
+  const utc=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  return bulletinLabel()+' · '+utc.format(at)+' UTC';
+ }
  let hourlySource={state:'unchecked'},hourlySourceRequest=0;
  function mountHourlySource(chip){
   if(!chip)return;
@@ -182,7 +200,7 @@
   const {state,at}=hourlySource;
   const detail=state==='verified'?labels[5]+' '+new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' UTC':
    labels[{unchecked:6,unavailable:1,stale:2,empty:3,partial:4}[state]];
-  note.dataset.state=state;note.textContent=labels[0]+' · '+detail;
+  note.dataset.state=state;note.textContent=state==='verified'&&hourlySource.bulletinAt!=null?issueLabel(hourlySource.bulletinAt):labels[0]+' · '+detail;
  }
  // The first screen states whether NOAA is usable without waiting for the hourly panel.
  let sourceCheckScheduled=false,sourceCheckStarted=false,prefetchedHourly=null;
@@ -207,14 +225,14 @@
    const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlySourceRequest)return;
    prefetchedHourly={verified,received:performance.now()};
-   setHourlySource(request,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified));
+   setHourlySource(request,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified),verified.bulletinAt);
   }catch(error){
    setHourlySource(request,hourlySourceError(error),undefined,verified&&hourlyFreshUntil(verified));
   }
  }
- function setHourlySource(request,state,at,freshUntil){
+ function setHourlySource(request,state,at,freshUntil,bulletinAt){
   if(request!==hourlySourceRequest)return;
-  if(hourlySource.state!==state||hourlySource.at!==at||hourlySource.freshUntil!==freshUntil)hourlySource={state,at,freshUntil};
+  if(hourlySource.state!==state||hourlySource.at!==at||hourlySource.freshUntil!==freshUntil||hourlySource.bulletinAt!==bulletinAt)hourlySource={state,at,freshUntil,bulletinAt};
   mountHourlySource(root.document?.querySelector('#nrRoute-today [data-p0-source]'));
  }
  const hourlyHosts=new WeakMap();
@@ -233,7 +251,7 @@
    verified=await (reusable?prepared.verified:archivedDayIntervals());
    const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlyPanel.request)return;
-   setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified));
+   setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified),verified.bulletinAt);
    const {zone}=stripPlace();
    const clock=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:zone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
    const number=new Intl.NumberFormat(root.NRLocale?.locale||'uk-UA');
@@ -241,6 +259,7 @@
    const received=new Date(data.generated_at);
    const utc=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(received);
    header.textContent=words[1]+' · '+clock.format(received)+' '+utcOffsetLabel(zone,received)+' ('+utc+' UTC)';
+   if(verified.bulletinAt!=null)header.textContent+=' · '+issueLabel(verified.bulletinAt);
    if(data.forecast_coverage.status!=='complete')header.textContent+=' · '+words[4];
    const list=document.createElement('ul');
    for(const slot of data.slots){
@@ -587,7 +606,7 @@
    try{state=nextHourlySlots(reading,now).forecast_coverage.status==='complete'?'verified':'partial';}
    catch(error){if(error.message!=='missing')throw error;state='empty';}
   }
-  return {stale,sourceState:state,at:reading.at,slots:reading.slots,issue:archiveIssues.get(reading)};
+  return {stale,sourceState:state,at:reading.at,bulletinAt:reading.bulletinAt,slots:reading.slots,issue:archiveIssues.get(reading)};
  }
  // D1: a private worker. SRDayLineAsync keeps one job and rejects the previous one with SUPERSEDED,
  // so sharing it would let this strip and «Лінія дня» cancel each other.
@@ -964,6 +983,7 @@
    if(kpOk&&!dayCovered)kpState.textContent=w.noDayKp;
    else if(kpOk)kpState.textContent=hourlyCopy()[1]+' · '+new Intl.DateTimeFormat(locale,{timeZone:loc.zone,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(kp.at)+' ('+loc.zone+')';
    else if(kp)kpState.textContent=kp.error?w.failKp:w.staleKp;
+   if(kpOk&&dayCovered&&kp.bulletinAt!=null)kpState.textContent+=' · '+issueLabel(kp.bulletinAt);
    // Day summary: a news-style headline and three plain lines.
    const covered=kpOk?blocks.map(b=>({b,row:kp.slots.get(b.slot)})).filter(x=>x.row):[];
    const peak=covered.reduce((m,x)=>!m||x.row.kp>m.row.kp?x:m,null);
@@ -1028,7 +1048,7 @@
    if(host.stripRequest!==request)return;
    kp=value;
    stripIssues.set(host,value.issue);
-   setHourlySource(sourceRequest,value.sourceState,value.at);
+   setHourlySource(sourceRequest,value.sourceState,value.at,undefined,value.bulletinAt);
   },()=>{
    if(host.stripRequest!==request)return;
    kp={error:true};

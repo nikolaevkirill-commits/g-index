@@ -6,7 +6,7 @@ import argparse, copy, hashlib, json, os, sys
 from tempfile import TemporaryDirectory
 from time import sleep
 from public_feed import public_feed
-from kp_source_guard import reject_downgrade, suppress_downgrades
+from kp_source_guard import BULLETIN_URL, bulletin_evidence, reject_downgrade, suppress_downgrades
 from urllib.request import Request, urlopen
 
 def encode(doc):return json.dumps(doc,ensure_ascii=False,indent=2,allow_nan=False).encode('utf-8')
@@ -167,6 +167,19 @@ def refresh_short_range(root, url, load_slots, fetcher=fetch):
     raise ValueError('Rejected fresh NOAA slots after 3 attempts: ' + last)
 
 
+def attach_bulletin(archive):
+    path = archive / 'receipts/cloud.json'
+    receipt = json.loads(path.read_bytes())
+    try:
+        with urlopen(Request(BULLETIN_URL, headers={'Accept': 'text/plain'}), timeout=7) as response:
+            raw = response.read(32769)
+        receipt['bulletin'] = bulletin_evidence(raw, (archive/receipt['body']).read_bytes(), receipt['retrieved_at'])
+    except (ValueError, KeyError, TypeError, OSError, HTTPException) as error:
+        print('NOAA bulletin issue unavailable: '+type(error).__name__+': '+str(error), file=sys.stderr)
+        return
+    write(path, receipt)
+
+
 def calculate(root):
     from kp_input_protocol import URL, load
     from refresh_forecast import refresh
@@ -219,6 +232,7 @@ def main():
     write(site/'consumer_cloud/forecast.json',feed)
     # Public receipts contain physical NOAA data only, never workbook/PDF contents.
     dest=site/'consumer_cloud/noaa';dest.mkdir(parents=True,exist_ok=True)
+    attach_bulletin(root/'outputs/kp_raw_archive')
     for p in (root/'outputs/kp_raw_archive').rglob('*.json'):
         q=dest/p.relative_to(root/'outputs/kp_raw_archive');q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(p.read_bytes())
     outlook=root/'outputs/source_formula_forecast/noaa_latest.txt'
