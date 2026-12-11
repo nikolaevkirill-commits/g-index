@@ -2,7 +2,7 @@
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
 import hashlib,json,re,subprocess
-from kp_source_guard import reject_downgrade
+from kp_source_guard import bulletin_evidence, reject_downgrade
 
 def validate_paths(root):
     root=Path(root)
@@ -35,6 +35,10 @@ def validate(root):
     if not re.fullmatch(r'bodies/[a-f0-9]{64}\.json',receipt['body']):raise ValueError('Unsafe receipt body')
     raw=(root/'consumer_cloud/noaa'/receipt['body']).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=receipt['sha256']:raise ValueError('NOAA raw bytes changed')
+    if 'bulletin' in receipt:
+        info = receipt['bulletin']
+        if bulletin_evidence(info['text'].encode('ascii'), raw, receipt['retrieved_at']) != info:
+            raise ValueError('Unverified NOAA bulletin issue')
     for day,row in feed['days'].items():
         own=row['channels']['source_formula']
         model=own.get('expert_model',{})

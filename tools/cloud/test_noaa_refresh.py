@@ -168,5 +168,47 @@ class NoaaRefreshTest(unittest.TestCase):
                 refresh.fetch(URL)
 
 
+class BulletinIssueTests(unittest.TestCase):
+    def setUp(self):
+        self.text = (':Product: 3-Day Forecast\n:Issued: 2026 Dec 31 1230 UTC\n'
+                     'NOAA Kp index breakdown Dec 31-Jan 02 2027\n\n Dec 31 Jan 01 Jan 02\n'
+                     + ''.join(f'{h:02d}-{(h+3)%24:02d}UT  1.00 2.00 5.33 (G1)\n' for h in range(0,24,3))).encode()
+        self.rows = [{'time_tag':f'2027-01-02T{h:02d}:00:00', 'observed':'predicted', 'kp':5.33} for h in range(0,24,3)]
+        self.at = '2026-12-31T12:45:00+00:00'
+
+    def evidence(self):
+        return refresh.bulletin_evidence(self.text, json.dumps(self.rows), self.at)
+
+    def test_publication_time_is_explicit_and_distinct_from_receipt_and_range(self):
+        info = self.evidence()
+        self.assertEqual(info['issued_at'], '2026-12-31T12:30:00+00:00')
+        self.assertEqual(info['matched_slots'], 8)
+        self.assertEqual(info['sha256'], hashlib.sha256(self.text).hexdigest())
+        self.assertEqual(info['text'].encode(), self.text)
+
+    def test_rejects_different_predictions_and_incomplete_coverage(self):
+        self.rows[-1]['kp'] = 4
+        with self.assertRaises(ValueError): self.evidence()
+        self.rows.pop()
+        with self.assertRaises(ValueError): self.evidence()
+
+    def test_rejects_future_expired_and_missing_issue(self):
+        for at in ('2026-12-31T12:29:00+00:00', '2027-01-01T13:00:00+00:00'):
+            with self.subTest(at=at), self.assertRaises(ValueError):
+                self.at = at
+                self.evidence()
+        self.text = self.text.replace(b':Issued:', b':Updated:')
+        with self.assertRaises(ValueError): self.evidence()
+
+    def test_optional_transport_failure_preserves_receipt(self):
+        with TemporaryDirectory() as d, patch.object(refresh, 'urlopen', side_effect=URLError('offline')):
+            archive=Path(d)
+            receipt=archive/'receipts/cloud.json'
+            receipt.parent.mkdir()
+            receipt.write_bytes(b'{"retrieved_at":"test"}')
+            refresh.attach_bulletin(archive)
+            self.assertEqual(receipt.read_bytes(), b'{"retrieved_at":"test"}')
+
+
 if __name__ == '__main__':
     unittest.main()
