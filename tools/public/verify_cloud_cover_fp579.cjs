@@ -38,7 +38,7 @@ async function open(browser,base,city,{query='',weather='ok'}={}){
   const request=route.request(),url=new URL(request.url());
   if(url.hostname==='api.open-meteo.com'){
    weatherRequests.push({search:url.searchParams,cookie:request.headers().cookie,referer:request.headers().referer});
-   if(weather==='fail')return route.fulfill({status:503,body:''});
+   if(weather==='fail'||(weather==='recover'&&weatherRequests.length===1))return route.fulfill({status:503,body:''});
    return route.fulfill({json:{hourly:{time:hours,cloud_cover:cover}},headers:{'access-control-allow-origin':'*'}});
   }
   return request.url().startsWith(base)?route.continue():route.abort();
@@ -131,12 +131,37 @@ async function verifyRevokedRequest(p,preview){
    }finally{await context.close();}
   }
   {
-   const {p,context,errors,preview}=await open(browser,base,'kyiv',{weather:'fail'});
+   const {p,context,errors,preview,weatherRequests}=await open(browser,base,'kyiv',{weather:'fail'});
    try{
     await preview.locator('[data-cloud-optin]').tap();
     await preview.locator('[data-cloud-state="missing"]').waitFor({timeout:10000});
+    const redraw=()=>p.evaluate(async({at,place})=>{
+     const host=document.querySelector('#nrRoute-today [data-sky-cloud]');
+     await SRCloudCover.render(host,place,at);
+    },{at,place:places.kyiv});
+    for(let i=0;i<3;i++)await redraw();
+    assert.equal(weatherRequests.length,1,'a failed request is not repeated on each render');
+    await p.clock.setFixedTime(new Date(at+31000));
+    await redraw();
+    assert.equal(weatherRequests.length,2,'after cooldown a new request can be attempted');
+    await preview.locator('[data-cloud-off]').tap();
+    await preview.locator('[data-cloud-optin]').tap();
+    await preview.locator('[data-cloud-state="missing"]').waitFor();
+    assert.equal(weatherRequests.length,3,'revocation clears the transient failure');
     await preview.locator('button[data-at]').first().tap();
     await p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time').waitFor({timeout:20000});
+    assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+  {
+   const {p,context,errors,preview,weatherRequests}=await open(browser,base,'kyiv',{weather:'recover'});
+   try{
+    assert.equal(weatherRequests.length,0);
+    await preview.locator('[data-cloud-optin]').tap();
+    await preview.locator('[data-cloud-state="missing"]').waitFor();
+    await preview.locator('[data-cloud-retry]').tap();
+    await preview.locator('[data-cloud-state="ready"]').waitFor();
+    assert.equal(weatherRequests.length,2,'explicit retry clears the failure immediately');
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }

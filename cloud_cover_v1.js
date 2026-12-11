@@ -14,6 +14,7 @@
   partly:['мінлива','partly cloudy','parcialmente nuboso','partiellement nuageux'],
   overcast:['похмуро','overcast','cubierto','couvert'],
   loading:['Хмарність · завантаження…','Cloud cover · loading…','Nubosidad · cargando…','Nébulosité · chargement…'],
+  retry:['Спробувати ще раз','Try again','Reintentar','Réessayer'],
   missing:['Хмарність недоступна','Cloud cover unavailable','Nubosidad no disponible','Nébulosité indisponible'],
   beyond:['Хмарність: подія поза прогнозом','Cloud cover: event beyond the forecast','Nubosidad: evento fuera del pronóstico','Nébulosité : événement hors prévision'],
   off:['Вимкнути хмарність','Turn off cloud cover','Desactivar nubosidad','Désactiver la nébulosité'],
@@ -25,7 +26,8 @@
  const write=(k,v)=>{try{root.localStorage.setItem(k,JSON.stringify(v));}catch(_){}};
  const enabled=()=>available()&&read(KEY,false)===true;
  const cell=(lat,lon)=>[Math.round(lat*10)/10,Math.round(lon*10)/10];
- const pending=new Map();
+ const pending=new Map(), failedUntil=new Map();
+ const ERROR_COOLDOWN_MS=30000;
  let generation=0;
  async function series(lat,lon){
   if(!enabled())throw Error('Cloud cover is off');
@@ -33,6 +35,8 @@
   if(!Number.isFinite(la)||!Number.isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180)throw Error('Invalid location');
   if(cache[id]&&now-cache[id].fetched_at<TTL)return cache[id];
   if(pending.has(id))return pending.get(id).job;
+  for(const [key,expires] of failedUntil)if(expires<=now)failedUntil.delete(key);
+  if(failedUntil.has(id))throw Error('Recent cloud request failed');
   const url=ENDPOINT+'?latitude='+la+'&longitude='+lo+'&hourly=cloud_cover&timezone=UTC&forecast_days=3';
   const controller=new AbortController(), requestedGeneration=generation;
   const timeout=root.setTimeout(()=>controller.abort(),8000);
@@ -48,6 +52,9 @@
      .filter(([at,c])=>Number.isFinite(at)&&Number.isFinite(c)&&c>=0&&c<=100)};
     if(!entry.hours.length)throw Error('Invalid cloud values');
     const next=read(CACHE,{});next[id]=entry;write(CACHE,next);return entry;
+   }).catch(error=>{
+    if(requestedGeneration===generation&&enabled())failedUntil.set(id,Date.now()+ERROR_COOLDOWN_MS);
+    throw error;
    }).finally(()=>{
     root.clearTimeout(timeout);
     if(pending.get(id)?.controller===controller)pending.delete(id);
@@ -123,12 +130,19 @@
   }catch(_){
    if(host.cloudToken!==token||!enabled())return;
    line.dataset.cloudState='missing';line.textContent=t('missing');
+   const retry=document.createElement('button');retry.type='button';retry.dataset.cloudRetry='';retry.textContent=t('retry');
+   retry.onclick=()=>{
+    failedUntil.delete(cell(loc.lat,loc.lon).join(','));
+    render(host,loc,ms);
+   };
+   content.append(retry);
   }
  }
  function cancelRequests(){
   generation++;
   for(const {controller} of pending.values())controller.abort();
   pending.clear();
+  failedUntil.clear();
  }
  function disable(){
   cancelRequests();
