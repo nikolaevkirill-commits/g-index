@@ -7,7 +7,10 @@ const root=path.resolve(__dirname,'../..');
 const mime=f=>f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'application/octet-stream';
 const srv=http.createServer((q,s)=>{const f=decodeURIComponent(q.url.split('?')[0]).slice(1)||'classic.html';const p=path.resolve(root,f);if(!p.startsWith(root+path.sep)){s.writeHead(403);return s.end()}fs.readFile(p,(e,b)=>{if(e){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':mime(f)});s.end(b)})});
 const feed=JSON.parse(fs.readFileSync(path.join(root,'consumer_cloud/forecast.json'),'utf8'));const now=new Date(Date.parse(feed.generated_at)+3600e3);
-const TONES={uk:{pos:'Сприятливий день.',zero:'Рівний день.',neg:'Напружений день.',none:'Оцінки на цей день немає.'},en:{pos:'A favourable day.',zero:'A steady day.',neg:'A tense day.',none:'No score for this day.'}};
+const TONES={
+ uk:['Особливо несприятливий день.','Несприятливий день.','Помірно несприятливий день.','Нейтральний день.','Помірно сприятливий день.','Сприятливий день.','Особливо сприятливий день.','Оцінки на цей день немає.'],
+ en:['An especially unfavourable day.','An unfavourable day.','A moderately unfavourable day.','A neutral day.','A moderately favourable day.','A favourable day.','An especially favourable day.','No score for this day.']
+};
 const GOOD_UK=['Навчання й нові знання','Подорожі','Планування й постановка цілей','Стрижка й особистий догляд','Новий одяг','Реклама й комунікація'];
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();let checks=0;
 try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
@@ -22,11 +25,20 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
    const box=document.querySelector('#nrRoute-today [data-day-verdict]'),score=document.querySelector('#nrRoute-today .nr-o-hero .nr-o-score');const c=fp469ConsumerForDate({ds}).consumer;
    return {tone:box.querySelector('.nr-dv-tone').textContent,good:box.querySelector('.nr-dv-good')?.textContent||'',text:box.innerText+' '+(document.querySelector('#nrRoute-today [data-day-why]')?.innerText||''),
     above:box.getBoundingClientRect().bottom<=score.getBoundingClientRect().top+1,available:c.available,score:c.score,shown:score.textContent.trim()}},ds);
-  const want=TONES[lang][!r.available?'none':r.score>0?'pos':r.score<0?'neg':'zero'];
+  const want=TONES[lang][r.available?Math.round(r.score)+3:7];
   assert.equal(r.tone,want,entry+' '+lang+' '+ds+' tone');assert.ok(r.above,entry+' '+ds+' verdict must be above the score');
-  if(lang==='uk'&&r.good){const items=r.good.replace(/^Підходить:\s*/,'').split(' · ');for(const i of items)assert.ok(GOOD_UK.includes(i.trim()),'unknown good-for item '+i)}
+  if(lang==='uk'&&r.good){assert.match(r.good,/^Календар радить:/);const items=r.good.replace(/^Календар радить:\s*/,'').split(' · ');for(const i of items)assert.ok(GOOD_UK.includes(i.trim()),'unknown good-for item '+i)}
   if(lang==='en')assert.equal(/[А-Яа-яІіЇїЄєҐґ]/.test(r.text),false,entry+' '+ds+' Ukrainian text in English verdict: '+r.text.slice(0,120));
   checks++;}
+ const levels=await p.evaluate(ds=>{
+  const read=window.fp469ConsumerForDate,result=read({ds});
+  try{return [-3,-2,-1,0,1,2,3,null].map(score=>{
+   window.fp469ConsumerForDate=()=>({...result,consumer:{...result.consumer,available:score!==null,score}});
+   NRDayVerdict.render();
+   return document.querySelector('#nrRoute-today [data-day-verdict] .nr-dv-tone').textContent;
+  });}finally{window.fp469ConsumerForDate=read;NRDayVerdict.render();}
+ },dates[0]);
+ assert.deepEqual(levels,TONES[lang],entry+' '+lang+' all seven levels and unavailable');
  const noaa=await p.evaluate(ds=>{
   const read=window.fp469ConsumerForDate,result=read({ds});
   const cases=[['stale','NOAA_3day_slots',5.33],['offline','NOAA_3day_slots',5.33],['fresh','NOAA_27day_outlook',5.33],['fresh','NOAA_3day_slots',5.33],['fresh','unknown',5.33],['fresh','NOAA_3day_slots',12]];
@@ -83,4 +95,4 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  assert.deepEqual(weather,{open:true,focused:true});
  assert.equal(errs.length,0,errs.join('|'));await c.close();}}
 finally{await b.close();srv.close()}
-console.log('PASS day verdict: '+checks+' date checks (2 entries × uk/en): verdict above score, tone = sign of final score, good-for only from calendar marks');})().catch(e=>{console.error(e.message);process.exit(1)});
+console.log('PASS day verdict: '+checks+' date checks (2 entries × uk/en): verdict above score, seven score levels and unavailable state, good-for only from calendar marks');})().catch(e=>{console.error(e.message);process.exit(1)});

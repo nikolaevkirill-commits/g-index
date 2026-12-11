@@ -25,11 +25,15 @@ function sandbox(stored){
     const c=sandbox(stored);assert.equal(await c.NRNotificationRuntime.storedLanguage('https://x.test/app/'),expected);}
   const broken=sandbox();broken.caches={open:async()=>{throw Error('denied')}};
   assert.equal(await broken.NRNotificationRuntime.storedLanguage('https://x.test/app/'),'uk','storage failure falls back');
-  // Morning verdict: tone follows the sign of the final score; topics only from the source calendar marks.
+  // Morning verdict: tone follows the level of the final score; topics only from the source calendar marks.
   const feed=JSON.parse(fs.readFileSync(path.join(root,'consumer_cloud/forecast.json'),'utf8'));
-  const TONE={uk:['Сприятливий день.','Рівний день.','Напружений день.'],en:['A favourable day.','A steady day.','A tense day.']};let verdicts=0;
-  for(const [ds,row] of Object.entries(feed.days))for(const score of [3,0,-2])for(const l of ['uk','en']){
-    const v=N.verdict(row,score,l);assert.ok(v.startsWith(TONE[l][score>0?0:score<0?2:1]),l+' tone: '+v);
+  const tones={
+    uk:['Особливо несприятливий день.','Несприятливий день.','Помірно несприятливий день.','Нейтральний день.','Помірно сприятливий день.','Сприятливий день.','Особливо сприятливий день.'],
+    en:['An especially unfavourable day.','An unfavourable day.','A moderately unfavourable day.','A neutral day.','A moderately favourable day.','A favourable day.','An especially favourable day.']
+  };
+  let verdicts=0;
+  for(const row of Object.values(feed.days))for(const score of [-3,-2,-1,0,1,2,3])for(const l of ['uk','en']){
+    const v=N.verdict(row,score,l);assert.ok(v.startsWith(tones[l][score+3]),l+' wrong tone for level '+score);
     const names=(row.channels.source_formula.factors||[]).map(x=>x.factor);
     if(names.includes('Книги'))assert.match(v,l==='uk'?/навчання/:/learning/);else assert.doesNotMatch(v,/навчання|learning/);
     if(l==='en')assert.doesNotMatch(v,/[А-Яа-яІіЇїЄє]/u,'no Cyrillic in en verdict');verdicts++;}
