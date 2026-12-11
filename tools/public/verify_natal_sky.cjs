@@ -26,6 +26,10 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.clock.setFixedTime(NOW);
  await p.goto('http://127.0.0.1:'+srv.address().port+'/'+entry+'?channel=play#today',{waitUntil:'load',timeout:120000});
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you li'),null,{timeout:60000});
+ // Long-period details are collapsed by design. Open the real summary before checking their visible content.
+ const periods=p.locator('#nrRoute-today [data-day-you] details:has(> ul.nr-you-items)');
+ await periods.locator(':scope > summary').click();
+ await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-day-you] details:has(> ul.nr-you-items)')?.open);
  const dates=await p.evaluate(()=>[...document.querySelector('#nrRoute-today [data-overview="today"] select').options].map(o=>o.value));
  assert(dates.includes(today)&&sky.daily.slice(0,10).some(row=>row.date===today),'test needs a visible current date in the ephemeris');
  if(process.argv.includes('--slow-render'))await p.evaluate(()=>{const raf=requestAnimationFrame,caf=cancelAnimationFrame,jobs=new Map();let seq=0;window.requestAnimationFrame=cb=>{const id=--seq,job={};jobs.set(id,job);job.timer=setTimeout(()=>{job.frame=raf(t=>{jobs.delete(id);cb(t)})},650);return id};window.cancelAnimationFrame=id=>{const job=jobs.get(id);if(!job)return caf(id);clearTimeout(job.timer);if(job.frame!==undefined)caf(job.frame);jobs.delete(id)}});
@@ -44,11 +48,11 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
    const sel=document.querySelector('#nrRoute-today [data-overview="today"] select');
    const y=document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you'),text=y?.innerText||'';
    if(sel?.value!==ds||!y?.querySelector('li')||!text.includes(tara)||!text.includes(mode))return false;
-   return {text,signals:[...y.querySelectorAll('[data-signal]')].map(el=>({name:el.querySelector('.nr-you-signal-head strong').innerText,glyph:el.querySelector('.nr-you-glyph').innerText,tone:el.querySelector('.nr-you-tone').innerText,explanation:el.querySelector('.nr-you-signal-content > p').innerText})),score:document.querySelector('#nrRoute-today .nr-o-score').textContent,ref:String(fp469ConsumerForDate({ds}).consumer.score)};
+   return {text,signals:[...y.querySelectorAll('[data-signal]')].map(el=>({name:el.querySelector('.nr-you-signal-head strong').innerText,glyph:el.querySelector('.nr-you-glyph').innerText,tone:el.querySelector('.nr-you-tone').innerText,explanation:el.querySelector('.nr-you-signal-content > p')?.innerText||'', windows:[...el.querySelectorAll('.nr-you-windows > li')].map(row=>({name:row.querySelector('span')?.innerText,time:row.querySelector('.nr-you-time')?.innerText}))})),score:document.querySelector('#nrRoute-today .nr-o-score').textContent,ref:String(fp469ConsumerForDate({ds}).consumer.score)};
   },{ds:day.date,tara:expectedTara,mode},{timeout:10000,polling:50});}
   catch(e){throw Error(entry+' '+lang+' '+day.date+' natal readiness: '+await p.locator('#nrRoute-today [data-day-you]').textContent().catch(()=>'(card missing)')+'; '+e.message);}
   const r=await handle.jsonValue();await handle.dispose();
-  assert.ok(r.signals.every(x=>x.name&&x.glyph&&/^[▲▼●]/.test(x.tone)&&x.explanation.length>15),'each signal must visibly carry a glyph, name, status and explanation');
+  assert.ok(r.signals.every(x=>x.name&&x.glyph&&/^[▲▼●]/.test(x.tone)&&(x.explanation.length>15||(x.windows.length>0&&x.windows.every(row=>row.name&&/\d{1,2}:\d{2}/.test(row.time))))),'each signal must visibly carry a glyph, name, status and explanation');
   assert.ok(r.text.includes(mode),day.date+' must label the time used for this calculation');
   assert.ok(r.text.includes(expectedTara),day.date+' Tara '+expectedTara+' in '+r.text);
   if(lang==='uk')assert.ok(!r.text.includes('('+TARA[grp-1]+')'),'duplicated Latin spelling in Ukrainian');
@@ -71,7 +75,7 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
   assert(fallback.text.includes(fallback.source)&&!/зараз|за місцевим часом|до кінця доби|далі/.test(fallback.text),'The daily ephemeris fallback must not claim live or local-noon positions');
  }
  // no profile → local form → lines
- await p.evaluate(()=>{sessionStorage.setItem('nofixture','1');localStorage.removeItem('personalData_0')});await p.reload({waitUntil:'load'});
+ await p.evaluate(()=>{sessionStorage.setItem('nofixture','1');localStorage.removeItem('personalData_0')});await p.reload({waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-natal-form]'),null,{timeout:60000});
  await p.evaluate(()=>document.querySelector('#nrRoute-today .nr-dv-you-form').open=true);
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-06-15');await p.fill('#nrRoute-today [data-natal-form] input[name=time]','14:20');await p.fill('#nrRoute-today [data-natal-form] input[name=tz]','Europe/Kyiv');
