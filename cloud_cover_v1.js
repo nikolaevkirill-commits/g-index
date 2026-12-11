@@ -71,6 +71,12 @@
   }
   if(!details){
    details=document.createElement('details');details.dataset.cloudDisclosure='';
+   // A mouse press in WebKit can transfer focus to main and scroll the
+   // disclosure between down and up. Keep focus on the pressed control.
+   details.addEventListener('mousedown',event=>{
+    const control=event.target.closest('button');
+    if(event.button===0&&control){event.preventDefault();control.focus({preventScroll:true});}
+   });
    const summary=document.createElement('summary'),body=document.createElement('div');
    body.append(...host.childNodes);details.append(summary,body);host.append(details);
   }
