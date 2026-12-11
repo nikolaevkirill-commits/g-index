@@ -87,7 +87,7 @@
    const summary=document.createElement('summary'),body=document.createElement('div');
    body.append(...host.childNodes);details.append(summary,body);host.append(details);
   }
-  details.firstElementChild.textContent=t('cover');
+  if(details.firstElementChild.textContent!==t('cover'))details.firstElementChild.textContent=t('cover');
   return details.lastElementChild;
  }
  // Renders into host for the event at ms. Never throws; the event stays usable without weather.
@@ -99,29 +99,46 @@
   const content=layout(host);
   const restoreFocus=content.contains(document.activeElement);
   if(!enabled()){
-   const button=document.createElement('button');button.type='button';button.dataset.cloudOptin='';
-   const note=document.createElement('small');note.textContent=t('note');
-   button.append(document.createTextNode(t('offer')+' '),note);
+   let button=content.querySelector(':scope > [data-cloud-optin]');
+   const entering=!button;
+   if(!button){
+    button=document.createElement('button');button.type='button';button.dataset.cloudOptin='';
+    button.append(document.createTextNode(''),document.createElement('small'));
+    content.replaceChildren(button);
+   }
+   if(button.firstChild.data!==t('offer')+' ')button.firstChild.data=t('offer')+' ';
+   if(button.lastElementChild.textContent!==t('note'))button.lastElementChild.textContent=t('note');
+   if(entering&&restoreFocus)button.focus({preventScroll:true});
    button.onclick=()=>{
     write(KEY,true);
     if(!enabled())return;
     render(host,loc,ms);
     host.querySelector('[data-cloud-off]')?.focus();
    };
-   content.replaceChildren(button);
-   if(restoreFocus)button.focus();
    return;
   }
-  const line=document.createElement('span');line.dataset.cloudState='loading';line.textContent=t('loading');
-  const off=document.createElement('button');off.type='button';off.dataset.cloudOff='';off.textContent=t('off');
+  let line=content.querySelector(':scope > [data-cloud-state]');
+  let off=content.querySelector(':scope > [data-cloud-off]');
+  const entering=!line||!off;
+  if(entering){
+   line=document.createElement('span');off=document.createElement('button');off.type='button';off.dataset.cloudOff='';
+   content.replaceChildren(line,document.createTextNode(' '),off);
+  }
+  if(off.textContent!==t('off'))off.textContent=t('off');
+  if(entering&&restoreFocus)off.focus({preventScroll:true});
+  const eventKey=JSON.stringify([cell(loc.lat,loc.lon),ms,loc.zone,lang()]);
+  if(line.cloudEventKey!==eventKey){
+   line.cloudEventKey=eventKey;line.dataset.cloudState='loading';delete line.dataset.cover;line.textContent=t('loading');
+  }
   off.onclick=()=>{disable();render(host,loc,ms);host.querySelector('[data-cloud-optin]')?.focus();};
-  content.replaceChildren(line,document.createTextNode(' '),off);
-  if(restoreFocus)off.focus();
   try{
    const entry=await series(loc.lat,loc.lon);
    if(host.cloudToken!==token||!enabled())return;
+   const previousRetry=content.querySelector('[data-cloud-retry]');
+   if(previousRetry===document.activeElement)off.focus({preventScroll:true});
+   previousRetry?.remove();
    const value=at(entry,ms);
-   if(!value){line.dataset.cloudState='beyond';line.textContent=t('beyond');}
+   if(!value){delete line.dataset.cover;line.dataset.cloudState='beyond';line.textContent=t('beyond');}
    else{
     const fetched=new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:loc.zone||'Europe/Kyiv'}).format(entry.fetched_at);
     line.dataset.cloudState='ready';line.dataset.cover=String(value.cover);
@@ -129,13 +146,14 @@
    }
   }catch(_){
    if(host.cloudToken!==token||!enabled())return;
-   line.dataset.cloudState='missing';line.textContent=t('missing');
-   const retry=document.createElement('button');retry.type='button';retry.dataset.cloudRetry='';retry.textContent=t('retry');
+   delete line.dataset.cover;line.dataset.cloudState='missing';line.textContent=t('missing');
+   let retry=content.querySelector(':scope > [data-cloud-retry]');
+   if(!retry){retry=document.createElement('button');retry.type='button';retry.dataset.cloudRetry='';content.append(retry);}
+   if(retry.textContent!==t('retry'))retry.textContent=t('retry');
    retry.onclick=()=>{
     failedUntil.delete(cell(loc.lat,loc.lon).join(','));
     render(host,loc,ms);
    };
-   content.append(retry);
   }
  }
  function cancelRequests(){

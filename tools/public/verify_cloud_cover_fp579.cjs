@@ -135,12 +135,16 @@ async function verifyRevokedRequest(p,preview){
    try{
     await preview.locator('[data-cloud-optin]').tap();
     await preview.locator('[data-cloud-state="missing"]').waitFor({timeout:10000});
+    const initialOff=await preview.locator('[data-cloud-off]').elementHandle();
+    const initialRetry=await preview.locator('[data-cloud-retry]').elementHandle();
     const redraw=()=>p.evaluate(async({at,place})=>{
      const host=document.querySelector('#nrRoute-today [data-sky-cloud]');
      await SRCloudCover.render(host,place,at);
     },{at,place:places.kyiv});
     for(let i=0;i<3;i++)await redraw();
     assert.equal(weatherRequests.length,1,'a failed request is not repeated on each render');
+    assert(await initialOff.evaluate(el=>el.isConnected&&el.matches('[data-cloud-off]')),'keep the turn-off target across redraws');
+    assert(await initialRetry.evaluate(el=>el.isConnected&&el.matches('[data-cloud-retry]')),'keep the retry target across redraws');
     await p.clock.setFixedTime(new Date(at+31000));
     await redraw();
     assert.equal(weatherRequests.length,2,'after cooldown a new request can be attempted');
