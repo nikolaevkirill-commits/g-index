@@ -204,7 +204,7 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
    the actual verdict, the hourly action and the selected city's sky. */
 @media (max-width: 375px) {
  html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav {
-  display:flex!important; flex-wrap:wrap; justify-content:center;
+  display:flex!important; flex-wrap:wrap; justify-content:center; min-height:0!important; align-content:center;
   gap:0!important; height:auto!important; padding:0 2px env(safe-area-inset-bottom)!important;
  }
  html.wow body:has(#nrRoute-today .sr-p0-sky-preview[data-large-text]) #mobileNav > button {
@@ -396,7 +396,7 @@ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text][data
 
 .sr-p0-sky-preview [data-cloud-disclosure] > summary {
  display:list-item; padding:0 4px; min-height:44px; align-content:center;
- cursor:pointer; font:600 .76rem/1.25 system-ui; overflow-wrap:anywhere;
+ cursor:pointer; font:600 .76rem/1.25 "Fira Sans",system-ui,sans-serif; overflow-wrap:anywhere;
 }
 @media(max-width:430px){
  html.wow body:has(#nrRoute-today.active) #mobileNav {background-color:#101b32!important;}
