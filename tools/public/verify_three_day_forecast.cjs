@@ -435,7 +435,7 @@ async function checkStripRedraw(browser,base,scenario){
 
 async function checkFirstArchiveHandoff(browser,base){
  let allowed=true,requests=0;
- let body,digest,issued;
+ let body,digest,issued,bulletin;
  function issue(level,time){
   body=JSON.stringify(fixture.map(row=>({...row,kp:level})));
   digest=createHash('sha256').update(body).digest('hex');issued=new Date(time).toISOString();
@@ -444,7 +444,7 @@ async function checkFirstArchiveHandoff(browser,base){
  const beforeLoad=async context=>{
   await context.route('**/noaa/receipts/cloud.json',r=>{
    requests++;
-   return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued}}):r.fulfill({status:503,body:''});
+   return allowed?r.fulfill({json:{url:NOAA,sha256:digest,body:'bodies/'+digest+'.json',retrieved_at:issued,bulletin}}):r.fulfill({status:503,body:''});
   });
   await context.route('**/noaa/bodies/*.json',r=>r.request().url().endsWith(digest+'.json')?r.fulfill({body,contentType:'application/json'}):r.abort());
  };
@@ -582,6 +582,23 @@ async function checkFirstArchiveHandoff(browser,base){
   const localStamp=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',
    hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(issued));
   assert((await strip.locator('.sr-ds-kpstate').innerText()).includes(localStamp),'both views must show the same receipt time');
+  // JSON bytes and receipt stay identical across two independently dated bulletins.
+  // The last source slot is outside this test bulletin's validity period.
+  for(const [date,stamp,expected] of [
+   ['2026 Nov 15 1230','2026-11-15T12:30:00Z','12:30 UTC'],
+   ['2026 Nov 16 0030','2026-11-16T00:30:00Z','00:30 UTC'],
+  ]){
+   const text=':Product: 3-Day Forecast\n:Issued: '+date+' UTC\n';
+   bulletin={url:'https://services.swpc.noaa.gov/text/3-day-forecast.txt',text,
+    sha256:createHash('sha256').update(text).digest('hex'),issued_at:stamp,table_sha256:digest,
+    coverage_from:'2026-11-15T00:00:00Z',coverage_until:'2026-11-18T00:00:00Z',matched_slots:8};
+   await openPanel(3);await enter(3);
+   const metadata=await strip.locator('.sr-ds-kpstate').innerText();
+   assert(metadata.includes('Бюлетень NOAA')&&metadata.includes(expected)&&metadata.includes('Час випуску таблиці Kp не вказано.'));
+  }
+  bulletin.table_sha256='0'.repeat(64);
+  await openPanel(3);await enter(3);
+  assert(!(await strip.locator('.sr-ds-kpstate').innerText()).includes('Бюлетень NOAA'),'mixed receipt must never supply a bulletin time');
   console.log('PASS shared NOAA freshness: overview and strip expire together and recover from the same receipt');
   console.log('PASS first NOAA handoff, changed digest, changed receipt time, identical issue and expired handoff with HTTP 503');
  }finally{releaseCore();await context.close();}

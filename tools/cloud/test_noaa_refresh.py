@@ -177,12 +177,15 @@ class BulletinIssueTests(unittest.TestCase):
         self.at = '2026-12-31T12:45:00+00:00'
 
     def evidence(self):
-        return refresh.bulletin_evidence(self.text, json.dumps(self.rows), self.at)
+        return refresh.bulletin_evidence(self.text, json.dumps(self.rows).encode(), self.at)
 
     def test_publication_time_is_explicit_and_distinct_from_receipt_and_range(self):
         info = self.evidence()
         self.assertEqual(info['issued_at'], '2026-12-31T12:30:00+00:00')
         self.assertEqual(info['matched_slots'], 8)
+        self.assertEqual(info['table_sha256'], hashlib.sha256(json.dumps(self.rows).encode()).hexdigest())
+        self.assertEqual(info['coverage_from'], '2026-12-31T00:00:00+00:00')
+        self.assertEqual(info['coverage_until'], '2027-01-03T00:00:00+00:00')
         self.assertEqual(info['sha256'], hashlib.sha256(self.text).hexdigest())
         self.assertEqual(info['text'].encode(), self.text)
 
