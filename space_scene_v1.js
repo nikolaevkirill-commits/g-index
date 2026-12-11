@@ -14,7 +14,9 @@ function load(now=Date.now()){
  if(now-lastLoad<5*60000)return Promise.resolve(snapshot);
  lastLoad=now;
  const get=async url=>{
-  const response=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(12000)});
+  // fp582: identical fetch semantics to NRConsumerAuthority.loadFeeds, so the SW shares one
+  // network read instead of racing two variants of the same feed.
+  const response=await fetch(url,{cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw new Error('HTTP '+response.status);
   return response.json();
  };
@@ -26,6 +28,7 @@ function load(now=Date.now()){
  }).finally(()=>{loading=null;});
  return loading;
 }
+try{addEventListener('gindex:sw-data-updated',e=>{if(/\/consumer_cloud\/(?:forecast|space_weather)\.json/.test(String(e?.detail?.url||'')))lastLoad=-Infinity;});}catch(_e){}
 function recent(stamp,now,limit){
  const age=now-Date.parse(stamp);
  return age>=-300000&&age<=limit;

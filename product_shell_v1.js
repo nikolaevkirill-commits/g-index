@@ -290,6 +290,11 @@
   window.fp469LoadConsumerForecast=loadConsumerForecast;
   setTimeout(loadConsumerForecast,0);
   window.addEventListener('gindex:data-ready',loadConsumerForecast);
+  // fp582: the SW refreshed the consumer feed in the background after serving a cached copy.
+  window.addEventListener('gindex:sw-data-updated',e=>{
+    const url=String(e?.detail?.url||'');
+    if(/\/consumer_cloud\/(?:forecast|final_score_decisions)\.json(?:[?#]|$)/.test(url))resumeConsumerForecast();
+  });
   // v113: expert decisions arrive separately; repaint every score surface from the same final resolver.
   window.addEventListener('gindex:expert-ready',()=>{try{window.NRForecastJournal?.record(_sourceForecastRows);window.__nrFormulaFeedStamp=(window.__nrFormulaFeedStamp||0)+1;renderSourceSummary();requestProductRender('cover','calendar','forecast');window.dispatchEvent(new Event('gindex:consumer-ready'))}catch(_e){window.NRDiagnostics?.record('consumer.expert_refresh','recoverable')}});
   window.addEventListener('online',resumeConsumerForecast);

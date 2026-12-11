@@ -1889,7 +1889,7 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
 <script src="preview-b17/consumer_overview_v1.js?v=fp577-fast-handoff" defer></script>
 <script src="preview-b17/locale_bridge_v1.js?v=fp569r-release" defer></script>
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
-<link rel="preload" as="script" href="preview-b17/product_shell_v1.js?v=fp578-back-scroll-c">
+<link rel="preload" as="script" href="preview-b17/product_shell_v1.js?v=fp582-late-refresh-c">
 <link rel="preload" as="script" href="./onboarding_v1.js">
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
@@ -4919,6 +4919,7 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', event => {
           if(event.data&&/^SW_(FRESH|STALE)_DATA$/.test(event.data.type)&&!acceptSWDataMessage(event.data))return;
           if(event.data?.type==='SW_FRESH_DATA'){
+            if(event.data.late===true)window.dispatchEvent(new CustomEvent('gindex:sw-data-updated',{detail:{url:event.data.url}}));
             if(![...window.__nrSWResourceStates.values()].some(x=>x.type==='SW_STALE_DATA')){
               const bar=document.getElementById('swStaleBar');if(bar)bar.style.display='none';
             }
@@ -6361,7 +6362,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="./native_reminder_v1.js"></script>
 <script defer src="./native_reminder_ui_v1.js"></script>
 <script src="dayline_i18n_v1.js"></script>
-<script id="fp435FullRedesignRouter" src="preview-b17/product_shell_v1.js?v=fp578-back-scroll-c"></script>
+<script id="fp435FullRedesignRouter" src="preview-b17/product_shell_v1.js?v=fp582-late-refresh-c"></script>
 
 <!-- ═══ ONBOARDING v65 ═══════════════════════════════════ -->
 <div id="onboardOverlay" style="display:none;position:fixed;inset:0;z-index:20000;

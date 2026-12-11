@@ -76,9 +76,13 @@ function parseScopedDecisions(doc){
  const parsed=parseDecisions({schema:doc.schema,decisions});
  return {...parsed,rejected:parsed.rejected+rejected};
 }
+// fp582: the SW answers from cache after 2.5 s when it has one, so this bound only
+// matters for a first visit or an emptied data cache; 3.5 s dropped the score and
+// the expert registry on slow mobile networks.
+const CONSUMER_DEADLINE_MS=12000;
 async function loadExpertDecisions(base){
  // v126: keep the validated snapshot while a refresh is in flight; swap only after validation.
- const url=new URL('consumer_cloud/final_score_decisions.json',base),controller=new AbortController();const timer=setTimeout(()=>controller.abort(),3500);
+ const url=new URL('consumer_cloud/final_score_decisions.json',base),controller=new AbortController();const timer=setTimeout(()=>controller.abort(),CONSUMER_DEADLINE_MS);
  try{const response=await fetch(url,{cache:'no-store',redirect:'error',credentials:'same-origin',signal:controller.signal});
  if(!response.ok||response.redirected||response.type==='opaque'||(response.url&&response.url!==url.href))throw new Error('Decision delivery rejected');
  const doc=await response.json(),parsed=parseDecisions(doc),scoped=parseScopedDecisions(doc);
@@ -181,7 +185,7 @@ async function loadFeeds(scope){
    if(response.url&&response.url!==url.href)throw new Error('Unexpected consumer endpoint');
    const result=freeze({feed:await response.json(),cloud:true,cached:response.headers?.get('x-gindex-delivery')==='cached'});
    deliveredResults.add(result);return result;
-  })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('consumer source deadline'))},3500)})]);
+  })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('consumer source deadline'))},CONSUMER_DEADLINE_MS)})]);
   const selected=selectFeeds([result]);await loadExpertDecisions(base);return selected;
  }catch(e){host.NRDiagnostics?.record('consumer.source','recoverable');
   // v115: the expert registry is a separate controlled endpoint; a missing/failed formula feed

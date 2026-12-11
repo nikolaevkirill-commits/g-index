@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp581-short-nav-20261211';
+const CACHE_VERSION = 'fp582-late-refresh-20261211';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -40,7 +40,6 @@ async function fetchBoundedAsset(request) {
   } finally { clearTimeout(entry.timer); inflightAssets.delete(entry); }
 }
 let lastRequestOrder=0;
-const newestRequest=new Map();
 const pendingPublicReads=new Map();
 const publicFeeds=new Set([
   'consumer_cloud/final_score_decisions.json',
@@ -57,9 +56,15 @@ function publicReadKey(req) {
     req.referrer,req.referrerPolicy,[...req.headers]]);
 }
 
-async function readData(req) {
+// fp582: the 2.5 s header budget is a *soft* deadline. When it passes, a cached copy
+// is served at once, but the physical network read keeps running (up to the hard
+// deadline) and refreshes the cache when it lands. A slow mobile network can no
+// longer pin the data cache to an old copy for days.
+const NETWORK_HARD_TIMEOUT_MS = 30000;
+const RECENT_NETWORK_COPY_MS = 10*60000;
+async function readData(req,headerTimeoutMs) {
   const controller=new AbortController();
-  const headerTimer=setTimeout(()=>controller.abort(),NETWORK_FIRST_TIMEOUT_MS);
+  const headerTimer=setTimeout(()=>controller.abort(),headerTimeoutMs);
   let fresh;
   try { fresh=await fetch(req,{signal:controller.signal}); }
   finally { clearTimeout(headerTimer); }
@@ -70,16 +75,33 @@ async function readData(req) {
     return {body,headers:fresh.headers,meta:{status:fresh.status,statusText:fresh.statusText},fetchedAt:Date.now()};
   } finally { clearTimeout(bodyTimer); }
 }
-
-function beginDataRead(req,cacheKey) {
+// Highest request order already written per cache key. An older read may still
+// write while no newer read has succeeded; a newer write is never overwritten.
+const writtenOrder=new Map();
+function writeDataCache(read,cacheKey){
+  if(read.cacheWrite)return read.cacheWrite;
+  read.cacheWrite=(async()=>{
+    const {body,headers,meta,fetchedAt}=await read.result;
+    const cache=await caches.open(DATA_CACHE);
+    if((writtenOrder.get(cacheKey)||0)>read.order)return false;
+    const stampedHeaders=new Headers(headers);stampedHeaders.set('x-gindex-cached-at',String(fetchedAt));
+    writtenOrder.set(cacheKey,read.order);
+    await cache.put(cacheKey,new Response(body,{...meta,headers:stampedHeaders}));
+    return true;
+  })().catch(()=>{globalThis.NRDiagnostics?.record('catch.323','recoverable');return false;});
+  return read.cacheWrite;
+}
+function softDeadline(ms){let t;const p=new Promise(r=>{t=setTimeout(()=>r(SOFT_TIMEOUT),ms)});p.cancel=()=>clearTimeout(t);return p;}
+const SOFT_TIMEOUT=Symbol('soft-timeout');
+function beginDataRead(req,backgroundRefresh) {
   const key=publicReadKey(req);
   const pending=key&&pendingPublicReads.get(key);
   if(pending)return pending;
   const order=lastRequestOrder=Math.max(Date.now(),lastRequestOrder+0.001);
-  newestRequest.set(cacheKey,order);
-  const read={order,cacheWrite:null,result:readData(req).finally(()=>{
+  const read={order,cacheWrite:null,result:readData(req,backgroundRefresh?NETWORK_HARD_TIMEOUT_MS:NETWORK_FIRST_TIMEOUT_MS).finally(()=>{
     if(key)pendingPublicReads.delete(key);
   })};
+  read.result.catch(()=>{}); // a background read that nobody awaits must not surface as unhandled
   if(key)pendingPublicReads.set(key,read);
   return read;
 }
@@ -87,6 +109,12 @@ async function reportDelivery(event, type, fetchedAt, requestOrder){
   try{const client=event.clientId?await self.clients.get(event.clientId):null;
     if(client)client.postMessage({type,fetchedAt,requestOrder,url:event.request.url,ageUnknown:fetchedAt===null});
   }catch(_e){ globalThis.NRDiagnostics?.record('catch.321','recoverable'); } // A delivery notification must never change the fetch result.
+}
+// A late network read refreshes every open page of this scope, not only the requester.
+async function broadcastDelivery(type,fetchedAt,requestOrder,url){
+  try{for(const client of await self.clients.matchAll({type:'window'}))
+    client.postMessage({type,fetchedAt,requestOrder,url,late:true,ageUnknown:fetchedAt===null});
+  }catch(_e){ globalThis.NRDiagnostics?.record('catch.321b','recoverable'); }
 }
 async function deliveryResponse(response,mode){
   const headers=new Headers(response.headers);headers.set('x-gindex-delivery',mode);
@@ -160,7 +188,7 @@ const SHELL_ASSETS = [
   './preview-v4/design_scale.js',
   './preview-v4/locale_bridge_v1.js?v=fp569r-release',
   './preview-v4/locale_overview_v1.js?v=fp573-terms',
-  './preview-v4/product_shell_v1.js?v=fp578-back-scroll',
+  './preview-v4/product_shell_v1.js?v=fp582-late-refresh',
   './preview-v4/design_b/integration.css?v=v7-2',
   './preview-v4/design_b/palette/palette.css?v=v7-2',
   './preview-v4/design_b/palette/palette.js',
@@ -196,7 +224,7 @@ const SHELL_ASSETS = [
   './natal_sky_v1.js?v=fp577-snapshot',
   './day_verdict_v1.js?v=fp577-now',
   './space_scene_gl_v1.js?v=fp569r-noaa-locales',
-  './space_scene_v1.js?v=fp573-compact',
+  './space_scene_v1.js?v=fp582-shared-read',
   './earth_bluemarble_v1.webp?v=fp569q',
   './week_ahead_v1.js?v=fp569r-preaudit',
   './moon_month_v1.js?v=fp569h-p8',
@@ -211,7 +239,7 @@ const SHELL_ASSETS = [
   './preview-b17/design_scale.js',
   './preview-b17/locale_bridge_v1.js?v=fp569r-release',
   './preview-b17/locale_overview_v1.js?v=fp573-terms',
-  './preview-b17/product_shell_v1.js?v=fp578-back-scroll-c',
+  './preview-b17/product_shell_v1.js?v=fp582-late-refresh-c',
   './preview-b17/design_b/integration.css',
   './preview-b17/design_b/assets/field-lines.svg',
   './preview-b17/design_b/assets/icon-forecast.svg',
@@ -266,7 +294,7 @@ const SHELL_ASSETS = [
   './push_client_v1.js?v=fp577-permission',
   './core_runtime_v1.js?v=fp578-receipt-zone-c',
   './mobile_navigation_v1.js',
-  './product_shell_v1.js?v=fp578-back-scroll-c',
+  './product_shell_v1.js?v=fp582-late-refresh-c',
   './plan_calendar_v1.js',
   './native_reminder_v1.js',
   './native_reminder_ui_v1.js',
@@ -311,8 +339,8 @@ const SHELL_ASSETS = [
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
   './sky_time_v1.js': '5501f855a633f3c4e060a095693ecc27fca2ba054ad39f49c19500787f8d2a3d',
-  './preview-v4/product_shell_v1.js': '2210322a46e795841e26e63ce6d124093e9d1c2ed5ae0bd81f7b6d5a7b84d61b',
-  './product_shell_v1.js': '60c7e6d8e403de100ca8f60030164fb05e58d1747098447b1019eb38b7cf26f2',
+  './preview-v4/product_shell_v1.js': 'a6d6fcb3b70eba2264d77a19ec433eff8bae57d37472119b7dfc4fe49830bda9',
+  './product_shell_v1.js': '63a0ca67c36cce37c944e4234769f43c32e8cfe2e46893dbb60e3fb0c8d81581',
   './core_runtime_v1.js': 'f9e68e9ca94b7fb9bf17d64e9f7349c02a9acd32d6535c0e89fe87289e32e586',
   './locale_overview_v1.js': '5d5255667f927c83c6343185ae383cc98fafe1cdb1cf9285807d5a02bb1c76aa',
   './preview-v4/core_runtime_v1.js': '280ea267be74a090d9f6a4f1e43c22b62e1b781e5531fa80a01e54b5bd230580',
@@ -461,20 +489,38 @@ self.addEventListener('fetch', (event) => {
     canonicalUrl.searchParams.delete('fresh');
     if(canonicalUrl.pathname.endsWith('/expert_overrides_v3.json')) canonicalUrl.searchParams.delete('display');
     const cacheKey = canonicalUrl.href;
-    const read=beginDataRead(req,cacheKey),requestOrder=read.order;
+    const backgroundRefresh=publicFeeds.has(cacheKey);
+    const read=beginDataRead(req,backgroundRefresh),requestOrder=read.order;
     event.respondWith((async () => {
       try {
-        const {body,headers,meta,fetchedAt}=await read.result;
-        // Each client receives its own body and delivery message. Stamp the physical
-        // read once, preserving the order of competing fetch variants.
-        if(!read.cacheWrite)read.cacheWrite=(async()=>{
-          try {
-            const cache=await caches.open(DATA_CACHE);
-            const stampedHeaders=new Headers(headers);stampedHeaders.set('x-gindex-cached-at',String(fetchedAt));
-            if(newestRequest.get(cacheKey)===requestOrder)await cache.put(cacheKey,new Response(body,{...meta,headers:stampedHeaders}));
-          } catch (_stampErr) { globalThis.NRDiagnostics?.record('catch.323','recoverable'); }
-        })();
-        event.waitUntil(read.cacheWrite);
+        let first;
+        if(backgroundRefresh){
+          const deadline=softDeadline(NETWORK_FIRST_TIMEOUT_MS);
+          try { first=await Promise.race([read.result,deadline]); } finally { deadline.cancel(); }
+        }else first=await read.result;
+        if(first===SOFT_TIMEOUT){
+          // Serve the cache now if there is one; otherwise keep waiting for the network.
+          const cached=await (await caches.open(DATA_CACHE)).match(cacheKey);
+          if(cached){
+            event.waitUntil((async()=>{
+              try{
+                const {body,fetchedAt}=await read.result;
+                if(!await writeDataCache(read,cacheKey))return;
+                const oldBody=new Uint8Array(await cached.arrayBuffer());
+                const newBody=new Uint8Array(body);
+                // Reload only on a changed response. The reload may also hit the soft deadline.
+                if(!read.lateNotified&&(oldBody.length!==newBody.length||newBody.some((byte,i)=>byte!==oldBody[i]))){
+                  read.lateNotified=true;
+                  await broadcastDelivery('SW_FRESH_DATA',fetchedAt,requestOrder,event.request.url);
+                }
+              }catch(_e){ globalThis.NRDiagnostics?.record('catch.323','recoverable'); }
+            })());
+            throw Object.assign(new Error('soft deadline: cached copy served'),{softDeadline:true});
+          }
+          first=await read.result;
+        }
+        const {body,headers,meta,fetchedAt}=first;
+        event.waitUntil(writeDataCache(read,cacheKey));
         await reportDelivery(event,'SW_FRESH_DATA',fetchedAt,requestOrder);
         const deliveredHeaders=new Headers(headers);deliveredHeaders.set('x-gindex-delivery','network');
         return new Response(body,{...meta,headers:deliveredHeaders});
@@ -501,12 +547,16 @@ self.addEventListener('fetch', (event) => {
         }
         if (cached) {
           // Tell the page exactly when fallback data was cached, when known.
+          // fp582: a copy that a network read stored minutes ago is current, not an offline
+          // fallback; only older copies are reported as cached.
+          let mode='cached';
           try {
             const raw=cached.headers.get('x-gindex-cached-at'),stamp=raw?Number(raw):NaN;
             const fetchedAt=Number.isFinite(stamp)&&stamp>0&&stamp<=Date.now()+5*60000?stamp:null;
-            await reportDelivery(event,'SW_STALE_DATA',fetchedAt,requestOrder);
+            if(e?.softDeadline===true&&fetchedAt!==null&&Date.now()-fetchedAt<=RECENT_NETWORK_COPY_MS)mode='recent';
+            await reportDelivery(event,mode==='recent'?'SW_FRESH_DATA':'SW_STALE_DATA',fetchedAt,requestOrder);
           } catch (_e) { globalThis.NRDiagnostics?.record('catch.326','recoverable');  /* best-effort notification; never block the response */ }
-          return deliveryResponse(cached,'cached');
+          return deliveryResponse(cached,mode);
         }
         throw e;
       }

@@ -251,6 +251,11 @@
   window.fp469LoadConsumerForecast=loadConsumerForecast;
   setTimeout(loadConsumerForecast,0);
   window.addEventListener('gindex:data-ready',loadConsumerForecast);
+  // fp582: the SW refreshed the consumer feed in the background after serving a cached copy.
+  window.addEventListener('gindex:sw-data-updated',e=>{
+    const url=String(e?.detail?.url||'');
+    if(/\/consumer_cloud\/(?:forecast|final_score_decisions)\.json(?:[?#]|$)/.test(url))resumeConsumerForecast();
+  });
   window.addEventListener('online',resumeConsumerForecast);
   window.addEventListener('offline',cancelConsumerRetry);
   window.addEventListener('pagehide',cancelConsumerRetry);
