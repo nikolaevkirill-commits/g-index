@@ -85,7 +85,8 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  // over legacy offset metadata; a manual profile retains its explicitly entered offset.
  const birthCases=await p.evaluate(day=>{
   const original=localStorage.getItem('personalData_0');
-  const base={date:'1982-11-28',time:'06:40',tz:'Europe/Kyiv',utcOff:0};
+  // Synthetic fixture: the Moon crosses a sign and a lunar mansion on this civil day.
+  const base={date:'2004-05-16',time:'18:00',tz:'Europe/Kyiv',utcOff:0};
   const doc={daily:[day]};
   const check=profile=>{
    localStorage.setItem('personalData_0',JSON.stringify(profile));

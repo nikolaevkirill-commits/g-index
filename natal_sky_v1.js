@@ -201,7 +201,7 @@ function lines(ds,sky){
  if(n.certain){
   if(house(n.sign,g.Moon.sign)===8)items.push({k:'caution',body:'lunar',symbol:'☾',more:'chandra',group:'day',text:t('chandra')});
   const hs=house(n.sign,g.Saturn.sign);
-  const dfmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{day:'numeric',month:'long',year:'numeric',timeZone:place().zone}),ing=body=>{const x=nextSignChange(body,m.at,body==='Saturn'?1200:500);return x?t('ingress').replace('{d}',dfmt.format(x)).replace(/\.\.$/,'.'):''};const per=hh=>{const x=saturnRun(n.sign,m.at,hh);return x&&x.start&&x.end?t('period').replace('{a}',dfmt.format(x.start)).replace('{b}',dfmt.format(x.end)).replace(/\.\.$/,'.'):''};
+  const dfmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{day:'numeric',month:'long',year:'numeric',timeZone:place().zone}),ing=body=>{if(!atMoment)return '';const x=nextSignChange(body,m.at,body==='Saturn'?1200:500);return x?t('ingress').replace('{d}',dfmt.format(x)).replace(/\.\.$/,'.'):''};const per=hh=>{if(!atMoment)return '';const x=saturnRun(n.sign,m.at,hh);return x&&x.start&&x.end?t('period').replace('{a}',dfmt.format(x.start)).replace('{b}',dfmt.format(x.end)).replace(/\.\.$/,'.'):''};
   if([12,1,2].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'sade',group:'long',text:t('sade').replace('{p}',hs===12?1:hs===1?2:3).replace('{h}',ord(hs))+'.'+per([12,1,2])+ing('Saturn')});
   else if([4,8].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'dhaiya',group:'long',text:t('dhaiya').replace('{h}',ord(hs))+'.'+per([hs])+ing('Saturn')});
   const hm=house(n.sign,g.Moon.sign);
