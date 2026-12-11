@@ -1901,7 +1901,7 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
 </script>
 <!-- Formula sign convention: Expert Excel 2−Kp; dashboard raw тепер узгоджений з Excel: 2−Kp. -->
   <script src="./engine_tag_parser.js" defer></script>
-<style data-inline-source="p0_layout_v1.css" data-css-sha256="f886d8eb3d36cdfcd964f0feec873a252d49198b28b27debb754b03d024836f1">
+<style data-inline-source="p0_layout_v1.css" data-css-sha256="d11db6cb4acf0c5a1bcbd834c49ea18f1a7a50e98b72f7a6d2a3a1e8f92d1c27">
 /* Compact navy presentation; source calculations remain in expandable detail. */
 html body #nrRoute-today .sr-p0-today .nr-o-hero{display:flex!important;flex-direction:column;align-items:stretch;gap:12px;padding:20px!important;min-height:0!important}
 html body #nrRoute-today .sr-p0-accessible-heading{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);margin:0!important}
@@ -2283,7 +2283,7 @@ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text][data
 
 /* Keep the place and local time in the masthead. The event inherits that place;
    its accessible name still describes the destination, including the city. */
-@media (max-width:360px) and (max-height:640px) {
+@media (max-width:430px) and (max-height:915px) {
  html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-compact-reason=text]:not([hidden])) > header .sr-short-sun-status,
  #nrRoute-today.active:has(.sr-p0-sky-preview[data-compact-reason=text]:not([hidden])) .nr-dc-date-full,
  #nrRoute-today.active .sr-p0-sky-preview[data-compact-reason=text] .sr-short-event-place {
@@ -2297,6 +2297,25 @@ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text][data
  #nrRoute-today .sr-p0-sky-preview[data-compact-reason=text] > [data-p0-next-sky] time {margin-inline-start:.3em}
 }
 
+.sr-p0-sky-preview [data-cloud-disclosure] > summary {
+ display:list-item; padding:0 4px; min-height:44px; align-content:center;
+ cursor:pointer; font:600 .76rem/1.25 system-ui; overflow-wrap:anywhere;
+}
+@media(max-width:430px){
+ html.wow body:has(#nrRoute-today.active) #mobileNav {background-color:#101b32!important;}
+ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-compact-reason=text]) > header .sub {line-height:1.2!important;}
+}
+
+@media(max-width:430px){
+ html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text]:has([data-cloud-disclosure]:not([open])) {
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:0 4px!important;align-items:center;
+ }
+ html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text] > [data-p0-next-sky] {grid-column:1/-1;}
+ html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text]:has([data-cloud-disclosure]:not([open])) > svg {width:100%;min-width:0;grid-column:1;grid-row:2;}
+ html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text]:has([data-cloud-disclosure]:not([open])) > [data-sky-cloud] {grid-column:2;grid-row:2;padding:0;}
+ html body #fp434Shell #nrRoute-today [data-cloud-disclosure] {margin:0!important;padding:0!important;background:transparent;border:0;}
+ html body #fp434Shell #nrRoute-today [data-cloud-disclosure] > summary {min-height:44px;margin:0!important;padding:0 2px!important;line-height:1.15!important;}
+}
 </style>
 <style data-inline-source="wow_reviewed_v1.css" data-css-sha256="596a3809123189de0caa8cb7f0030701f0c52fc38f3bae205aa0d78744856c23">
 /* Consolidated presentation layer. Scores and astronomy remain owned by their runtime modules. */

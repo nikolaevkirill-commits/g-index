@@ -269,6 +269,7 @@ function usesLargeText(){return textIsLarge() || (innerHeight<=700 && innerWidth
 const narrowLargeText=typeof matchMedia==='function'?matchMedia('(max-width:375px)'):null;
 function positionFirstSky(hero,large){
  firstSky.toggleAttribute('data-large-text',large);
+ window.SRCloudCover?.layout?.(firstSky.querySelector("[data-sky-cloud]"));
  if(large)firstSky.dataset.compactReason=textIsLarge()?'text':'height';else delete firstSky.dataset.compactReason;
  // Narrow large-text grid shows the receipt before the sky preview. Keep Tab and reading order the same.
  const receipt=large&&narrowLargeText?.matches?hero.querySelector(':scope > [data-p0-source]'):null;
@@ -288,13 +289,18 @@ function positionFirstSky(hero,large){
  if(why&&more&&matchMedia('(max-width:600px)').matches&&why.nextElementSibling!==more)more.before(why);
 }
 let skyTextFrame=0;
+function syncTextMode(){
+ const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
+ if(hero && !firstSky.hidden && (firstSky.hasAttribute('data-large-text')!==large || (large && firstSky.dataset.compactReason!==(textIsLarge()?'text':'height'))))positionFirstSky(hero,large);
+}
+// A text-scale change can leave the outer preview at exactly the same size.
+new MutationObserver(syncTextMode).observe(document.documentElement,{attributes:true,attributeFilter:['style','class']});
 const skyTextObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
  if(skyTextFrame)return;
  // Repositioning changes the observed box. Apply it outside ResizeObserver delivery.
  skyTextFrame=requestAnimationFrame(()=>{
   skyTextFrame=0;
-  const hero=firstSky?.closest('.nr-o-hero'),large=usesLargeText();
-  if(hero && !firstSky.hidden && (firstSky.hasAttribute('data-large-text')!==large || (large && firstSky.dataset.compactReason!==(textIsLarge()?'text':'height'))))positionFirstSky(hero,large);
+  syncTextMode();
  });
 }):null;
 narrowLargeText?.addEventListener?.('change',()=>{

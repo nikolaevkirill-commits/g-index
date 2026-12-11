@@ -59,13 +59,32 @@
   return row?{cover:Math.round(row[1]),hour:row[0]}:null;
  }
  function word(cover){return cover<=25?t('clear'):cover<=70?t('partly'):t('overcast');}
+ // Keep the consent text visible before fetching any coordinates. The compact
+ // disclosure opens without opting in and survives weather and locale updates.
+ function layout(host){
+  if(!host)return null;
+  const compact=!!host.parentElement?.matches('.sr-p0-sky-preview[data-large-text]');
+  let details=host.querySelector(':scope > details[data-cloud-disclosure]');
+  if(!compact){
+   if(details)host.replaceChildren(...details.lastElementChild.childNodes);
+   return host;
+  }
+  if(!details){
+   details=document.createElement('details');details.dataset.cloudDisclosure='';
+   const summary=document.createElement('summary'),body=document.createElement('div');
+   body.append(...host.childNodes);details.append(summary,body);host.append(details);
+  }
+  details.firstElementChild.textContent=t('cover');
+  return details.lastElementChild;
+ }
  // Renders into host for the event at ms. Never throws; the event stays usable without weather.
  async function render(host,loc,ms){
   if(!host)return;
   const token=Symbol();host.cloudToken=token;
   if(!available()){host.hidden=true;host.replaceChildren();return;}
   host.hidden=false;
-  const restoreFocus=host.contains(document.activeElement);
+  const content=layout(host);
+  const restoreFocus=content.contains(document.activeElement);
   if(!enabled()){
    const button=document.createElement('button');button.type='button';button.dataset.cloudOptin='';
    const note=document.createElement('small');note.textContent=t('note');
@@ -76,14 +95,14 @@
     render(host,loc,ms);
     host.querySelector('[data-cloud-off]')?.focus();
    };
-   host.replaceChildren(button);
+   content.replaceChildren(button);
    if(restoreFocus)button.focus();
    return;
   }
   const line=document.createElement('span');line.dataset.cloudState='loading';line.textContent=t('loading');
   const off=document.createElement('button');off.type='button';off.dataset.cloudOff='';off.textContent=t('off');
   off.onclick=()=>{disable();render(host,loc,ms);host.querySelector('[data-cloud-optin]')?.focus();};
-  host.replaceChildren(line,document.createTextNode(' '),off);
+  content.replaceChildren(line,document.createTextNode(' '),off);
   if(restoreFocus)off.focus();
   try{
    const entry=await series(loc.lat,loc.lon);
@@ -113,5 +132,5 @@
  root.addEventListener('storage',event=>{
   if((event.key===KEY&&event.newValue!=='true')||event.key===null)cancelRequests();
  });
- root.SRCloudCover=Object.freeze({render,enabled,available,disable,cell,offLabel:()=>t('off')});
+ root.SRCloudCover=Object.freeze({render,layout,enabled,available,disable,cell,offLabel:()=>t('off')});
 })(window);
