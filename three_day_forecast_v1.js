@@ -363,7 +363,14 @@
     if(!panel.hidden)update();
     else if(route==='today'&&sourceCheckStarted)updateClosedHourlySource();
    };
+   button.addEventListener('mousedown',event=>{
+    // WebKit can scroll to the previously focused panel before releasing the mouse.
+    if(event.button!==0)return;
+    event.preventDefault();
+    button.focus({preventScroll:true});
+   });
    button.addEventListener('click',()=>{
+    const returnFocus=panel.contains(document.activeElement);
     panel.hidden=!panel.hidden;
     button.setAttribute('aria-expanded',String(!panel.hidden));
     if(!panel.hidden){
@@ -374,7 +381,7 @@
      panel.focus({preventScroll:true});
      panel.style.scrollMarginTop='12px';
      keepHourlyHeadingVisible(panel);
-    }
+    }else if(returnFocus)button.focus({preventScroll:true});
    });
    document.addEventListener('visibilitychange',resume);
    document.addEventListener('nr:location',update);
@@ -773,8 +780,7 @@
   const visibility=new MutationObserver(schedule);
   visibility.observe(panel,{attributes:true,attributeFilter:['hidden']});
   if(route)visibility.observe(route,{attributes:true,attributeFilter:['class']});
-  root.addEventListener('scroll',schedule,options);
-  for(const event of ['wheel','touchmove','pagehide'])root.addEventListener(event,stop,options);
+  for(const event of ['pointerdown','wheel','touchmove','pagehide'])root.addEventListener(event,stop,options);
   root.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ','Tab'].includes(e.key))stop();},options);
   const timeout=setTimeout(stop,60000);
   panel.scrollIntoView({block:'start',behavior:'instant'});

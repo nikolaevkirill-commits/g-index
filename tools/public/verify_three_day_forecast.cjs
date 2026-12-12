@@ -297,10 +297,11 @@ async function checkHourlyViewport(browser,base,width,height,large,touch){
   if(large)await p.evaluate(()=>document.documentElement.style.fontSize='32px');
   if(touch)await toggle.tap();
   else{await toggle.focus();await p.keyboard.press('Enter');}
-  const within=()=>panel.evaluate(el=>{
-   const h=el.firstElementChild.getBoundingClientRect(),b=el.querySelector('[data-hourly-day-strip]').getBoundingClientRect();
-   return h.top>=0&&b.bottom<=innerHeight;
-  });
+  const waitForControls=message=>p.waitForFunction(()=>{
+   const panel=document.querySelector('#nrRoute-today [data-hourly-noaa]');
+   const title=panel?.firstElementChild,shortcut=panel?.querySelector('[data-hourly-day-strip]');
+   return !!(title&&shortcut&&title.getBoundingClientRect().top>=0&&shortcut.getBoundingClientRect().bottom<=innerHeight);
+  },null,{timeout:3000}).catch(error=>{throw new Error(message,{cause:error});});
   await panel.locator('li').first().waitFor();
   await panel.evaluate(el=>{
    const padding=document.createElement('div');
@@ -309,12 +310,15 @@ async function checkHourlyViewport(browser,base,width,height,large,touch){
    el.before(padding);
    document.scrollingElement.style.overflowAnchor='none';
   });
-  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-noaa] h3').getBoundingClientRect().top<innerHeight,null,{timeout:3000});
-  assert(await within(),'heading and shortcut must stay inside the viewport after upstream growth');
+  await waitForControls('heading and shortcut must stay inside the viewport after upstream growth');
   release();
   await p.waitForFunction(()=>!!window.fp434Go);
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  assert(await within(),'heading and shortcut must stay visible after releasing core');
+  await waitForControls('heading and shortcut must stay visible after releasing core');
+  if(touch)await toggle.tap();
+  else await toggle.press('Enter');
+  await panel.waitFor({state:'hidden'});
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
   console.log('PASS hourly viewport '+width+'x'+height+' '+(large?'200%':'100%')+' '+(touch?'touch':'Enter'));
  }finally{release();await context.close();}
 }
@@ -934,6 +938,8 @@ async function checkFirstArchiveHandoff(browser,base){
      if(scenario!=='closed'){
       assert.equal(await panel.locator('li').count(),0);
       await toggle.click();
+      await panel.waitFor({state:'hidden'});
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
      }
     }
     await context.route(bodyURL,r=>r.fulfill({body:'[]',contentType:'application/json'}));
