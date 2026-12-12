@@ -604,27 +604,30 @@ let _futureKpMeta = null;
 Object.defineProperty(window,'__nrFutureKp',{configurable:true,get(){return {kp:_futureKp||{},generated:_futureKpMeta?.generated||null,source_log:_futureKpMeta?.source_log||[]}}});
 let _futureKpEpoch=0, _futureKpLoad=null;
 function invalidateFutureKp(){_futureKp=null;_futureKpMeta=null;_futureKpEpoch++;_futureKpLoad=null;}
-async function loadFutureKp(){
+async function loadFutureKp(page=window.NRLifecycle.signal){
+  if(page.aborted)return {};
   if(_futureKp!==null)return _futureKp;
-  if(_futureKpLoad)return _futureKpLoad;
+  if(_futureKpLoad?.page===page)return _futureKpLoad.promise;
   const epoch=_futureKpEpoch;
   const pending=(async()=>{
     try{
-      const resp=await fetch('future_kp.json',{cache:'no-store'});
+      const resp=await fetch('future_kp.json',{cache:'no-store',signal:page});
       if(!resp.ok)throw new Error('HTTP '+resp.status);
       const data=await resp.json();
       if(!data.kp||typeof data.kp!=='object'||Array.isArray(data.kp))throw new Error('Invalid future Kp map');
-      if(epoch!==_futureKpEpoch)return loadFutureKp();
+      if(page.aborted)return {};
+      if(epoch!==_futureKpEpoch)return loadFutureKp(page);
       _futureKp=data.kp;
       _futureKpMeta={generated:data.generated||null,source_log:data.source_log||[],points:Object.values(_futureKp)};
       return _futureKp;
     }catch(e){ globalThis.NRDiagnostics?.record('catch.44','recoverable');
-      if(epoch!==_futureKpEpoch)return loadFutureKp();
+      if(page.aborted)return {};
+      if(epoch!==_futureKpEpoch)return loadFutureKp(page);
       _futureKpMeta={error:e.message,source_log:[],points:[]};
       return {}; // Leave the store null so the next request can recover.
-    }finally{if(epoch===_futureKpEpoch)_futureKpLoad=null;}
+    }finally{if(!page.aborted&&epoch===_futureKpEpoch)_futureKpLoad=null;}
   })();
-  _futureKpLoad=pending;
+  _futureKpLoad={page,promise:pending};
   return pending;
 }
 
@@ -749,6 +752,7 @@ function renderSingleFinalDecision(){
     '<div style="margin-top:5px;font-size:10px;color:#ffd37a">Це не команда. Оперативну дію визначає обережніший стан у Hero з live-фоном, Kp і часовими блокуваннями.</div>';
 }
 async function loadKpHourlyAlert(){
+  const page=window.NRLifecycle.signal;
   const sum=document.getElementById('kpHourlySummary');
   const body=document.getElementById('kpHourlyBody');
   if(!sum||!body) return;
@@ -777,7 +781,7 @@ async function loadKpHourlyAlert(){
     const peakDateKyiv=NRCivilTime.dayKey(peakTime,'Europe/Kyiv');
     let dailyKp=null, dailySource='unknown', dailySynthetic=false;
     try{
-      const future=await loadFutureKp();
+      const future=await loadFutureKp(page);
       const daily=future&&future[peakDateKyiv];
       if(daily&&Number.isFinite(Number(daily.kp))){
         dailyKp=Number(daily.kp);
@@ -1530,6 +1534,7 @@ async function loadDailyMaster(){
 let _lastManifest = null;
 let _lastSeenKyivDateForManifest = null;
 async function checkDataManifest(){
+  const page=window.NRLifecycle.signal;
   // v88.9.6x-fp249 FIX-CRITICAL (аудит fp248): раніше day-rollover перевірявся
   // ДО `if (!m) return`, але саме скидання кешів було ПІСЛЯ нього — тому якщо
   // manifest недоступний РІВНО в момент переходу доби (мережа, CDN затримка),
@@ -1577,7 +1582,7 @@ async function checkDataManifest(){
   if (window._DEBUG) console.log('[fp246/249] manifest change:', _changed.join(', '), '— перезавантажую...');
   try { await loadExpertOverrides(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.61','recoverable'); }
   try { await loadExpertCalc(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.62','recoverable'); }
-  try { await loadFutureKp(); window.dispatchEvent(new Event('engine-data-ready')); } catch(e){ window.NRDiagnostics?.record('legacy.catch.63','recoverable'); }
+  try { await loadFutureKp(page); window.dispatchEvent(new Event('engine-data-ready')); } catch(e){ window.NRDiagnostics?.record('legacy.catch.63','recoverable'); }
   // v88.9.13-fp194 патерн: той самий рендер-ланцюжок, що й одноразовий boot-
   // завантажувач нижче — тепер повторюваний на кожну зміну manifest, не лише раз.
   try { if (typeof syncV702UI === 'function') syncV702UI(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.64','recoverable'); }
@@ -1977,6 +1982,7 @@ const _origSave=window.GChrono&&GChrono.saveToday;
 if(_origSave) GChrono.saveToday=(function(fn){return function(){fn.call(GChrono);try{renderChronoPanel();}catch(e){ window.NRDiagnostics?.record('legacy.catch.69','recoverable'); }};}(_origSave));
 
 async function loadEngineScores(force = false){
+  const page=window.NRLifecycle.signal;
   if(window.NR_PUBLIC_BUILD)return null; // Private frozen research file is not part of the public shell.
   if(!force && _engineScores !== null) return _engineScores;
   const token=_beginAuthority('engine');
@@ -2003,7 +2009,7 @@ async function loadEngineScores(force = false){
     // Не міняє eng-score (frozen tag-based), лише замінює відображуваний Kp і знімає synthetic-мітку,
     // де є реальні дані. Це усуває "Kp=2.0 synthetic" на майбутніх датах без бюлетеня.
     try {
-      const fkp = await loadFutureKp();
+      const fkp = await loadFutureKp(page);
       if(fkp && Object.keys(fkp).length){
         let _patched = 0;
         for(const ds in scores){
@@ -3014,12 +3020,15 @@ function fetchWithTimeout(url, ms=5000){
 // A deadline cancels cancellable chains; factories propagate AbortSignal to nested loaders.
 function withTimeout(work,ms,label){
   const controller=new AbortController();let timer;
-  const promise=typeof work==='function'?Promise.resolve().then(()=>work(controller.signal)):work;
+  const page=window.NRLifecycle.signal;
+  const stop=()=>controller.abort();
+  if(page.aborted)stop();else page.addEventListener('abort',stop,{once:true});
+  const promise=typeof work==='function'?Promise.resolve().then(()=>{controller.signal.throwIfAborted();return work(controller.signal);}):work;
   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
     controller.abort();if(typeof promise?.cancel==='function')promise.cancel();
     reject(new Error('[deadline] '+(label||'')+' >'+ms+'ms'));
   },ms);});
-  return Promise.race([promise,deadline]).finally(()=>clearTimeout(timer));
+  return Promise.race([promise,deadline]).finally(()=>{clearTimeout(timer);page.removeEventListener('abort',stop);});
 }
 // Play does not send SILSO/UAF requests, including through a proxy.
 // Keep this at the shared request boundary as well as at fallback call sites.
@@ -3030,9 +3039,9 @@ function _playContextSourceBlocked(url){
   return /(?:https?:)?\/\/(?:www\.)?(?:sidc\.be|gi\.alaska\.edu)\.?(?=[:/?#]|$)/i.test(decoded);
 }
 function fetchTextWithCORS(url,validate,options={}){
-  const controller=new AbortController(),parent=options.signal;
+  const controller=new AbortController(),parent=options.signal,page=window.NRLifecycle.signal;
   const cancel=()=>controller.abort();
-  if(parent?.aborted)cancel();else parent?.addEventListener('abort',cancel,{once:true});
+  if(page.aborted||parent?.aborted)cancel();else {page.addEventListener('abort',cancel,{once:true});parent?.addEventListener('abort',cancel,{once:true});}
   const timer=setTimeout(cancel,options.timeoutMs||17500);
   const cancelled=()=>{if(controller.signal.aborted)throw new DOMException('Request cancelled','AbortError');};
   const valid=text=>typeof text==='string'&&text.length>0&&(typeof validate!=='function'||validate(text));
@@ -3062,7 +3071,7 @@ function fetchTextWithCORS(url,validate,options={}){
       finally{clearTimeout(attemptTimer);controller.signal.removeEventListener('abort',stop);window.__networkRequests.active--;window.__networkRequests.finished++;}
     }
     throw new Error('Всі проксі недоступні: '+url.slice(0,80));
-  })().finally(()=>{clearTimeout(timer);parent?.removeEventListener('abort',cancel);});
+  })().finally(()=>{clearTimeout(timer);page.removeEventListener('abort',cancel);parent?.removeEventListener('abort',cancel);});
   request.cancel=cancel;return request;
 }
 // v88.8.35-fp56-P8: lightweight JSON sniff — body starts with [ or { after trimming.
@@ -14670,17 +14679,17 @@ async function loadAllLite(){
     try{ el('nowError').textContent='SAFE BOOT error: '+e.message; }catch(_e){ window.NRDiagnostics?.record('legacy.catch.203','recoverable'); }
   }
 }
-async function loadAll(){
+async function loadAll(page=window.NRLifecycle.signal){
+  if(page.aborted)return;
   el('btnRefresh').disabled = true;
   el('nowError').textContent = '';
   el('threeError').textContent = '';
 
   setStamp();
   await loadFutureCalendarAdvisory();
+  if(page.aborted)return;
 
-  // v88.9.6x-fp246: легка перевірка manifest на КОЖЕН цикл loadAll (boot +
-  // кожні N хв auto-refresh) — не блокує решту завантаження (fire-and-forget),
-  // бо це незалежний рейл від live Kp/Dst/Sn нижче.
+  // Check the manifest without delaying the independent NOAA reads.
   try { checkDataManifest().catch(()=>{globalThis.NRDiagnostics?.record('promise.catch.9','recoverable');}); } catch(e){ window.NRDiagnostics?.record('legacy.catch.204','recoverable'); }
 
   try{
@@ -14689,11 +14698,8 @@ async function loadAll(){
     el('nowError').textContent = 'Попередження: не вдалося підвантажити події: ' + err.message;
   }
 
-  // ═══ Паралельне завантаження всіх джерел (v26: Promise.allSettled) ═══
-  // v88.8.62-fp138: primary source fetches MUST be bounded too.
-  // fp134 only bounded fallback calls; primary Promise.allSettled still waited for the full
-  // CORS chain of every source and could freeze perceived startup. Each rail now gets a
-  // hard 5s wait budget; stale/dead sources fall through to existing cache/synthetic logic.
+  // Primary sources have independent deadlines.
+  if(page.aborted)return;
   const [kpObsR, kpLiveR, kpFcstR, t27R, dstR, snR] = await Promise.allSettled([
     withTimeout(fetchTextWithCORS(URL_KP_OBS, _looksLikeJson), 5000, 'primary KP_OBS'),
     withTimeout(fetchTextWithCORS(URL_KP_OBS_FB, _looksLikeJson), 5000, 'provisional KP_1M'),
@@ -14702,6 +14708,7 @@ async function loadAll(){
     withTimeout(fetchTextWithCORS(URL_DST, _looksLikeJson), 5000, 'primary DST'),
     withTimeout(signal=>fetchWolfSnResilient(signal), 5000, 'resilient WOLF_SN')
   ]);
+  if(page.aborted)return;
   let minuteKpRaw = kpLiveR.status === 'fulfilled' ? kpLiveR.value : null;
   let needsKpFallback = false;
 
@@ -14739,6 +14746,7 @@ async function loadAll(){
       // NOAA stale → пробуємо GFZ і порівнюємо ages
       console.warn('[v88.8.18] NOAA Kp data stale ('+_noaaAgeH+'h old) — comparing з GFZ');
       try {
+        if(page.aborted)return;
         const gfzVal = await withTimeout(signal=>fetchGfzKpAsNoaaFormat(3,signal), 5000, 'GFZ-compare');
         const gfzParsed = parseKpObsJSON(gfzVal);
         let _gfzAgeH = null;
@@ -14776,6 +14784,7 @@ async function loadAll(){
     // v88.8.18 ★ NEW: GFZ Potsdam Kp як tier-1 fallback (NOAA stale since 2026-03-28)
     let _gfzOK = false;
     try{
+      if(page.aborted)return;
       const gfzVal = await withTimeout(signal=>fetchGfzKpAsNoaaFormat(3,signal), 5000, 'GFZ-fallback');
       _lastKpObsJson = gfzVal;
       lastWWV = {...parseKpObsJSON(gfzVal), _kpProvider:'gfz'};
@@ -14790,6 +14799,7 @@ async function loadAll(){
     }
     needsKpFallback = !_gfzOK;
     if (needsKpFallback && minuteKpRaw === null) try {
+      if(page.aborted)return;
       minuteKpRaw = await withTimeout(signal=>fetchTextWithCORS(URL_KP_OBS_FB, _looksLikeJson, {signal}), 5000, 'KP_OBS_FB');
     } catch (error) {
       globalThis.NRDiagnostics?.record('catch.228','recoverable');
@@ -14856,7 +14866,8 @@ async function loadAll(){
   let _preferVerifiedLocal3Day = false;
   if (!last3D || !last3D.days || !last3D.days.length || last3D._synthetic) {
     try {
-      const _localKp = await loadFutureKp() || {};
+      if(page.aborted)return;
+      const _localKp = await loadFutureKp(page) || {};
       _preferVerifiedLocal3Day = [0,1,2].every(offset => {
         const d = new Date(todayKyivStr()+'T12:00:00Z');
         d.setUTCHours(0,0,0,0); d.setUTCDate(d.getUTCDate()+offset);
@@ -14869,6 +14880,7 @@ async function loadAll(){
   if (!window.GINDEX_PLAY_CHANNEL && (!last3D || !last3D.days || !last3D.days.length || last3D._synthetic) && !_preferVerifiedLocal3Day) {
     try{
       if(window._DEBUG) console.log('[v88.6.9] NOAA 3-day fail → trying UAF Alaska mirror');
+      if(page.aborted)return;
       const _uafHtml = await withTimeout(fetchTextWithCORS(URL_UAF_AURORA), 5000, 'UAF-3day');
       const _uaf = parseUafAurora(_uafHtml);
       const _last3DUaf = uafTo3DayFormat(_uaf);
@@ -14898,7 +14910,8 @@ async function loadAll(){
     // навіть коли свіжіший реальний прогноз уже лежав у репо. Знайдено 2026-07-08 (аудит
     // невідповідності "3-day спадає" vs "future_kp.json зростає").
     let _fkp = {};
-    try { _fkp = await loadFutureKp() || {}; } catch(_e){ globalThis.NRDiagnostics?.record('catch.232','recoverable');  _fkp = {}; }
+    if(page.aborted)return;
+    try { _fkp = await loadFutureKp(page) || {}; } catch(_e){ globalThis.NRDiagnostics?.record('catch.232','recoverable');  _fkp = {}; }
     let _usedReal = 0;
     const _synDays = [0,1,2].map(offset => {
       const d = new Date(todayKyivStr()+'T12:00:00Z'); d.setUTCHours(0,0,0,0); d.setUTCDate(d.getUTCDate()+offset);
@@ -15017,9 +15030,12 @@ async function loadAll(){
 
   // v42: Real-time solar wind (DSCOVR Bz + Vsw)
   // v88.8.62-fp138: secondary live rails are non-critical; never let them block startup.
+  if(page.aborted)return;
   try { await withTimeout(signal=>fetchBzNow(signal), 3500, 'Bz live');  } catch(_){ globalThis.NRDiagnostics?.record('catch.233','recoverable'); if(window._DEBUG)console.warn('[silent]')}
+  if(page.aborted)return;
   try { await withTimeout(signal=>fetchVswNow(signal), 3500, 'Vsw live'); } catch(_){ globalThis.NRDiagnostics?.record('catch.234','recoverable'); if(window._DEBUG)console.warn('[silent]')}
   // v87.15 U6: GOES X-ray flare — Solar flare monitoring
+  if(page.aborted)return;
   try { await withTimeout(signal=>fetchXrayNow(signal), 3500, 'Xray live'); } catch(_){ globalThis.NRDiagnostics?.record('catch.235','recoverable'); if(window._DEBUG)console.warn('[silent]')}
   // v62: Bz/Vsw localStorage cache + v87.16 A4: separate status indicators
   if (isFinite(lastBz))  { lsSet('last_bz_known', lastBz);  _setSrcStatus('srcBz','ok'); }
@@ -15100,6 +15116,7 @@ async function loadAll(){
     try{
       let r27uaf = window._uafCache27Day;
       if (!r27uaf || !r27uaf.length) {
+        if(page.aborted)return;
         const _uafHtml = await withTimeout(fetchTextWithCORS(URL_UAF_AURORA), 5000, 'UAF-27day');
         const _uaf = parseUafAurora(_uafHtml);
         r27uaf = uafTo27DayFormat(_uaf);
@@ -15118,6 +15135,7 @@ async function loadAll(){
     }
     // Fallback: 45-day-forecast.json → parse45Day → конвертуємо у формат r27
     try{
+      if(page.aborted)return;
       const fb45 = await withTimeout(fetchTextWithCORS(URL_45DAY_FB), 5000, '45-day-fallback');
       const rows45 = parse45Day(fb45);
       if(!rows45.length) throw new Error('45-day: порожній масив');
@@ -15145,6 +15163,7 @@ async function loadAll(){
   }
   // v88.6.9: try27Day у outer try щоб помилка не зламала рендеринг
   try {
+    if(page.aborted)return;
     await try27Day();
   } catch(e) { globalThis.NRDiagnostics?.record('catch.242','recoverable');
     console.warn('[loadAll] try27Day failed:', e.message);
@@ -15155,13 +15174,6 @@ async function loadAll(){
   updateFreshnessBadge();
 
   try{ syncV702UI(); }catch(e){ globalThis.NRDiagnostics?.record('catch.243','recoverable');  console.warn('syncV702UI:', e); }
-  // v88.8.51-fp128 BUGFIX: renderRegimeCards() раніше викликалась ЛИШЕ ОДИН РАЗ при
-  // початковому завантаженні сторінки (addEventListener('load',...)), НЕ в кожному
-  // циклі loadAll(). Якщо на той єдиний момент live Kp (lastWWV.kNow) ще не встиг
-  // прийти з мережі (race condition), картка "космопогода" назавжди застрягала на
-  // fallback-значенні — жодне наступне авто-оновлення (кожні N хв) її не оновлювало,
-  // на відміну від hero-кільця/GNSS, які проходять через syncV702UI() тут же.
-  // Тепер renderRegimeCards() теж в циклі — самокорегується на наступному refresh.
   // Regime cards remain retired until independent outcomes exist.
   try{ if(typeof renderUnifiedIndicesPanel === 'function') renderUnifiedIndicesPanel(); }catch(e){ globalThis.NRDiagnostics?.record('catch.244','recoverable'); if(window._DEBUG)console.warn('[fp126 unifiedIndices]:',e.message)}
   // fp54-A: _daySlots may now be populated (from renderDayForecast earlier in the cycle)
@@ -15184,20 +15196,23 @@ async function loadAll(){
 // One refresh cycle at a time. A rejected render/fetch must never leave the
 // button disabled or allow overlapping auto-refresh jobs to accumulate.
 let _dataRefreshPromise = null;
-let _pendingRefreshReason = null;
+let _pendingRefresh = null;
 let _refreshGeneration = 0;
 function runDataRefresh(reason){
+  const request={reason,page:window.NRLifecycle.signal};
+  if(request.page.aborted)return Promise.resolve();
   if (_dataRefreshPromise) {
     // Retain one follow-up request; ordinary auto ticks need no extra cycle.
-    if(reason!=='auto')_pendingRefreshReason=reason;
+    if(reason!=='auto')_pendingRefresh=request;
     return _dataRefreshPromise;
   }
   _dataRefreshPromise=Promise.resolve().then(async()=>{
-    let next=reason;
+    let next=request;
     do {
-      const activeReason=next,started=Date.now(),generation=++_refreshGeneration;
+      const {reason:activeReason,page}=next;
+      if(page.aborted){next=_pendingRefresh;_pendingRefresh=null;continue;}
+      const started=Date.now(),generation=++_refreshGeneration;
       let errorCount=0;
-      _pendingRefreshReason=null;
       try {
         if(['resume','online','bfcache'].includes(activeReason)){
           _beginAuthorityBatch();
@@ -15209,8 +15224,8 @@ function runDataRefresh(reason){
           errorCount+=settled.filter(r=>r.status==='rejected').length;
           errorCount+=Object.values(window.__authoritySourceState||{}).filter(r=>r.stale).length;
         }
-        await loadAll();
-        if(typeof window.requestProductRender==='function')window.requestProductRender('cover','forecast','calendar','independent');
+        await loadAll(page);
+        if(!page.aborted&&typeof window.requestProductRender==='function')window.requestProductRender('cover','forecast','calendar','independent');
       }catch(err){
         errorCount++;
         window.NRDiagnostics?.record('refresh.cycle','recoverable',err);
@@ -15219,10 +15234,10 @@ function runDataRefresh(reason){
         console.error('[data-refresh]',activeReason,err);
       }finally{
         const btn=el('btnRefresh');if(btn)btn.disabled=false;
-        window.__lastRefreshCycle={reason:activeReason,startedAt:started,finishedAt:Date.now(),
-          generation,status:errorCount?'partial':'completed',errorCount,pendingReason:_pendingRefreshReason};
+        if(!page.aborted)window.__lastRefreshCycle={reason:activeReason,startedAt:started,finishedAt:Date.now(),
+          generation,status:errorCount?'partial':'completed',errorCount,pendingReason:_pendingRefresh?.reason||null};
       }
-      next=_pendingRefreshReason;
+      next=_pendingRefresh;_pendingRefresh=null;
     }while(next);
   }).finally(()=>{_dataRefreshPromise=null;});
   return _dataRefreshPromise;

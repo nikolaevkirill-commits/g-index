@@ -1,6 +1,9 @@
 // Versioned lifecycle module; authority and numerical logic stay in the application.
 (function(host){
 'use strict';
+let documentReads=new AbortController();
+host.addEventListener('pagehide',()=>documentReads.abort());
+host.addEventListener('pageshow',()=>{if(documentReads.signal.aborted)documentReads=new AbortController();});
 function install({todayKyivStr,runDataRefresh}){
 
   let hiddenAt=document.hidden?Date.now():null;
@@ -30,5 +33,5 @@ function install({todayKyivStr,runDataRefresh}){
   window.addEventListener('pageshow',event=>{if(event.persisted)schedule('bfcache',true);});
 
 }
-host.NRLifecycle=Object.freeze({install});
+host.NRLifecycle=Object.freeze({install,get signal(){return documentReads.signal;}});
 })(window);

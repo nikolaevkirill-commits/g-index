@@ -53,6 +53,7 @@ const server = http.createServer((request, response) => {
   let rel = decodeURIComponent(url.pathname);
   if (!rel.startsWith('/g-index/')) return response.writeHead(404).end();
   rel = rel.slice('/g-index/'.length) || 'index.html';
+  if (rel === 'document-exit') return response.writeHead(200, {'content-type':'text/html'}).end('<!doctype html><title>Navigation control</title>');
   if (rel === 'consumer_cloud/forecast.json') {
     const send = () => response.writeHead(200, { 'content-type': 'application/json' }).end(phase === 1 ? oldFeed : current);
     return phase === 1 ? send() : setTimeout(send, DELAY_MS);
@@ -65,11 +66,106 @@ const server = http.createServer((request, response) => {
   });
 });
 
+// The probe counts source requests before any transport simulation, including during pagehide.
+async function verifyPageLifetime(browser, base) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    await context.addInitScript(() => {
+      addEventListener('pageshow', event => {
+        if (event.isTrusted) sessionStorage.setItem('lifecycle-native-return', String(event.persisted));
+      });
+      const fetchFromPage = window.fetch.bind(window);
+      const probe = window.pageReadProbe = { enabled: false, calls: [], pending: [] };
+      window.fetch = (input, options) => {
+        const url = new URL(input instanceof Request ? input.url : input, location.href);
+        const source = url.href.includes('lifecycle-probe') ? 'remote' :
+          probe.enabled && url.pathname.endsWith('/future_kp.json') ? 'local' : '';
+        if (source) {
+          probe.calls.push(source);
+          if (probe.hold) return new Promise((resolve, reject) => probe.pending.push({ source, resolve, reject }));
+          return Promise.resolve(new Response(JSON.stringify({ kp: { probe: { source: 'fixture' } } })));
+        }
+        if (url.origin !== location.origin) return Promise.resolve(new Response('', { status: 503 }));
+        return fetchFromPage(input, options);
+      };
+    });
+    const p = await context.newPage();
+    await p.goto(base + 'index.html', { waitUntil: 'load' });
+    await p.waitForFunction(() => typeof loadFutureKp === 'function' && typeof fetchTextWithCORS === 'function');
+    const result = await p.evaluate(async () => {
+      await loadFutureKp();
+      invalidateFutureKp();
+      const probe = window.pageReadProbe;
+      const remote = () => fetchTextWithCORS('https://services.swpc.noaa.gov/lifecycle-probe', Boolean);
+      probe.enabled = true;
+      probe.hold = true;
+      const oldRemote = remote().then(() => 'fulfilled', () => 'cancelled');
+      const oldLocal = loadFutureKp();
+      const initial = probe.calls.slice();
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      invalidateFutureKp();
+      probe.hold = false;
+      const hiddenLocal = await loadFutureKp();
+      const hiddenRemote = await remote().then(() => 'fulfilled', () => 'cancelled');
+      const closed = probe.calls.slice();
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      for (const pending of probe.pending) {
+        if (pending.source === 'local') pending.resolve(new Response(JSON.stringify({ kp: { obsolete: {} } })));
+        else pending.reject(new TypeError('Obsolete connection'));
+      }
+      const discarded = await Promise.all([oldRemote, oldLocal]);
+      const beforeNew = probe.calls.slice();
+      const currentRemote = await remote();
+      const currentLocal = await loadFutureKp();
+      const afterNew = probe.calls.slice();
+      // Hiding a live tab alone must keep its current readers usable.
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      const background = await remote();
+      delete document.hidden;
+      probe.enabled = false;
+      return { initial, hiddenLocal, hiddenRemote, closed, discarded, beforeNew, currentRemote, currentLocal, afterNew, background };
+    });
+    await p.evaluate(() => {
+      addEventListener('pagehide', event => {
+        const probe = window.pageReadProbe;
+        const count = probe.calls.length;
+        probe.enabled = true;
+        invalidateFutureKp();
+        void fetchTextWithCORS('https://services.swpc.noaa.gov/lifecycle-probe').catch(() => {});
+        void loadFutureKp();
+        sessionStorage.setItem('lifecycle-native-exit', JSON.stringify({trusted:event.isTrusted, extra:probe.calls.length-count}));
+      }, {once:true});
+    });
+    await p.goto(base + 'document-exit', {waitUntil:'load'});
+    const nativeExit = await p.evaluate(() => JSON.parse(sessionStorage.getItem('lifecycle-native-exit')));
+    assert.deepEqual(nativeExit, {trusted:true, extra:0}, 'native browser navigation must suppress old document reads');
+    await p.goBack({waitUntil:'commit'});
+    await p.waitForFunction(() => typeof fetchTextWithCORS === 'function');
+    const restored = await p.evaluate(async () => ({
+      source: await fetchTextWithCORS('https://services.swpc.noaa.gov/lifecycle-probe'),
+      persisted: sessionStorage.getItem('lifecycle-native-return') === 'true'
+    }));
+    assert.ok(restored.source);
+    assert.deepEqual(result.initial, ['remote', 'local']);
+    assert.deepEqual(result.closed, result.initial, 'pagehide must suppress new local and fallback reads');
+    assert.deepEqual(result.beforeNew, result.initial, 'old promises must not start a request after pageshow');
+    assert.deepEqual(result.hiddenLocal, {});
+    assert.equal(result.hiddenRemote, 'cancelled');
+    assert.deepEqual(result.discarded, ['cancelled', {}]);
+    assert.deepEqual(result.afterNew, ['remote', 'local', 'remote', 'local']);
+    assert.ok(result.currentRemote && result.background);
+    assert.equal(result.currentLocal.probe.source, 'fixture');
+    console.log('PASS page lifecycle: native exit and back (persisted=' + restored.persisted + '), discarded old promises, restored generation and background reads');
+  } finally { await context.close(); }
+}
+
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}/g-index/`;
   const browser = await browserType.launch(browserType === chromium && process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
+    await verifyPageLifetime(browser, base);
     const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'uk-UA', timezoneId: 'Europe/Kyiv', serviceWorkers: 'allow' });
     await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.fulfill({
       status: 503,
