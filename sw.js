@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp584-pilot-20261212';
+const CACHE_VERSION = 'fp584-reviewed-20261212';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -126,7 +126,7 @@ const SHELL_ASSETS = [
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
   './cloud_cover_v1.js?v=fp579-cloud-optin',
-  './sky_time_v1.js?v=fp584-pilot',
+  './sky_time_v1.js?v=fp584-reviewed',
   './event_reminder_v1.js?v=fp579-reminders-android-https',
   './sky_live_loader_v1.js?v=fp581-dome',
   './sky_live_v1.js?v=fp581-dome',
@@ -181,7 +181,7 @@ const SHELL_ASSETS = [
   './classic.html',
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
-  './preview-v4/consumer_overview_v1.js?v=fp577-fast-handoff',
+  './preview-v4/consumer_overview_v1.js?v=fp584-reviewed',
   './preview-v4/core_runtime_v1.js?v=fp578-receipt-zone',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
@@ -233,7 +233,7 @@ const SHELL_ASSETS = [
   './shared_day_v1.js?v=sd1',
 
   './design-b17.html',
-  './preview-b17/consumer_overview_v1.js?v=fp577-fast-handoff',
+  './preview-b17/consumer_overview_v1.js?v=fp584-reviewed',
   './preview-b17/design_candidate.css',
   './preview-b17/design_candidate.js',
   './preview-b17/design_scale.js',
@@ -278,7 +278,7 @@ const SHELL_ASSETS = [
   './moon_phase_v1.js',
   './expert_start_advice_v1.js?v=1',
   './p0_layout_v1.js?v=fp581-live',
-  './three_day_forecast_v1.js?v=fp584-pilot',
+  './three_day_forecast_v1.js?v=fp584-reviewed',
   './forecast_day_timeline_v1.js?v=fp573-day-strip',
   './p0_layout_v1.css',
   './wow_reviewed_v1.css',
@@ -306,7 +306,7 @@ const SHELL_ASSETS = [
   './notification_runtime_v1.js',
   './transition_runtime_v1.js',
   './transition_client_v1.js?v=fp577-permission',
-  './consumer_overview_v1.js?v=fp577-fast-handoff',
+  './consumer_overview_v1.js?v=fp584-reviewed',
   './calendar_context_v1.js',
   './consumer_overview_v1.css',
   './local_storage_v1.js',
@@ -338,7 +338,7 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './sky_time_v1.js': 'e8bebcabfa2586717786f697a46f39084395a0987d288de14f8a4d9d6437654b',
+  './sky_time_v1.js': '6f3bbc7965648756fb2bb694f53aa55f57aa69bb8f74eaf1a86a2638cad92230',
   './preview-v4/product_shell_v1.js': 'a6d6fcb3b70eba2264d77a19ec433eff8bae57d37472119b7dfc4fe49830bda9',
   './product_shell_v1.js': '63a0ca67c36cce37c944e4234769f43c32e8cfe2e46893dbb60e3fb0c8d81581',
   './core_runtime_v1.js': 'f9e68e9ca94b7fb9bf17d64e9f7349c02a9acd32d6535c0e89fe87289e32e586',

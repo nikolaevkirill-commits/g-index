@@ -221,7 +221,7 @@ function showFirstSun(show){
  const subtitle=document.getElementById('headerSub');
  if(subtitle&&subtitle.hidden!==show)subtitle.hidden=show;
 }
-let firstSky=null,nextSkyCache=null;
+let firstSky=null,nextSkyCache=null,currentPlanetButton=null;
 function nextSkyEvent(loc,now){
  const key=[loc.lat,loc.lon,loc.elevation].join('|');
  if(nextSkyCache?.key===key&&nextSkyCache.time<=now&&nextSkyCache.until>now)return nextSkyCache.event;
@@ -389,14 +389,18 @@ function renderFirstSky(s,orbit,x,y){
 
 function paintNextSky(panel,s,loc){
  const button=panel.querySelector('[data-time-open]');
- const current=panel.querySelector('[data-planet-now]');
+ const current=currentPlanetButton;
+ const host=firstSky?.isConnected&&!firstSky.hidden?firstSky:panel.querySelector('.sr-time-controls');
+ if(current.parentElement!==host)host.append(current);
  const observer=new Astronomy.Observer(loc.lat,loc.lon,loc.elevation||0),date=new Date(s.at);
  const visible=s.mode==='now'&&altitude('Sun',observer,date)<=-6&&brightestPlanet(observer,date);
  current.hidden=!visible;
  if(visible){
   current.dataset.at=date.toISOString();current.dataset.body=visible;
-  current.dataset.label=t('planetNow').replace('{p}',t(visible));
-  current.textContent=current.dataset.label+' · '+t('open');
+  current.dataset.label=t('planetNow').replace('{p}',t(visible))+' · '+placeLabel(loc);
+  current.querySelector('[data-planet-expanded]').textContent=current.dataset.label+' →';
+  current.querySelector('[data-planet-compact]').textContent=t('now')+' · '+t(visible)+' · '+placeLabel(loc)+' →';
+  current.setAttribute('aria-label',current.dataset.label+' · '+t('open'));
  }
  // A moment chosen by the person stays authoritative: the nearest event is offered only in live mode.
  const next=s.mode==='now'?nextSkyEvent(loc,Date.now()):null;
@@ -477,10 +481,10 @@ function mount(){
  today.innerHTML='<div class="sr-time-stage"><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
  today.querySelector('[data-time-open]').onclick=e=>enterSky(e.currentTarget);
  updateControls=controls(today);
- const current=document.createElement('button');
- current.type='button';current.hidden=true;current.dataset.planetNow='';
- current.onclick=()=>enterSky(current);
- today.querySelector('.sr-time-controls').append(current);
+ currentPlanetButton=document.createElement('button');
+ currentPlanetButton.type='button';currentPlanetButton.hidden=true;currentPlanetButton.dataset.planetNow='';
+ currentPlanetButton.innerHTML='<span data-planet-expanded></span><span data-planet-compact hidden></span>';
+ currentPlanetButton.onclick=()=>enterSky(currentPlanetButton);
  // FP569d: verdict and score come first (owner decision 01.11); the Sun clock follows the day overview card.
  const hero=overview.querySelector(':scope > .nr-o-hero');
  const caution=overview.querySelector(':scope > .sr-expert-caution');

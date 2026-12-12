@@ -655,6 +655,12 @@ async function checkDayBoundaryLabels(browser,base,lang){
   await p.waitForFunction(sel=>document.querySelector(sel)?.dataset.validSlots==='2',active+panelSelector);
   assert.equal(await panel.locator('.sr-3d-activity strong').innerText(),'Kp 2','daily maximum excludes prior start');
   assert((await panel.locator('.sr-3d-activity small').first().innerText()).includes(firstLabel),'partial coverage retains the day rule');
+  const carry=panel.locator('[data-midnight-interval]');
+  const visibleCarry=await carry.innerText();
+  assert.equal(await carry.isVisible(),true);
+  assert.match(visibleCarry,/02:00/);
+  assert.match(visibleCarry,/\b6\b/);
+  assert(visibleCarry.includes(overlapLabel),'midnight note identifies where the higher value came from');
   if(process.env.NR3D_EVIDENCE&&lang==='uk'){
    async function capture(locator,file){
     await locator.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
@@ -665,6 +671,12 @@ async function checkDayBoundaryLabels(browser,base,lang){
    await capture(panel.locator('.sr-3d-activity'),'Київ правило максимуму.png');
    await p.locator(active+'[data-horizon="1"]').click();
    await capture(strip.locator('.sr-ds-kpstate').filter({hasText:overlapLabel}),'Київ правило стрічки.png');
+  }
+  if(lang==='uk'){
+   await p.locator(active+tabSelector+'"3"]').click();
+   await p.evaluate(()=>NRLocalContext.choose({lat:51.5,lon:0,zone:'Europe/London'}));
+   await panel.locator('.sr-3d-head small').filter({hasText:'Europe/London'}).waitFor();
+   assert.equal(await carry.count(),0,'an interval ending at local midnight must not appear as ongoing');
   }
  }finally{await context.close();}
 }
@@ -750,6 +762,7 @@ async function checkDayBoundaryLabels(browser,base,lang){
    assert.equal(await panel.getAttribute('data-day'),days[1]);
    assert.equal(await p.evaluate(()=>document.activeElement.dataset.control),days[1]);
    assert.match(await panel.locator('.sr-3d-activity strong').innerText(),/^Kp 4[,.]67$/);
+   assert.equal(await panel.locator('[data-midnight-interval]').count(),0,'lower carry must not obscure the selected day peak');
    const cross=panel.locator('[data-storm="G1"]');
    assert.equal(await cross.count(),1);
    assert.match(await cross.innerText(),/23:00.*02:00.*4[,.]67/s);

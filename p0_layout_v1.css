@@ -155,6 +155,13 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 /* The Sun overview uses the same path and clock as the detailed card. */
 .sr-p0-sky-preview { display: grid; gap: 1px; padding: 0 7px 3px; color: #f1f4ff; border: 1px solid #62759a; border-radius: 12px; background: #132039; }
 .sr-p0-sky-preview[hidden] { display: none; }
+.sr-p0-sky-preview > [data-planet-now] {grid-column:1/-1;}
+html body #fp434Shell #nrRoute-today .sr-p0-sky-preview > [data-planet-now] {
+ display:block; min-width:0; min-height:44px; width:100%; margin:0; padding:2px 4px; font-size:.85rem; line-height:1.2; overflow-wrap:anywhere;
+}
+html body #fp434Shell #nrRoute-today .sr-p0-sky-preview > [data-planet-now][hidden] {display:none;}
+.sr-p0-sky-preview[data-compact-reason=text] [data-planet-expanded] {display:none;}
+.sr-p0-sky-preview[data-compact-reason=text] [data-planet-compact][hidden] {display:inline;}
 .sr-p0-sky-preview button { min-height: 44px; width: 100%; display: flex; flex-wrap: wrap; gap: 1px 7px; justify-content: space-between; align-items: center; padding: 3px 1px; background: transparent; border: 0; color: inherit; font: 600 .79rem/1.15 system-ui; text-align: left; }
 .sr-p0-sky-preview time { font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: .16em; white-space: nowrap; }
 .sr-p0-sky-preview svg { display: block; width: 100%; height: 50px; }
@@ -408,6 +415,7 @@ html.wow body:has(#nrRoute-today.active .sr-p0-sky-preview[data-large-text][data
   display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:0 4px!important;align-items:center;
  }
  html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text] > [data-p0-next-sky] {grid-column:1/-1;}
+ html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text]:has([data-cloud-disclosure]:not([open])) > [data-planet-now] {grid-row:3;}
  html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text]:has([data-cloud-disclosure]:not([open])) > svg {width:100%;min-width:0;grid-column:1;grid-row:2;}
  html body #fp434Shell #nrRoute-today .sr-p0-sky-preview[data-large-text]:has([data-cloud-disclosure]:not([open])) > [data-sky-cloud] {grid-column:2;grid-row:2;padding:0;}
  html body #fp434Shell #nrRoute-today [data-cloud-disclosure] {margin:0!important;padding:0!important;background:transparent;border:0;}

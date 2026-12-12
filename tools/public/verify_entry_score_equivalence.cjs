@@ -9,6 +9,33 @@ const now=new Date(Date.parse(feed.generated_at)+3600e3);
 const mime=f=>f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'application/octet-stream';
 const srv=http.createServer((q,s)=>{const f=decodeURIComponent(q.url.split('?')[0]).slice(1)||'classic.html';const p=path.resolve(root,f);if(!p.startsWith(root+path.sep)){s.writeHead(403);return s.end()}fs.readFile(p,(e,b)=>{if(e){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':mime(f)});s.end(b)})});
 const norm=s=>{const m=String(s||'').replace(/−/g,'-').match(/(^|[^\d])([+-]?[0-3])(?!\d)|—/);return !m?'?':m[0]==='—'?'—':String(Number(m[2]))};
+async function checkMissingName(page,entry){
+ await page.evaluate(()=>{
+  const authority=window.NRConsumerAuthority;
+  const missing=authority.resolveFinal(undefined,'1900-01-01',Date.now(),false);
+  if(missing.available||missing.score!==null)throw Error('Invalid missing-data fixture');
+  window.NRConsumerAuthority={...authority,resolveFinal:()=>missing};
+  location.hash='today';
+ });
+ const overview=page.locator('#nrRoute-today [data-overview=today]');
+ const expected={
+  uk:['Оцінки немає','Оцінки на цю дату немає'],en:['No score available','No score for this date'],
+  es:['No hay puntuación','No hay puntuación para esta fecha'],fr:['Aucune note disponible','Aucune note pour cette date']
+ };
+ for(const [lang,[name,description]] of Object.entries(expected)){
+  await page.evaluate(lang=>{
+   window.NRLocale.set(lang);
+   window.NRConsumerOverview.update();
+  },lang);
+  await overview.getByRole('heading',{name,exact:true}).waitFor();
+  const value=overview.locator('.nr-o-score');
+  assert.equal(await value.getAttribute('data-score-tone'),'missing');
+  assert.equal(await value.getAttribute('aria-label'),description);
+  assert.equal((await value.textContent()).trim(),'—');
+  if(process.env.SKY_MISSING_SCREEN && entry==='index.html' && lang==='uk')
+   await overview.locator('.nr-o-verdict').screenshot({path:process.env.SKY_MISSING_SCREEN});
+ }
+}
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();const table={};let checks=0;
 try{for(const entry of ['classic.html','index.html','design-b17.html']){
  const c=await b.newContext({locale:'uk-UA',serviceWorkers:'block',viewport:{width:1280,height:900},timezoneId:'Europe/Kyiv',reducedMotion:'reduce'});await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
@@ -23,7 +50,7 @@ try{for(const entry of ['classic.html','index.html','design-b17.html']){
  await p.evaluate(()=>{location.hash='calendar'});await p.waitForTimeout(1800);
  const cal=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#nrRoute-calendar button[data-day]')].map(b=>[b.dataset.day,b.textContent])));
  for(const ds of dates){if(cal[ds]!==undefined){const m=cal[ds].replace(/−/g,'-').match(/·\s*([+-]?[0-3]|—)/);out[ds].calendar=m?(m[1]==='—'?'—':String(Number(m[1]))):'?';}}
- table[entry]=out;await c.close();}}
+ table[entry]=out;await checkMissingName(p,entry);await c.close();}}
 finally{await b.close();srv.close();}
 const dates=Object.keys(table['classic.html']);const bad=[];
 for(const ds of dates){const ref=table['classic.html'][ds].ref;

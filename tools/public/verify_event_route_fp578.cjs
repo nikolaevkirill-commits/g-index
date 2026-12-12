@@ -37,13 +37,15 @@ function altitude(place,millis,body,refraction){
  const eq=Astronomy.Equator(body,time,observer,true,true);
  return Astronomy.Horizon(time,observer,eq.ra,eq.dec,refraction).altitude;
 }
-async function open(browser,base,city,{noaa,at=daylight}){
- const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'uk-UA',
+async function open(browser,base,city,{noaa,at=daylight,width=390,height=844,lang='uk',scale=1}){
+ const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,locale:({uk:'uk-UA',en:'en-US',fr:'fr-FR',es:'es-ES'})[lang],
   timezoneId:'Europe/Kyiv',serviceWorkers:'block',reducedMotion:'reduce'});
- await context.addInitScript(place=>{
+ await context.addInitScript(({place,lang,scale})=>{
   localStorage.setItem('gidx_onboard_done_v2','1');localStorage.setItem('srPrivacyNoticeDismissed','1');
   localStorage.setItem('gindex_local_context_v1',JSON.stringify(place));
- },{...cities[city].place,saved_at:new Date(at).toISOString()});
+  localStorage.setItem('nr_locale_v1',lang);
+  if(scale===2)document.addEventListener('readystatechange',()=>document.documentElement.style.fontSize='32px');
+ },{place:{...cities[city].place,saved_at:new Date(at).toISOString()},lang,scale});
  await context.route('**/*',route=>{
   const url=route.request().url();
   if(noaa==='missing'&&url.includes('/noaa/receipts/cloud.json'))return route.abort();
@@ -55,10 +57,51 @@ async function open(browser,base,city,{noaa,at=daylight}){
  await p.goto(base+'/index.html?channel=play#today',{waitUntil:'load'});
  return {p,context,errors};
 }
+async function verifyColdActions(browser,base,city,lang,width,scale,which){
+ const height=width===320?741:844,at=city==='kyiv'?Date.UTC(2026,10,28,20,38):utc('18:00');
+ const {p,context}=await open(browser,base,city,{at,width,height,lang,scale});
+ try{
+  const sky=p.locator('#nrRoute-today.active .sr-p0-sky-preview');
+  const current=sky.locator('[data-planet-now]'),next=sky.locator('[data-p0-next-sky]');
+  await current.waitFor();await p.evaluate(()=>document.fonts.ready);
+  const cityText=city==='kyiv'?(lang==='uk'?'Київ':'Kyiv'):(lang==='fr'?'Barcelone':lang==='uk'?'Барселона':'Barcelona');
+  assert((await current.innerText()).includes(cityText),'city missing from the visible current action');
+  assert((await current.getAttribute('aria-label')).includes(cityText),'city missing from the accessible name');
+  const bounds=await p.evaluate(()=>{
+   const box=s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();
+    const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height,hit:el.contains(hit)};
+   };
+   const card='#nrRoute-today .sr-p0-sky-preview ';
+   return {scroll:scrollY,font:getComputedStyle(document.documentElement).fontSize,language:window.NRLocale.language,
+    edge:document.querySelector('#mobileNav').getBoundingClientRect().top,now:box(card+'[data-planet-now]'),event:box(card+'[data-p0-next-sky]'),
+    graph:box(card+'svg'),receipt:box('#nrRoute-today .sr-p0-source [data-hourly-source]')};
+  });
+  assert.equal(bounds.scroll,0);assert.equal(bounds.language,lang);assert.equal(bounds.font,16*scale+'px');
+  for(const k of ['now','event','graph','receipt']){
+   const r=bounds[k];
+   assert(r.left>=0&&r.right<=width+1&&r.top>=0&&r.bottom<=bounds.edge&&r.width>0&&r.height>0,JSON.stringify({k,bounds}));
+  }
+  for(const k of ['now','event'])assert(bounds[k].hit&&bounds[k].height>=44,'action not reachable '+k);
+  for(const [a,b] of [['event','now'],['graph','now'],['receipt','now'],['event','graph'],['event','receipt'],['graph','receipt']]){
+   const x=bounds[a],y=bounds[b];assert(x.bottom<=y.top+1||y.bottom<=x.top+1||x.right<=y.left+1||y.right<=x.left+1,'overlap: '+a+' / '+b);
+  }
+  const button=which==='now'?current:next;
+  const offered=await button.getAttribute('data-at');
+  if(which==='now')assert.equal(Date.parse(offered),at);else assert(Date.parse(offered)>at);
+  await button.tap();
+  const skyTime=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
+  await skyTime.waitFor();assert.equal(await skyTime.getAttribute('datetime'),offered);
+  console.log('PASS cold actions '+[city,lang,width+'x'+height,scale*100+'%',which,offered].join(' '));
+ }finally{await context.close();}
+}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch(),base='http://127.0.0.1:'+server.address().port;
  try{
+  const coldCases=[['kyiv','uk',320,1,'now'],['kyiv','uk',320,2,'event'],['barcelona','fr',320,1,'event'],['barcelona','fr',320,2,'now'],
+   ['kyiv','en',320,2,'now'],['barcelona','es',320,2,'event'],['kyiv','uk',390,1,'event'],['barcelona','fr',390,1,'now']];
+  for(const args of coldCases)await verifyColdActions(browser,base,...args);
   for(const [city,spec] of Object.entries(cities)){
    const darkClock=utc(spec.afterDark);
    const cases=[

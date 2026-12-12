@@ -106,7 +106,8 @@ function kpEffect(root,r,own,factors){const lb=root.querySelector('.nr-o-label')
 function renderScoreEvidence(root,r,own,factors){
  const score=root.querySelector('.nr-o-score'),final=r.available?r.score:null,semantic=SkyScore.SEMANTIC[SkyScore.scoreClass(final)];
  score.textContent=SkyScore.formatScore(final);score.dataset.scoreTone=SkyScore.scoreClass(final);
- root.querySelector('.nr-o-label').textContent=semantic.icon+' '+semantic.label;
+ score.setAttribute('aria-label',SkyScore.describe(final));
+ root.querySelector('.nr-o-label').textContent=SkyScore.isValidFinal(final)?semantic.icon+' '+semantic.label:semantic.label;
  kpEffect(root,r,own,factors);
  let source=root.querySelector('[data-score-source]');
  if(!source){source=document.createElement('p');source.dataset.scoreSource='';score.parentElement.append(source);}
