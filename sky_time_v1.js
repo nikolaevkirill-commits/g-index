@@ -52,7 +52,9 @@ const copy={
  moonsetEvent:['Захід Місяця','Moonset','Puesta de la Luna','Coucher de la Lune'],
  tithiEvent:['Новий місячний день','New lunar day','Nuevo día lunar','Nouveau jour lunaire'],
  nakshatraEvent:['Накшатра Місяця','Moon’s nakshatra','Nakshatra lunar','Nakshatra lunaire'],
- planetEvent:['{p} над горизонтом','{p} above the horizon','{p} sobre el horizonte','{p} au-dessus de l’horizon'],
+ planetNow:['Зараз над горизонтом · {p}','Above the horizon now · {p}','Ahora sobre el horizonte · {p}','Au-dessus de l’horizon en ce moment · {p}'],
+ planetDusk:['Кінець цивільних сутінків · {p}','End of civil twilight · {p}','Fin del crepúsculo civil · {p}','Fin du crépuscule civil · {p}'],
+ planetRise:['{p} досягає висоти 10°','{p} reaches 10° altitude','{p} alcanza 10° de altura','{p} atteint 10° de hauteur'],
  Venus:['Венера','Venus','Venus','Vénus'],Mars:['Марс','Mars','Marte','Mars'],Jupiter:['Юпітер','Jupiter','Júpiter','Jupiter'],Saturn:['Сатурн','Saturn','Saturno','Saturne'],
  unavailable:['Шлях Сонця недоступний','Sun path unavailable','Trayectoria solar no disponible','Trajectoire solaire indisponible']
 };
@@ -239,26 +241,49 @@ function nextSkyEvent(loc,now){
    if(next?.utcMs>now)candidates.push({at:next.utcMs,kind:kind+'Event',sector:kind==='nakshatra'?next.to:null});
   }
  }
- const planet=nextPlanetWindow(observer,now);
- if(planet)candidates.push(planet);
+ const limit=Math.min(1.5,...candidates.map(event=>(event.at-now)/DAY));
+ const dusk=Astronomy.SearchAltitude('Sun',observer,-1,start,limit,-6)?.date;
+ if(dusk&&+dusk>now){
+  const planet=brightestPlanet(observer,dusk);
+  if(planet)candidates.push({at:+dusk,kind:'planetDusk',planet});
+ }
+ const threshold=10+Astronomy.InverseRefraction('normal',10);
+ for(const planet of planetBodies){
+  const rise=Astronomy.SearchAltitude(planet,observer,1,start,limit,threshold)?.date;
+  if(rise&&+rise>now&&altitude('Sun',observer,rise)<=-6&&Astronomy.Illumination(planet,rise).mag<=1.5){
+   candidates.push({at:+rise,kind:'planetRise',planet});
+  }
+ }
  const event=candidates.sort((a,b)=>a.at-b.at)[0]||null;
  nextSkyCache={key,event,time:now,until:event?.at||now+60000};
  return event;
 }
 
-// First 10-minute step within 12 h at geometric solar altitude ≤ −6° and apparent planet altitude ≥ 10°.
-function nextPlanetWindow(observer,now){
- const STEP=600000,END=now+12*3600000,bodies=['Venus','Jupiter','Saturn','Mars'];
- const alt=(body,date,refraction)=>{const eq=Astronomy.Equator(body,date,observer,true,true);return Astronomy.Horizon(date,observer,eq.ra,eq.dec,refraction).altitude;};
- for(let at=(Math.floor(now/STEP)+1)*STEP;at<=END;at+=STEP){
-  const date=new Date(at);
-  if(alt('Sun',date)>-6)continue;
-  const seen=bodies.map(body=>({body,mag:Astronomy.Illumination(body,date).mag})).filter(v=>v.mag<=1.5&&alt(v.body,date,'normal')>=10).sort((a,b)=>a.mag-b.mag);
-  if(seen.length)return {at,kind:'planetEvent',planet:seen[0].body};
- }
- return null;
+const planetBodies=['Venus','Jupiter','Saturn','Mars'];
+function altitude(body,observer,date,refraction){
+ const eq=Astronomy.Equator(body,date,observer,true,true);
+ return Astronomy.Horizon(date,observer,eq.ra,eq.dec,refraction).altitude;
 }
-function eventLabel(event){return event.kind==='planetEvent'?t('planetEvent').replace('{p}',t(event.planet)):t(event.kind);}
+function brightestPlanet(observer,date){
+ return planetBodies.filter(body=>altitude(body,observer,date,'normal')>=10)
+  .map(body=>({body,mag:Astronomy.Illumination(body,date).mag}))
+  .filter(planet=>planet.mag<=1.5).sort((a,b)=>a.mag-b.mag)[0]?.body;
+}
+function eventLabel(event){return event.planet?t(event.kind).replace('{p}',t(event.planet)):t(event.kind);}
+function targetBody(event){return event.planet||(/^(sun|evNoon)/.test(event.kind)?'Sun':/^moon/.test(event.kind)?'Moon':'');}
+function enterSky(button){
+ const at=button.dataset.at;
+ if(!at&&!button.hasAttribute('data-time-open'))return;
+ if(at){
+  if(!Number.isFinite(Date.parse(at)))return;
+  if(!place())exampleChosen=true;
+  window.SRLastSkyEvent={at,label:button.dataset.label,body:button.dataset.body||'',loc:{...place(true)}};
+  openMoment(at);
+  return;
+ }
+ if(!place())exampleChosen=true;
+ window.fp434Go?.('panch',true);
+}
 
 function textIsLarge(){
  const style=getComputedStyle(document.documentElement);
@@ -319,11 +344,7 @@ function renderFirstSky(s,orbit,x,y){
   skyTextObserver?.disconnect();
   skyTextObserver?.observe(firstSky);
   const button=firstSky.querySelector('[data-p0-next-sky]');
-  button.onclick=()=>{
-   if(!button.dataset.at)return;
-   window.SRLastSkyEvent={at:button.dataset.at,label:button.firstElementChild.textContent,body:button.dataset.body||'',loc:{...place(true)}};
-   if(selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
-  };
+  button.onclick=()=>enterSky(button);
  }
  positionFirstSky(hero,usesLargeText());
  firstSky.hidden=false;
@@ -348,7 +369,7 @@ function renderFirstSky(s,orbit,x,y){
  const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
  const format=new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
  button.dataset.at=moment.toISOString();
- button.dataset.body=event.planet||(/^(sun|evNoon)/.test(event.kind)?'Sun':/^moon/.test(event.kind)?'Moon':'');
+ button.dataset.body=targetBody(event);
  time.dateTime=button.dataset.at;
  time.textContent=format.format(moment);
  const eventTitle=name?t(event.kind)+' → '+name:eventLabel(event);
@@ -356,6 +377,7 @@ function renderFirstSky(s,orbit,x,y){
  placePart.className='sr-short-event-place';
  placePart.textContent=' · '+placeLabel(s.loc);
  button.firstElementChild.replaceChildren(document.createTextNode(eventTitle),placePart);
+ button.dataset.label=button.firstElementChild.textContent;
  button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
  const cover=window.SRCloudCover;
  if(cloud&&cover){
@@ -367,18 +389,28 @@ function renderFirstSky(s,orbit,x,y){
 
 function paintNextSky(panel,s,loc){
  const button=panel.querySelector('[data-time-open]');
+ const current=panel.querySelector('[data-planet-now]');
+ const observer=new Astronomy.Observer(loc.lat,loc.lon,loc.elevation||0),date=new Date(s.at);
+ const visible=s.mode==='now'&&altitude('Sun',observer,date)<=-6&&brightestPlanet(observer,date);
+ current.hidden=!visible;
+ if(visible){
+  current.dataset.at=date.toISOString();current.dataset.body=visible;
+  current.dataset.label=t('planetNow').replace('{p}',t(visible));
+  current.textContent=current.dataset.label+' · '+t('open');
+ }
  // A moment chosen by the person stays authoritative: the nearest event is offered only in live mode.
  const next=s.mode==='now'?nextSkyEvent(loc,Date.now()):null;
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
  const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();time.textContent=timeText(next.at,s.zone);
- const glyph={sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓',planetEvent:'✦'}[next.kind]||'';
+ const glyph=next.planet?'✦':{sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓'}[next.kind]||'';
  const long=document.createElement('span');long.className='sr-time-next-long';long.textContent=' '+eventLabel(next);
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
  const line=document.createElement('small');line.className='sr-time-next';line.append(short,time,long);
  button.append(line);
  button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);button.dataset.at=time.dateTime;
  const city=placeLabel(loc);
+ button.dataset.body=targetBody(next);button.dataset.label=eventLabel(next)+' · '+city;
  button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+eventLabel(next)+' · '+city);
 }
 function renderToday(s){
@@ -443,8 +475,12 @@ function mount(){
  today=document.createElement('section');today.className='sr-time-sun';today.dataset.skyClock='';today.dataset.placement='after-hero';
  today.setAttribute('translate','no');today.setAttribute('aria-labelledby','srTimeSunTitle');
  today.innerHTML='<div class="sr-time-stage"><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
- today.querySelector('[data-time-open]').onclick=e=>{if(!place())exampleChosen=true;const at=e.currentTarget.dataset.at;if(at)selectMoment(at);window.fp434Go('panch',true);};
+ today.querySelector('[data-time-open]').onclick=e=>enterSky(e.currentTarget);
  updateControls=controls(today);
+ const current=document.createElement('button');
+ current.type='button';current.hidden=true;current.dataset.planetNow='';
+ current.onclick=()=>enterSky(current);
+ today.querySelector('.sr-time-controls').append(current);
  // FP569d: verdict and score come first (owner decision 01.11); the Sun clock follows the day overview card.
  const hero=overview.querySelector(':scope > .nr-o-hero');
  const caution=overview.querySelector(':scope > .sr-expert-caution');

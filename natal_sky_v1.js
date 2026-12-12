@@ -38,13 +38,15 @@ const T={
  uncertainSign:['Знак Місяця неоднозначний для можливого часу народження. Сигнали, що залежать від знака, приховані.','The Moon sign is ambiguous for the possible birth time. Signals that depend on the sign are hidden.','El signo lunar es ambiguo para la posible hora de nacimiento. Se ocultan las señales que dependen del signo.','Le signe lunaire est ambigu pour l’heure de naissance possible. Les signaux qui en dépendent sont masqués.'],
  uncertainNak:['Накшатра народження неоднозначна для можливого часу. Тара Балу не показуємо.','The birth nakshatra is ambiguous for the possible birth time. Tara Bala is hidden.','La nakshatra natal es ambigua para la posible hora. No se muestra Tara Bala.','La nakshatra de naissance est ambiguë pour l’heure possible. Tara Bala est masquée.'],
  invalid:['Не вдалося визначити Місяць при народженні. Перевір дату, час і часовий пояс у профілі.','The birth Moon could not be determined. Check the date, time and time zone in your profile.','No se pudo determinar la Luna natal. Comprueba la fecha, la hora y la zona horaria del perfil.','La Lune natale n’a pas pu être déterminée. Vérifiez la date, l’heure et le fuseau du profil.'],
- add:['Додай дату народження — покажемо транзити саме для тебе. Дані лишаються лише на цьому пристрої.','Add your birth date to see transits for you. The data stays on this device only.','Añade tu fecha de nacimiento para ver tus tránsitos. Los datos se quedan solo en este dispositivo.','Ajoutez votre date de naissance pour voir vos transits. Les données restent sur cet appareil.'],
+ add:['Дані профілю зберігаються лише на цьому пристрої.','Your profile stays on this device.','Tu perfil se guarda solo en este dispositivo.','Votre profil reste sur cet appareil.'],
  addBtn:['Додати дату народження','Add birth date','Añadir fecha de nacimiento','Ajouter la date de naissance'],
  date:['Дата народження','Birth date','Fecha de nacimiento','Date de naissance'],time:['Час (необов’язково)','Time (optional)','Hora (opcional)','Heure (facultatif)'],
  zone:['Часовий пояс місця народження','Time zone of birthplace','Zona horaria del lugar de nacimiento','Fuseau horaire du lieu de naissance'],
  dateMoon:['Місяць за датою народження (Лахірі)','Birth Moon by date (Lahiri)','Luna natal por fecha (Lahiri)','Lune natale selon la date (Lahiri)'],
  zoneExample:['Приклад: Europe/Kyiv','Example: Europe/Kyiv','Ejemplo: Europe/Kyiv','Exemple : Europe/Kyiv'],
- zoneHelp:['Укажіть часовий пояс місця народження. Якщо знаєте лише дату, персональні транзити залишаться невизначеними.','Enter the birth time zone. With only a date, personal transits remain undetermined.','Indica el huso horario del lugar de nacimiento. Con solo la fecha, los tránsitos personales quedan sin determinar.','Indiquez le fuseau horaire du lieu de naissance. Avec la seule date, les transits personnels restent indéterminés.'],
+ zoneHelp:['За самою датою можна переглянути можливі знаки Місяця. Для збереження профілю вкажіть часовий пояс місця народження.','A date alone gives you the possible Moon signs. To save a profile, enter the time zone of the birthplace.','Con solo la fecha puedes ver los posibles signos lunares. Para guardar el perfil, indica la zona horaria del lugar de nacimiento.','La date seule suffit pour voir les signes lunaires possibles. Pour enregistrer le profil, indiquez le fuseau horaire du lieu de naissance.'],
+ zoneSelected:['Вибраний часовий пояс','Selected time zone','Zona horaria elegida','Fuseau horaire sélectionné'],
+ zoneInvalid:['Не вдалося розпізнати часовий пояс. Перевірте назву.','Time zone not recognised. Check its name.','Zona horaria desconocida. Comprueba el nombre.','Fuseau horaire inconnu. Vérifiez son nom.'],
  save:['Зберегти на пристрої','Save on this device','Guardar en el dispositivo','Enregistrer sur l’appareil'],
  none:['Особливих транзитів від твого Місяця сьогодні немає.','No notable transits from your Moon today.','Hoy no hay tránsitos destacados desde tu Luna.','Pas de transit notable depuis votre Lune aujourd’hui.']
 };
@@ -262,7 +264,7 @@ const SIGNAL_CONTEXT={
 const MOON_SIGN_NOTE=['Знак, де був Місяць у мить народження. У Джйотіш від нього рахують особисті переходи — як від «точки відліку».','The sign the Moon was in at birth. In Jyotish personal transits are counted from it.','El signo de la Luna al nacer; en Jyotish los tránsitos personales se cuentan desde él.','Le signe de la Lune à la naissance ; en Jyotish, les transits personnels sont comptés depuis lui.'];
 function html(ds,sky){
  const r=lines(ds,sky);
- if(r.missing){return `<div class="nr-dv-you is-empty"><p>${esc(t('add'))}</p><details class="nr-dv-you-form"><summary>${esc(t('addBtn'))}</summary><form data-natal-form><label>${esc(t('date'))}<input type="date" name="date" required></label><label>${esc(t('time'))}<input type="time" name="time"></label><label>${esc(t('zone'))}<input type="text" name="tz" aria-describedby="nr-natal-zone-example" required autocomplete="off"></label><small id="nr-natal-zone-example" data-zone-example>${esc(t('zoneExample'))}</small><p>${esc(t('zoneHelp'))}</p><output data-date-moon aria-live="polite"></output><button type="submit">${esc(t('save'))}</button></form></details></div>`}
+ if(r.missing){return `<div class="nr-dv-you is-empty"><p>${esc(t('add'))}</p><details class="nr-dv-you-form"><summary>${esc(t('addBtn'))}</summary><form data-natal-form><label>${esc(t('date'))}<input type="date" name="date" min="1900-01-01" max="2100-12-31" required></label><label>${esc(t('time'))}<input type="time" name="time"></label><label>${esc(t('zone'))}<input type="text" name="tz" aria-describedby="nr-natal-zone-example nr-natal-zone-help" required autocomplete="off"></label><small id="nr-natal-zone-example" data-zone-example>${esc(t('zoneExample'))}</small><p id="nr-natal-zone-help" data-zone-help aria-live="polite">${esc(t('zoneHelp'))}</p><output data-date-moon aria-live="polite"></output><button type="submit" disabled>${esc(t('save'))}</button></form></details></div>`}
  if(r.invalid)return `<div class="nr-dv-you"><p><b>${esc(t('you'))}</b></p><p class="nr-dv-you-warn">${esc(t('invalid'))}</p></div>`;
  if(r.unavailable)return '';
  const sign=Z[ix()][r.sign];
@@ -281,16 +283,28 @@ function html(ds,sky){
 }
 // Keep «Довгі періоди» open or closed across re-renders of the block.
 document.addEventListener('toggle',e=>{if(e.target?.matches?.('.nr-you-group-long details'))longOpen=e.target.open;},true);
-document.addEventListener('input',e=>{const f=e.target.closest?.('[data-natal-form]');if(f)f.elements.tz.setCustomValidity('');});
-// The three overlapping civil days cover every instant of the date from UTC+14 through UTC-12.
 document.addEventListener('input',e=>{
- const field=e.target,f=field.closest?.('[data-natal-form]');
- if(!f||!['date','tz'].includes(field.name))return;
+ const f=e.target.closest?.('[data-natal-form]');
+ if(!f)return;
+ const zoneField=f.elements.tz,zone=zoneField.value.trim();
+ let recognised=false;
+ if(zone){
+  try{new Intl.DateTimeFormat('en',{timeZone:zone});recognised=true;}catch{}
+ }
+ const help=f.querySelector('[data-zone-help]');
+ const example=f.querySelector('[data-zone-example]');
+ example.hidden=recognised;
+ zoneField.setAttribute('aria-describedby',recognised?help.id:example.id+' '+help.id);
+ const status=recognised?t('zoneSelected')+' · '+zone:t(zone?'zoneInvalid':'zoneHelp');
+ if(help.textContent!==status)help.textContent=status;
+ zoneField.setCustomValidity(zone&&!recognised?t('zoneInvalid'):'');
+ f.querySelector('button[type=submit]').disabled=!recognised||!f.elements.date.validity.valid;
+ if(e.target.name==='time')return;
  const out=f.querySelector('[data-date-moon]');
- if(!out)return;
  out.textContent='';
  const date=f.elements.date.value;
- if(!date||f.elements.tz.value.trim()||!window.PersonalDayline)return;
+ if(!f.elements.date.validity.valid||zone||!window.PersonalDayline)return;
+ // The three overlapping civil days cover all possible instants from UTC+14 through UTC-12.
  const spans=[14,0,-12].map(offsetHours=>window.PersonalDayline.birthEvidence({date,offsetHours,mode:'unknown'}));
  if(spans.some(span=>!span.rashiCandidates?.length))return;
  const signs=[...new Set(spans.flatMap(span=>span.rashiCandidates))];

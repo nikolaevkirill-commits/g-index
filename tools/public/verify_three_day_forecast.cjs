@@ -603,9 +603,70 @@ async function checkFirstArchiveHandoff(browser,base){
   bulletin.table_sha256='0'.repeat(64);
   await openPanel(3);await enter(3);
   assert(!(await strip.locator('.sr-ds-kpstate').innerText()).includes('Бюлетень NOAA'),'mixed receipt must never supply a bulletin time');
+  // Hold an old receipt through resume. Both visible panels must show the new issue
+  // while the first transfer is still held, including its local receipt timestamp.
+  await p.evaluate(()=>fp434Go('today',false));
+  if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+  await today.locator('[data-hourly-source][data-state="verified"]').waitFor();
+  let releaseOld, markHeld;
+  const oldReceiptHeld=new Promise(resolve=>{markHeld=resolve;});
+  const pending=new Promise(resolve=>{releaseOld=resolve;});
+  const receiptURL='**/noaa/receipts/cloud.json';
+  const holdOld=async route=>{markHeld();await pending;await route.abort().catch(()=>{});};
+  await context.route(receiptURL,holdOld,{times:1});
+  try{
+   await p.evaluate(()=>{window.oldRead=NRThreeDayForecast.archivedDayIntervals().then(()=>'accepted',error=>error.name);});
+   let timeout;
+   try{
+    await Promise.race([oldReceiptHeld,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Old receipt was not requested')),10000);})]);
+   }finally{clearTimeout(timeout);}
+   bulletin=undefined;issue(5,at-17*60000);
+   await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+   await toggle.click();
+   await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-hourly-noaa] li')?.textContent.includes('Kp 5'));
+   const stamp=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(issued));
+   assert((await panel.innerText()).includes(stamp));
+   await enter(5);
+   assert((await strip.locator('.sr-ds-kpstate').innerText()).includes(stamp));
+   assert.equal(await p.evaluate(()=>window.oldRead),'AbortError');
+  }finally{releaseOld();await context.unroute(receiptURL,holdOld);}
+  console.log('PASS new receipt in both views after resume while old transfer remains held');
   console.log('PASS shared NOAA freshness: overview and strip expire together and recover from the same receipt');
   console.log('PASS first NOAA handoff, changed digest, changed receipt time, identical issue and expired handoff with HTTP 503');
  }finally{releaseCore();await context.close();}
+}
+async function checkDayBoundaryLabels(browser,base,lang){
+ const firstLabel={uk:'цієї місцевої доби',en:'this local date',es:'esta fecha local',fr:'cette date locale'}[lang];
+ const overlapLabel={uk:'напередодні',en:'the day before',es:'el día anterior',fr:'la veille'}[lang];
+ const prior={...fixture[0],time_tag:new Date(first-STEP).toISOString().replace('.000Z','Z'),kp:6};
+ const {p,context}=await setup(browser,base,{width:320,lang,mode:'fallback',hourlyState:'fresh',routeName:'forecast',receiptSlots:[prior,...fixture.slice(0,2)]});
+ try{
+  await p.locator(active+'[data-horizon="1"]').click();
+  const strip=p.locator(active+'[data-day-strip]');
+  await strip.locator('.sr-ds-kpstate').filter({hasText:overlapLabel}).waitFor();
+  assert.equal(await strip.locator('li.sr-ds-block[data-kp]').count(),3);
+  assert.equal(await strip.locator('.is-peak').getAttribute('data-kp'),'6','strip includes the interval already in progress at midnight');
+  if(lang==='uk'){
+   assert.match(await strip.locator('.sr-ds-summary-lines').innerText(),/за доступними інтервалами/);
+   assert(!/спокійне весь день/i.test(await strip.locator('.sr-ds-summary').innerText()));
+  }
+  await p.locator(active+tabSelector+'"3"]').click();
+  const panel=p.locator(active+panelSelector);
+  await p.waitForFunction(sel=>document.querySelector(sel)?.dataset.validSlots==='2',active+panelSelector);
+  assert.equal(await panel.locator('.sr-3d-activity strong').innerText(),'Kp 2','daily maximum excludes prior start');
+  assert((await panel.locator('.sr-3d-activity small').first().innerText()).includes(firstLabel),'partial coverage retains the day rule');
+  if(process.env.NR3D_EVIDENCE&&lang==='uk'){
+   async function capture(locator,file){
+    await locator.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    const clip=await locator.boundingBox();
+    assert(clip&&clip.width>0&&clip.height>0);
+    await p.screenshot({clip,path:path.join(process.env.NR3D_EVIDENCE,file)});
+   }
+   await capture(panel.locator('.sr-3d-activity'),'Київ правило максимуму.png');
+   await p.locator(active+'[data-horizon="1"]').click();
+   await capture(strip.locator('.sr-ds-kpstate').filter({hasText:overlapLabel}),'Київ правило стрічки.png');
+  }
+ }finally{await context.close();}
 }
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -613,6 +674,11 @@ async function checkFirstArchiveHandoff(browser,base){
  try{
   browser=await chromium.launch(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{});
   const base='http://127.0.0.1:'+server.address().port;
+  if(process.argv.includes('--day-boundary-only')){
+   for(const lang of ['uk','en','es','fr'])await checkDayBoundaryLabels(browser,base,lang);
+   console.log('PASS midnight interval and day maximum, partial coverage, uk/en/es/fr');
+   return;
+  }
   if(process.argv.includes('--text-scale-only')){
    for(const lang of ['uk','en','es','fr'])await checkDynamicTextScale(browser,base,lang);
    return;
@@ -634,15 +700,7 @@ async function checkFirstArchiveHandoff(browser,base){
   await checkDelayedCore(browser,base,null);
   await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
   if(process.argv.includes('--delayed-core-only'))return;
-  {
-   const {p,context}=await setup(browser,base,{width:320,mode:'fallback',hourlyState:'fresh',routeName:'forecast',receiptSlots:fixture.slice(0,2)});
-   await p.locator('#nrRoute-forecast [data-horizon="1"]').click();
-   const strip=p.locator('#nrRoute-forecast [data-day-strip]');
-   await p.waitForFunction(()=>document.querySelector('#nrRoute-forecast .sr-ds-summary-lines')?.textContent.includes('за доступними інтервалами'));
-   assert.equal(await strip.locator('li.sr-ds-block[data-kp]').count(),2);
-   assert(!/спокійне весь день/i.test(await strip.locator('.sr-ds-summary').innerText()));
-   await context.close();
-  }
+  for(const lang of ['uk','en','es','fr'])await checkDayBoundaryLabels(browser,base,lang);
   for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en'],[390,'es'],[390,'fr']]){
    const t=await setup(browser,base,{width,lang}),{p,panel}=t;
    await p.waitForFunction(selector=>document.querySelector(selector)?.dataset.validSlots==='8',active+panelSelector);

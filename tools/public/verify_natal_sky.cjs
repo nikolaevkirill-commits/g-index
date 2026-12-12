@@ -112,14 +112,26 @@ try{await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.ht
  assert.equal(await birthZone.getAttribute('placeholder'),null,'examples must stay outside editable text');
  const zoneExample=p.locator('#nrRoute-today [data-zone-example]');
  assert.equal(await zoneExample.innerText(),lang==='uk'?'Приклад: Europe/Kyiv':'Example: Europe/Kyiv');
- assert.equal(await birthZone.getAttribute('aria-describedby'),await zoneExample.getAttribute('id'));
+ const zoneHelp=p.locator('#nrRoute-today [data-zone-help]');
+ assert.equal(await birthZone.getAttribute('aria-describedby'),[await zoneExample.getAttribute('id'),await zoneHelp.getAttribute('id')].join(' '));
  assert.equal(await birthZone.inputValue(),'','the device time zone must never stand in for the birthplace');
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-09-30');
- await p.click('#nrRoute-today [data-natal-form] button[type=submit]');
+ const saveProfile=p.locator('#nrRoute-today [data-natal-form] button[type=submit]');
+ assert.ok(await saveProfile.isDisabled(),'preview works without inventing a zone');
  assert.match(await p.locator('#nrRoute-today [data-date-moon]').innerText(),lang==='uk'?/Козоріг \/ Водолій/:/Capricorn \/ Aquarius/);
  assert.ok(await birthZone.evaluate(el=>el.validity.valueMissing),'date alone must not create a zoned profile');
  assert.equal(await p.locator('#nrRoute-today [data-day-you] [data-signal]').count(),0);
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-06-15');await p.fill('#nrRoute-today [data-natal-form] input[name=time]','14:20');await p.fill('#nrRoute-today [data-natal-form] input[name=tz]','Europe/Kyiv');
+ assert.equal(await zoneHelp.innerText(),(lang==='uk'?'Вибраний часовий пояс':'Selected time zone')+' · Europe/Kyiv');
+ assert.ok(await zoneExample.isHidden());
+ assert.equal(await birthZone.getAttribute('aria-describedby'),await zoneHelp.getAttribute('id'));
+ assert.ok(await saveProfile.isEnabled());
+ await birthZone.fill('Unknown/Zone');
+ assert.ok(await saveProfile.isDisabled());
+ assert.ok(await birthZone.evaluate(el=>el.validity.customError));
+ assert.ok(await zoneExample.isVisible());
+ await birthZone.fill('Europe/Kyiv');
+ assert.ok(await saveProfile.isEnabled());
  // The evening review appears during a background clock tick while the birth form is in use.
  const todayInKyiv=civil.dayKey(+NOW,'Europe/Kyiv');
  await p.evaluate(ds=>{const s=document.querySelector('#nrRoute-today [data-overview="today"] select');s.value=ds;s.dispatchEvent(new Event('change',{bubbles:true}));},todayInKyiv);
