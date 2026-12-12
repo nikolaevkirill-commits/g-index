@@ -879,9 +879,17 @@ async function checkFirstArchiveHandoff(browser,base){
     await toggle.waitFor({state:'visible'});const daily=await chip.evaluate(b=>b.firstChild.textContent),score=p.locator('#nrRoute-today .nr-o-score').first(),dailyScore=await score.textContent();
 
     const expectState=async state=>{
-     await p.waitForFunction(state=>document.querySelector('#nrRoute-today [data-p0-source] [data-hourly-source]')?.dataset.state===state,state);
-     assert.ok(await note.isVisible());assert.ok((await note.innerText()).startsWith(prefix+' · '));
-     assert.equal(await chip.evaluate(b=>b.firstChild.textContent),daily);assert.equal(await score.textContent(),dailyScore);
+     const result=await p.waitForFunction(state=>{
+      const chip=document.querySelector('#nrRoute-today [data-p0-source]');
+      const note=chip?.querySelector('[data-hourly-source]');
+      const score=document.querySelector('#nrRoute-today .nr-o-score');
+      if(note?.dataset.state!==state||!note.getClientRects().length||getComputedStyle(note).visibility==='hidden'||!score)return false;
+      return {daily:chip.firstChild.textContent,score:score.textContent,note:note.innerText};
+     },state);
+     const snapshot=await result.jsonValue();
+     await result.dispose();
+     assert.ok(snapshot.note.startsWith(prefix+' · '));
+     assert.equal(snapshot.daily,daily);assert.equal(snapshot.score,dailyScore);
     };
     // The first screen verifies the receipt in the background, before any tap.
     await expectState('verified');
@@ -900,10 +908,29 @@ async function checkFirstArchiveHandoff(browser,base){
     await p.evaluate(()=>dispatchEvent(new Event('online')));await expectState('verified');
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     const body=JSON.stringify(fixture),sha=createHash('sha256').update(body).digest('hex');
-    await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
-    await refresh();await expectState('stale');
-    await context.unroute(receiptURL);
     const bodyURL=url=>url.pathname.endsWith('/noaa/bodies/'+sha+'.json');
+    const panel=p.locator('#nrRoute-today [data-hourly-noaa]');
+    for(const open of [false,true]){
+     if(open){
+      await toggle.click();
+      await panel.locator('li').first().waitFor();
+     }
+     let releaseRead;
+     const readGate=new Promise(resolve=>{releaseRead=resolve;});
+     try{
+      await context.route(bodyURL,async route=>{await readGate;await route.fallback();},{times:1});
+      await Promise.all([p.waitForRequest(request=>bodyURL(new URL(request.url()))),
+       p.evaluate(()=>{NRThreeDayForecast.archivedDayIntervals().catch(()=>{});})]);
+      await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
+      await refresh();
+     }finally{releaseRead();}
+     await expectState('stale');
+     await context.unroute(receiptURL);
+     if(open){
+      assert.equal(await panel.locator('li').count(),0);
+      await toggle.click();
+     }
+    }
     await context.route(bodyURL,r=>r.fulfill({body:'[]',contentType:'application/json'}));
     await refresh();await expectState('unavailable');
     await context.unroute(bodyURL);
@@ -932,7 +959,7 @@ async function checkFirstArchiveHandoff(browser,base){
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
-  console.log('PASS overview hourly source: reuse on first tap, closed-panel HTTP 503, stale receipt, digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
+  console.log('PASS overview hourly source: reuse on first tap, closed-panel HTTP 503, stale receipt with an earlier request in flight (open and closed), digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
   console.log('PASS hourly NOAA: 8 cold first-screen touch checks, Today and Forecast Day, fresh/stale, 320x741 and 390x844, verified receipt, no scroll before tap, corruption and resume');
   if(process.env.NR3D_LIVE==='1'){
    const t=await setup(browser,base,{mode:'live'});

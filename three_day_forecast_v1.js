@@ -148,7 +148,9 @@
  function hourlyFreshUntil(reading){
   return Math.min(reading.at+6*3600000,reading.validThrough);
  }
- async function archivedDayIntervals(){
+ async function archivedDayIntervals(refresh=false){
+  // A return to the page needs a receipt requested after the return.
+  if(refresh&&archiveRequest)await archiveRequest.catch(()=>{});
   const reading=await archived();
   if(hourlyFreshUntil(reading)<Date.now())throw Error('stale');
   return reading;
@@ -224,13 +226,13 @@
   // After the first paint, so the check never competes with the first screen.
   if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:2500});else setTimeout(run,1200);
  }
- async function updateClosedHourlySource(){
+ async function updateClosedHourlySource(refresh=false){
   if(document.hidden||!document.querySelector('#nrRoute-today.active [data-p0-source]'))return;
   const request=++hourlySourceRequest;
   prefetchedHourly=null;
   let verified;
   try{
-   verified=await archivedDayIntervals();
+   verified=await archivedDayIntervals(refresh);
    const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlySourceRequest)return;
    prefetchedHourly={verified,received:performance.now()};
@@ -246,7 +248,7 @@
  }
  const hourlyHosts=new WeakMap();
  function hourlyCopy(){return hourlyWords[root.NRLocale?.language]||hourlyWords.uk;}
- async function updateHourly(hourlyPanel){
+ async function updateHourly(hourlyPanel,refresh=false){
   if(hourlyPanel.hidden||document.hidden||!hourlyPanel.getClientRects().length)return;
   if(receivedHourly?.panel===hourlyPanel)receivedHourly=null;
   const request=Symbol(),sourceRequest=++hourlySourceRequest;hourlyPanel.request=request;
@@ -256,8 +258,8 @@
   prefetchedHourly=null;
   let verified;
   try{
-   const reusable=prepared&&performance.now()-prepared.received<15000&&hourlyFreshUntil(prepared.verified)>=Date.now();
-   verified=await (reusable?prepared.verified:archivedDayIntervals());
+   const reusable=!refresh&&prepared&&performance.now()-prepared.received<15000&&hourlyFreshUntil(prepared.verified)>=Date.now();
+   verified=await (reusable?prepared.verified:archivedDayIntervals(refresh));
    const data=nextHourlySlots(verified,Date.now());
    if(request!==hourlyPanel.request)return;
    setHourlySource(sourceRequest,data.forecast_coverage.status==='complete'?'verified':'partial',verified.at,hourlyFreshUntil(verified),verified.bulletinAt);
@@ -341,8 +343,8 @@
    const update=()=>updateHourly(panel);
    const resume=event=>{
     if(event.type==='pageshow'&&event.persisted===false)return;
-    if(!panel.hidden)update();
-    else if(route==='today'&&sourceCheckStarted)updateClosedHourlySource();
+    if(!panel.hidden)updateHourly(panel,true);
+    else if(route==='today'&&sourceCheckStarted)updateClosedHourlySource(true);
    };
    button.addEventListener('click',()=>{
     panel.hidden=!panel.hidden;
