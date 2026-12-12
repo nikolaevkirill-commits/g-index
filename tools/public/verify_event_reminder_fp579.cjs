@@ -48,6 +48,45 @@ async function openSky(p){
  await p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time').waitFor({timeout:20000});
  return p.locator('#nrRoute-panch.active [data-event-reminder]');
 }
+async function holdPermission(page){
+ await page.evaluate(()=>{
+  let permission='default';
+  window.Notification=class {
+   static get permission(){return permission;}
+   static requestPermission(){
+    return new Promise(resolve=>{
+     window.grantReminderPermission=()=>{permission='granted';resolve(permission);};
+    });
+   }
+  };
+ });
+}
+async function grantWithoutWriting(page,staleReads){
+ const activity=await page.evaluate(async staleReads=>{
+  const key='sr_event_reminder_v1',storage=Storage.prototype;
+  const original={getItem:storage.getItem,setItem:storage.setItem,removeItem:storage.removeItem};
+  const activity={writes:[],staleReads:0};
+  storage.getItem=function(k){
+   if(staleReads&&this===localStorage&&k===key){activity.staleReads++;return null;}
+   return original.getItem.call(this,k);
+  };
+  for(const op of ['setItem','removeItem']){
+   storage[op]=function(k,...args){
+    if(this===localStorage&&k===key)activity.writes.push(op);
+    return original[op].call(this,k,...args);
+   };
+  }
+  try{
+   window.grantReminderPermission();
+   // Let the permission continuation and promise reactions finish before the next task.
+   await new Promise(resolve=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{
+    ch.port1.close();ch.port2.close();resolve();};ch.port2.postMessage(null);});
+  }finally{Object.assign(storage,original);}
+  return activity;
+ },staleReads);
+ assert.deepEqual(activity.writes,[],'granting permission must not write or remove any reminder');
+ if(staleReads)assert.ok(activity.staleReads>0,'the delayed-replica case must exercise stale reads');
+}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch(),base='http://127.0.0.1:'+server.address().port;
@@ -84,20 +123,10 @@ async function openSky(p){
     assert.equal(await p.evaluate(()=>localStorage.getItem('sr_event_reminder_v1')),null);
    }finally{await context.close();}
   }
-  {
+  for(const staleReads of [false,true]){
    const {p,context,errors}=await open(browser,base);
    try{
-    await p.evaluate(()=>{
-     let permission='default';
-     window.Notification=class {
-      static get permission(){return permission;}
-      static requestPermission(){
-       return new Promise(resolve=>{
-        window.grantReminderPermission=()=>{permission='granted';resolve(permission);};
-       });
-      }
-     };
-    });
+    await holdPermission(p);
     const first=await openSky(p);
     const button=first.locator('button');
     assert.match(await button.innerText(),/^Нагадати за 15 хв/);
@@ -112,13 +141,39 @@ async function openSky(p){
     const moment='2026-11-16T15:34:56.789Z';
     await other.evaluate(instant=>SRSkyTime.selectMoment(instant),moment);
     await second.locator('button').click();
-    assert.equal(await other.evaluate(()=>SREventReminder.pending()?.at),Date.parse(moment));
-    await p.evaluate(()=>window.grantReminderPermission());
+    const saved=await other.evaluate(()=>SREventReminder.pending());
+    assert.equal(saved?.at,Date.parse(moment));
+    assert.ok(saved.token);
+    await grantWithoutWriting(p,staleReads);
+    assert.deepEqual(await other.evaluate(()=>SREventReminder.pending()),saved);
+    await p.waitForFunction(item=>SREventReminder.pending()?.token===item.token,saved);
     assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),Date.parse(moment),
      'consenting to notifications must not authorize replacement of a newly saved reminder');
+    // The renderer can now see the second tab's write, including after simulated delayed reads.
+    await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
     assert.match(await button.innerText(),/^Замінити нагадування/);
     assert.match(await first.locator('[data-reminder-status]').innerText(),/^Нагадування змінилося/);
+    await button.click();
+    const replacement=await p.evaluate(()=>SREventReminder.pending());
+    assert.equal(replacement.at,Date.parse('2026-11-16T14:11:10.851Z'));
+    assert.notEqual(replacement.token,saved.token);
     assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+  {
+   const {p,context}=await open(browser,base);
+   try{
+    await holdPermission(p);
+    const box=await openSky(p),button=box.locator('button');
+    await button.click();
+    await p.waitForFunction(()=>typeof window.grantReminderPermission==='function');
+    await grantWithoutWriting(p,false);
+    assert.match(await box.locator('[data-reminder-status]').innerText(),/підтвердити нагадування о 15:56/);
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()),null);
+    await button.click();
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),Date.parse('2026-11-16T14:11:10.851Z'));
+    await button.click();
+    assert.equal(await p.evaluate(()=>SREventReminder.pending()),null);
    }finally{await context.close();}
   }
   {

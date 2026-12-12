@@ -10,6 +10,7 @@
   set:['Нагадати за 15 хв · {t}','Remind me 15 min before · {t}','Recordar 15 min antes · {t}','Rappel 15 min avant · {t}'],
   replace:['Замінити нагадування о {old} на {t}','Replace the {old} reminder with {t}','Cambiar el recordatorio de las {old} a las {t}','Remplacer le rappel de {old} par {t}'],
   changed:['Нагадування змінилося. Перевірте час і повторіть дію.','The reminder changed. Check the time and try again.','El recordatorio cambió. Comprueba la hora e inténtalo de nuevo.','Le rappel a changé. Vérifiez l’heure et réessayez.'],
+  confirmAfterGrant:['Дозвіл надано. Щоб підтвердити нагадування о {t}, натисніть кнопку ще раз.','Permission granted. Press the button again to confirm the reminder for {t}.','Permiso concedido. Pulsa de nuevo el botón para confirmar el recordatorio de las {t}.','Autorisation accordée. Appuyez de nouveau sur le bouton pour confirmer le rappel de {t}.'],
   missed:['Нагадування о {t} пропущено.','The {t} reminder was missed.','Se perdió el recordatorio de las {t}.','Le rappel de {t} a été manqué.'],
   cancel:['Скасувати нагадування на {t}','Cancel the reminder for {t}','Cancelar el recordatorio de las {t}','Annuler le rappel de {t}'],
   armed:['Нагадування о {t}. Залиште застосунок відкритим.','Reminder at {t}. Keep the app open.','Recordatorio a las {t}. Mantén la app abierta.','Rappel à {t}. Gardez l’application ouverte.'],
@@ -56,6 +57,7 @@
   }catch(_){}
  }
  let timer=0, host=null, state=null, restoring=false, announcedMiss=null, lastStatus='', controlsObserver=null;
+ let permissionReview=null;
  function restoreMoment(){
   const url=new URL(root.location.href), instant=url.searchParams.get(MOMENT);
   if(url.hash!=='#panch'||!instant)return;
@@ -123,7 +125,7 @@
   }
   paint();
  }
- function say(text){lastStatus=text;paint();}
+ function say(text){permissionReview=null;lastStatus=text;paint();}
  function samePlace(a,b){return a?.lat===b?.lat&&a?.lon===b?.lon&&a?.zone===b?.zone;}
  async function toggle(){
   const saved=read(), selected=state;
@@ -133,10 +135,15 @@
   }
   if(!('Notification' in root)){say(t('unsupported'));return;}
   let permission=root.Notification.permission;
-  if(permission==='default')permission=await root.Notification.requestPermission();
+  if(permission==='default'){
+   try{permission=await root.Notification.requestPermission();}catch(_){say(t('denied'));return;}
+   if(permission!=='granted'){say(t('denied'));return;}
+   // The permission prompt may outlive a change in another tab. Its return must never
+   // write a reminder, even when this renderer still sees the old localStorage value.
+   permissionReview={token:saved?.token,at:selected?.at};
+   lastStatus='';paint();return;
+  }
   if(permission!=='granted'){say(t('denied'));return;}
-  // A different tab may have scheduled a reminder while the permission prompt was open.
-  if(read()?.token!==saved?.token){say(t('changed'));return;}
   const current=state;if(!current||current.at!==selected?.at||current.at-LEAD<=Date.now()||current.at-Date.now()>=MAX)return paint();
   const last=root.SRLastSkyEvent;
   const label=last&&Date.parse(last.at)===current.at&&samePlace(last.loc,current.loc)?last.label+' · '+clock(current.at,current.zone):t('generic',{t:clock(current.at,current.zone)});
@@ -164,7 +171,11 @@
    if(usable){native.textContent=t('android');native.href=nativeDestination();}
    else native.removeAttribute('href');
   }
-  const message=missedText||lastStatus;
+  let message=missedText||lastStatus;
+  if(!missedText&&permissionReview&&state){
+   message=permissionReview.token===pending?.token&&permissionReview.at===state.at
+    ?t('confirmAfterGrant',{t:clock(state.at-LEAD,state.zone)}):t('changed');
+  }
   if(status.textContent!==message)status.textContent=message;
   if(button.hidden)return;
   const target=clock(mine?state.at:state.at-LEAD,state.zone);
