@@ -21,7 +21,7 @@ const TARA_UK=['Джанма','Сампат','Віпат','Кшема','Прат
 const fixture={name:'',date:'1990-06-15',time:'14:20',utcOff:4,tz:'Europe/Kyiv',profile:'general'};
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();let checks=0;
 try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
- const c=await b.newContext({locale:lang==='uk'?'uk-UA':'en-GB',serviceWorkers:'block',viewport:{width:390,height:844},timezoneId:'Europe/Kyiv'});await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+ const c=await b.newContext({locale:lang==='uk'?'uk-UA':'en-GB',serviceWorkers:'block',hasTouch:true,viewport:{width:390,height:844},timezoneId:'Europe/Kyiv'});await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
  await c.addInitScript(f=>{if(!sessionStorage.getItem('nofixture'))localStorage.setItem('personalData_0',JSON.stringify(f))},fixture);
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.clock.setFixedTime(NOW);
  await p.goto('http://127.0.0.1:'+srv.address().port+'/'+entry+'?channel=play#today',{waitUntil:'load',timeout:120000});
@@ -86,7 +86,16 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  assert.ok(await birthZone.evaluate(el=>el.validity.valueMissing),'date alone must not create a zoned profile');
  assert.equal(await p.locator('#nrRoute-today [data-day-you] [data-signal]').count(),0);
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-06-15');await p.fill('#nrRoute-today [data-natal-form] input[name=time]','14:20');await p.fill('#nrRoute-today [data-natal-form] input[name=tz]','Europe/Kyiv');
- await p.click('#nrRoute-today [data-natal-form] button[type=submit]');
+ // The evening review appears during a background clock tick while the birth form is in use.
+ const todayInKyiv=civil.dayKey(+NOW,'Europe/Kyiv');
+ await p.evaluate(ds=>{const s=document.querySelector('#nrRoute-today [data-overview="today"] select');s.value=ds;s.dispatchEvent(new Event('change',{bubbles:true}));},todayInKyiv);
+ await p.clock.setFixedTime(new Date(todayInKyiv+'T16:30:00Z'));
+ await p.evaluate(()=>NRDayVerdict.render());
+ assert.equal(await p.locator('#nrRoute-today [data-day-match]').count(),1);
+ assert.deepEqual(await p.locator('#nrRoute-today [data-natal-form]').evaluate(f=>[f.elements.date.value,f.elements.time.value,f.elements.tz.value,document.activeElement===f.elements.tz]),['1990-06-15','14:20','Europe/Kyiv',true],'background evening refresh must preserve the live draft and focus');
+ await p.clock.setFixedTime(NOW);
+ const saveBirth=p.locator('#nrRoute-today [data-natal-form] button[type=submit]');
+ if(lang==='en')await saveBirth.tap();else await saveBirth.click();
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you li'),null,{timeout:10000});
  // The same shared birth evidence drives all surfaces. A saved IANA zone is authoritative
  // over legacy offset metadata; a manual profile retains its explicitly entered offset.

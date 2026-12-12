@@ -115,9 +115,31 @@ function render(){
   const details=r.querySelector(':scope > [data-p0-details]');
   if(details)details.before(youBox);else r.append(youBox);
  }
- const youHtml=(window.NRNatalSky?window.NRNatalSky.html(ds,sky):'')+(ds===today&&hour>=18?matchHtml(ds):'');
- if(youBox.dataset.html!==youHtml){const formOpen=youBox.querySelector('.nr-dv-you-form')?.open;youBox.innerHTML=youHtml;youBox.dataset.html=youHtml;if(formOpen)youBox.querySelector('.nr-dv-you-form')&&(youBox.querySelector('.nr-dv-you-form').open=true)}
- youBox.hidden=!youHtml;
+ const personal=window.NRNatalSky?.html(ds,sky)||'';
+ const evening=ds===today&&hour>=18?matchHtml(ds):'';
+ if(youBox.dataset.personal!==personal){
+  const previous=youBox.querySelector('.nr-dv-you-form');
+  const form=previous?.querySelector('form');
+  const active=form?.contains(document.activeElement)?document.activeElement.name:null;
+  const personalRoot=youBox.querySelector(':scope > .nr-dv-you');
+  if(personalRoot)personalRoot.remove();
+  if(personal)youBox.insertAdjacentHTML('afterbegin',personal);
+  youBox.dataset.personal=personal;
+  const replacement=youBox.querySelector('.nr-dv-you-form');
+  if(form&&replacement){
+   replacement.open=previous.open;
+   const next=replacement.querySelector('form');
+   for(const field of ['date','time','tz'])next.elements[field].value=form.elements[field].value;
+   next.elements.date.dispatchEvent(new Event('input',{bubbles:true}));
+   if(active)next.elements.namedItem(active)?.focus({preventScroll:true});
+  }
+ }
+ if(youBox.dataset.evening!==evening){
+  youBox.querySelector(':scope > [data-day-match]')?.remove();
+  if(evening)youBox.insertAdjacentHTML('beforeend',evening);
+  youBox.dataset.evening=evening;
+ }
+ youBox.hidden=!personal&&!evening;
  const open=whyBox.open;whyBox.innerHTML=`<summary>${esc(t('why'))}</summary><ul>${v.why.map(([k,val])=>`<li><span>${esc(k)}</span><strong>${esc(val)}</strong></li>`).join('')}</ul>`;whyBox.open=open;
 }
 // «Сьогодні збіглось?» — лише ввечері (з 18:00) для сьогоднішнього дня, один дотик, лише на цьому пристрої.
