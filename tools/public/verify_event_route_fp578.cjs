@@ -75,7 +75,7 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
    const card='#nrRoute-today .sr-p0-sky-preview ';
    return {scroll:scrollY,font:getComputedStyle(document.documentElement).fontSize,language:window.NRLocale.language,
     edge:document.querySelector('#mobileNav').getBoundingClientRect().top,now:box(card+'[data-planet-now]'),event:box(card+'[data-p0-next-sky]'),
-    graph:box(card+'svg'),receipt:box('#nrRoute-today .sr-p0-source [data-hourly-source]')};
+    graph:box(card+'svg'),source:box('#nrRoute-today .sr-p0-source'),receipt:box('#nrRoute-today .sr-p0-source [data-hourly-source]')};
   });
   assert.equal(bounds.scroll,0);assert.equal(bounds.language,lang);assert.equal(bounds.font,16*scale+'px');
   for(const button of [current,next]){
@@ -97,6 +97,9 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
    const r=bounds[k];
    assert(r.left>=0&&r.right<=width+1&&r.top>=0&&r.bottom<=bounds.edge&&r.width>0&&r.height>0,JSON.stringify({k,bounds}));
   }
+  const sourceClearance=bounds.edge-bounds.source.bottom;
+  assert(sourceClearance>=16&&bounds.edge-bounds.receipt.bottom>=16,
+   'reserve at least 16px between the whole NOAA receipt and navigation: '+JSON.stringify({entry,city,lang,width,scale,bounds}));
   for(const k of ['now','event'])assert(bounds[k].hit&&bounds[k].height>=44,'action not reachable '+k);
   for(const [a,b] of [['event','now'],['graph','now'],['receipt','now'],['event','graph'],['event','receipt'],['graph','receipt']]){
    const x=bounds[a],y=bounds[b];assert(x.bottom<=y.top+1||y.bottom<=x.top+1||x.right<=y.left+1||y.right<=x.left+1,'overlap: '+a+' / '+b);
@@ -119,7 +122,7 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
    const index=label.lastIndexOf(shownTime);
    assert(index>0&&/[\s·]/u.test(label.charAt(index-1)),name+' must separate the event title and local time: '+label);
   }
-  console.log('PASS cold actions '+[entry,city,lang,width+'x'+height,scale*100+'%',which,offered].join(' '));
+  console.log('PASS cold actions '+[entry,city,lang,width+'x'+height,scale*100+'%',which,offered,'NOAA clearance',sourceClearance+'px'].join(' '));
  }finally{await context.close();}
 }
 (async()=>{
@@ -127,7 +130,8 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
  const browser=await chromium.launch(),base='http://127.0.0.1:'+server.address().port;
  try{
   const coldCases=[['kyiv','uk',320,1,'now'],['kyiv','uk',320,2,'event'],['barcelona','fr',320,1,'event'],['barcelona','fr',320,2,'now'],
-   ['kyiv','en',320,2,'now'],['barcelona','es',320,2,'event'],['kyiv','uk',390,1,'event'],['barcelona','fr',390,1,'now']];
+   ['kyiv','en',320,2,'now'],['barcelona','es',320,2,'event'],['barcelona','es',320,1,'now'],
+   ['kyiv','uk',390,1,'event'],['barcelona','fr',390,1,'now'],['barcelona','fr',390,2,'event'],['kyiv','en',390,2,'now']];
   for(const args of coldCases)await verifyColdActions(browser,base,...args,'classic.html');
   for(const args of coldCases)await verifyColdActions(browser,base,...args);
   for(const [city,spec] of Object.entries(cities)){
