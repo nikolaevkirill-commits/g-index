@@ -910,8 +910,8 @@ async function checkFirstArchiveHandoff(browser,base){
     const body=JSON.stringify(fixture),sha=createHash('sha256').update(body).digest('hex');
     const bodyURL=url=>url.pathname.endsWith('/noaa/bodies/'+sha+'.json');
     const panel=p.locator('#nrRoute-today [data-hourly-noaa]');
-    for(const open of [false,true]){
-     if(open){
+    for(const scenario of ['closed','open','tap-on-return']){
+     if(scenario==='open'){
       await toggle.click();
       await panel.locator('li').first().waitFor();
      }
@@ -923,10 +923,15 @@ async function checkFirstArchiveHandoff(browser,base){
        p.evaluate(()=>{NRThreeDayForecast.archivedDayIntervals().catch(()=>{});})]);
       await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
       await refresh();
+      await p.evaluate(()=>{
+       window.resumedNoaaRead=NRThreeDayForecast.archivedDayIntervals().then(()=> 'verified',error=>error.message);
+      });
+      if(scenario==='tap-on-return')await toggle.click();
      }finally{releaseRead();}
+     assert.equal(await p.evaluate(()=>window.resumedNoaaRead),'stale');
      await expectState('stale');
      await context.unroute(receiptURL);
-     if(open){
+     if(scenario!=='closed'){
       assert.equal(await panel.locator('li').count(),0);
       await toggle.click();
      }
@@ -959,7 +964,7 @@ async function checkFirstArchiveHandoff(browser,base){
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
-  console.log('PASS overview hourly source: reuse on first tap, closed-panel HTTP 503, stale receipt with an earlier request in flight (open and closed), digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
+  console.log('PASS overview hourly source: reuse on first tap, closed-panel HTTP 503, stale receipt with an earlier request in flight (open, closed and tap on return), digest mismatch, empty and partial coverage, recovery in uk/en/es/fr; unchanged daily source label.');
   console.log('PASS hourly NOAA: 8 cold first-screen touch checks, Today and Forecast Day, fresh/stale, 320x741 and 390x844, verified receipt, no scroll before tap, corruption and resume');
   if(process.env.NR3D_LIVE==='1'){
    const t=await setup(browser,base,{mode:'live'});
