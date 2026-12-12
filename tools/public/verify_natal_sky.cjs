@@ -109,6 +109,10 @@ try{await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.ht
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-natal-form]'),null,{timeout:60000});
  await p.evaluate(()=>document.querySelector('#nrRoute-today .nr-dv-you-form').open=true);
  const birthZone=p.locator('#nrRoute-today [data-natal-form] input[name=tz]');
+ assert.equal(await birthZone.getAttribute('placeholder'),null,'examples must stay outside editable text');
+ const zoneExample=p.locator('#nrRoute-today [data-zone-example]');
+ assert.equal(await zoneExample.innerText(),lang==='uk'?'Приклад: Europe/Kyiv':'Example: Europe/Kyiv');
+ assert.equal(await birthZone.getAttribute('aria-describedby'),await zoneExample.getAttribute('id'));
  assert.equal(await birthZone.inputValue(),'','the device time zone must never stand in for the birthplace');
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-09-30');
  await p.click('#nrRoute-today [data-natal-form] button[type=submit]');

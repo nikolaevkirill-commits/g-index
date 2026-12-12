@@ -922,7 +922,7 @@ async function checkFirstArchiveHandoff(browser,base){
      let releaseRead;
      const readGate=new Promise(resolve=>{releaseRead=resolve;});
      try{
-      await context.route(bodyURL,async route=>{await readGate;await route.fallback();},{times:1});
+      await context.route(bodyURL,async route=>{await readGate;await route.fallback().catch(()=>{});},{times:1});
       await Promise.all([p.waitForRequest(request=>bodyURL(new URL(request.url()))),
        p.evaluate(()=>{NRThreeDayForecast.archivedDayIntervals().catch(()=>{});})]);
       await context.route(receiptURL,r=>r.fulfill({json:{url:NOAA,body:'bodies/'+sha+'.json',sha256:sha,retrieved_at:new Date(at-9*3600e3).toISOString()}}));
@@ -931,6 +931,8 @@ async function checkFirstArchiveHandoff(browser,base){
        window.resumedNoaaRead=NRThreeDayForecast.archivedDayIntervals().then(()=> 'verified',error=>error.message);
       });
       if(scenario==='tap-on-return')await toggle.click();
+      // fp583: the return cancels the held read, so the current receipt is read without waiting for it.
+      assert.equal(await p.evaluate(()=>Promise.race([window.resumedNoaaRead,new Promise(resolve=>setTimeout(()=>resolve('waited for the held read'),5000))])),'stale');
      }finally{releaseRead();}
      assert.equal(await p.evaluate(()=>window.resumedNoaaRead),'stale');
      await expectState('stale');

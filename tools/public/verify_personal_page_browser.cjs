@@ -21,6 +21,8 @@ const type=f=>f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'tex
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null));
    // A viewing city must never fill the birth zone on an anonymous profile.
    ok(assert.equal(await p.inputValue('#birth-zone'),''));
+   ok(assert.equal(await p.locator('#birth-zone').getAttribute('placeholder'),null));
+   ok(assert.equal(await p.locator('#birth-zone-example').innerText(),'Приклад: Europe/Kyiv'));
    ok(assert.equal(await p.inputValue('#birth-mode'),'unknown'));
    await p.fill('#birth-date','1990-09-30');await p.click('#calculate');
    await p.waitForFunction(()=>window.PersonalDaylinePreview?.getModel()?.birth.status==='incomplete');

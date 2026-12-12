@@ -55,6 +55,16 @@
  }
 
  let pending=null, reading=null, lastAttempt=-Infinity, problem=false, restored=false, skewed=false;
+ function anySignal(signals){
+  const list=signals.filter(Boolean);
+  if(typeof AbortSignal.any==='function')return AbortSignal.any(list);
+  const controller=new AbortController();
+  for(const signal of list){
+   if(signal.aborted){controller.abort(signal.reason);break;}
+   signal.addEventListener('abort',()=>controller.abort(signal.reason),{once:true});
+  }
+  return controller.signal;
+ }
  async function request(url,signal,priority='auto'){
   const response=await fetch(url,{cache:'no-store',credentials:'omit',signal,priority});
   if(!response.ok)throw Error('NOAA HTTP '+response.status);
@@ -118,15 +128,18 @@
    await archiveRequest.promise.catch(()=>{});
   }
   if(!archiveRequest){
-   const promise=readArchive().finally(()=>{archiveRequest=null;});
-   archiveRequest={generation:archiveGeneration,promise};
+   const abort=new AbortController();
+   const promise=readArchive(abort.signal).finally(()=>{archiveRequest=null;});
+   archiveRequest={generation:archiveGeneration,promise,abort};
   }
   return archiveRequest.promise;
  }
- async function readArchive(){
+ async function readArchive(cancel){
   const path='consumer_cloud/noaa/';
   // Keep these two foreground transfers ahead of cold offline-shell downloads.
-  const get=url=>request(path+url,AbortSignal.timeout(20000),'high');
+  // A return to the page cancels a read from before it (fp583), so the new read
+  // does not wait up to 2 x 20 s for a transfer that was suspended in the background.
+  const get=url=>request(path+url,anySignal([AbortSignal.timeout(20000),cancel]),'high');
   const receipt=await (await get('receipts/cloud.json')).json();
   if(receipt?.url!==NOAA||!/^[a-f0-9]{64}$/.test(receipt?.sha256)||receipt.body!=='bodies/'+receipt.sha256+'.json')throw Error('Invalid NOAA receipt');
   const bytes=await (await get(receipt.body)).arrayBuffer();
@@ -224,6 +237,7 @@
  function renewArchiveOnReturn(event){
   if(document.hidden||(event.type==='pageshow'&&!event.persisted))return;
   archiveGeneration++;
+  archiveRequest?.abort.abort(new DOMException('Superseded by a return to the page','AbortError'));
   prefetchedHourly=null;
   receivedHourly=null;
  }
