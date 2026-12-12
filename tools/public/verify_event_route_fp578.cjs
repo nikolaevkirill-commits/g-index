@@ -78,6 +78,21 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
     graph:box(card+'svg'),receipt:box('#nrRoute-today .sr-p0-source [data-hourly-source]')};
   });
   assert.equal(bounds.scroll,0);assert.equal(bounds.language,lang);assert.equal(bounds.font,16*scale+'px');
+  for(const button of [current,next]){
+   const runs=await button.evaluate(el=>{
+    const bounds=el.getBoundingClientRect(),walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),runs=[];
+    while(walker.nextNode()){
+     const node=walker.currentNode;if(!node.data.trim())continue;
+     const range=document.createRange();range.selectNodeContents(node);
+     for(const r of range.getClientRects()){
+      if(r.width<1||r.height<1)continue;
+      runs.push({size:parseFloat(getComputedStyle(node.parentElement).fontSize),fits:r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1});
+     }
+    }
+    return runs;
+   });
+   assert(runs.length&&runs.every(r=>r.size===15*scale&&r.fits),'every visible label, wrapped line and time must scale and fit: '+JSON.stringify(runs));
+  }
   for(const k of ['now','event','graph','receipt']){
    const r=bounds[k];
    assert(r.left>=0&&r.right<=width+1&&r.top>=0&&r.bottom<=bounds.edge&&r.width>0&&r.height>0,JSON.stringify({k,bounds}));
