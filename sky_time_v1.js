@@ -296,6 +296,19 @@ function positionFirstSky(hero,large){
  firstSky.toggleAttribute('data-large-text',large);
  window.SRCloudCover?.layout?.(firstSky.querySelector("[data-sky-cloud]"));
  if(large)firstSky.dataset.compactReason=textIsLarge()?'text':'height';else delete firstSky.dataset.compactReason;
+ if(!hero.parentElement.hasAttribute('data-app-today')){
+  let parts=['[data-day-verdict]','.nr-o-verdict',firstSky,'.sr-p0-source'];
+  if(large)parts=['.sr-p0-source',firstSky,'[data-day-verdict]','.nr-o-verdict'];
+  else if(matchMedia('(max-width:360px)').matches)parts=['.nr-o-verdict',firstSky,'.sr-p0-source','[data-day-verdict]'];
+  let previous;
+  for(const part of ['[data-reference-title]','[data-p0-date]',...parts,'[data-p0-feed-state]','[data-today-forecast]','[data-day-why]','[data-day-you]']){
+   const node=typeof part==='string'?hero.querySelector(':scope > '+part):part;
+   if(!node)continue;
+   if(previous&&previous.nextElementSibling!==node)previous.after(node);
+   previous=node;
+  }
+  return;
+ }
  // Narrow large-text grid shows the receipt before the sky preview. Keep Tab and reading order the same.
  const receipt=large&&narrowLargeText?.matches?hero.querySelector(':scope > [data-p0-source]'):null;
  const anchor=receipt||hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
