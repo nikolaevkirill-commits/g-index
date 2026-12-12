@@ -154,11 +154,12 @@ try{await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.ht
  assert.deepEqual([unknown.info.sign,unknown.info.nak,unknown.info.items.map(item=>item.more),unknown.tara,unknown.warnings],[null,null,['muhurta'],'ambiguous',2]);
  for(const v of [noOffset,gap])assert.deepEqual([v.info.invalid,v.tara,v.warnings],[true,'unavailable',1]);
  // The real Today renderer must keep the weather scene out of the closed details after profile changes.
- const scene=p.locator('#nrRoute-today [data-space-scene=today]');
- await scene.waitFor({state:'attached',timeout:10000});
  await p.evaluate(()=>window.NRConsumerOverview.update());
- assert.ok(await scene.evaluate(el=>el.parentElement.matches('[data-overview=today]')&&!el.closest('details')),
-  entry+' '+lang+': overview redraw moved the space weather scene into closed details');
+ await p.waitForFunction(()=>{
+  const scene=document.querySelector('#nrRoute-today [data-space-scene=today]');
+  return !!scene?.parentElement?.matches('[data-overview=today]')&&!scene.closest('details')&&
+   scene.getClientRects().length>0&&getComputedStyle(scene).visibility==='visible';
+ },null,{timeout:10000});
  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('personalData_0')||'null'));assert.equal(saved?.date,'1990-06-15');assert.equal(saved?.utcOff,4); // Kyiv 15.06.1990 = UTC+4 (Moscow summer time until 01.07.1990)
  assert.equal(errs.length,0,errs.join('|'));await c.close();}}
 finally{await b.close();srv.close()}
