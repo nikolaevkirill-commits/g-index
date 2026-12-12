@@ -25,15 +25,60 @@
  };
  const lang=()=>Math.max(0,['uk','en','es','fr'].indexOf(root.NRLocale?.language||'uk'));
  const t=(k,v={})=>copy[k][lang()].replace(/\{(\w+)\}/g,(_,x)=>v[x]??'');
- const record=()=>{try{return JSON.parse(root.localStorage.getItem(KEY));}catch(_){return null;}};
+ let memoryOnly;
+ const record=()=>{if(memoryOnly!==undefined)return memoryOnly;try{return JSON.parse(root.localStorage.getItem(KEY));}catch(_){return null;}};
  const read=()=>{const saved=record();return saved?.status==='missed'?null:saved;};
- const save=value=>{
+ const mirror=value=>{
   try{
    if(value)root.localStorage.setItem(KEY,JSON.stringify(value));
    else root.localStorage.removeItem(KEY);
-   return true;
-  }catch(_){return false;}
+   memoryOnly=undefined;
+  }catch(_){memoryOnly=value;}
  };
+ // IndexedDB serializes read/write transactions on this store across all tabs. A
+ // localStorage read followed by setItem does not provide a compare-and-set operation.
+ let opening;
+ function database(){
+  if(!opening)opening=new Promise((resolve,reject)=>{
+   const request=root.indexedDB.open('sr-event-reminders',1);
+   request.onupgradeneeded=()=>request.result.createObjectStore('reminders');
+   request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();opening=null;};resolve(db);};
+   request.onerror=()=>reject(request.error);
+  }).catch(error=>{opening=null;throw error;});
+  return opening;
+ }
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ function transaction(db,mode,readCurrent){
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('reminders',mode),store=tx.objectStore('reminders'),request=store.get(KEY);
+   let result;
+   request.onsuccess=()=>{result=readCurrent(request.result,store);};
+   tx.oncomplete=()=>resolve(result);
+   tx.onabort=()=>reject(tx.error||new Error('Reminder transaction aborted'));
+  });
+ }
+ // Read the latest committed value while the read lock is held. A late callback
+ // must not restore an older mirror. Undefined means a pre-upgrade localStorage slot.
+ async function refreshMirror(){
+  const db=await database();
+  await transaction(db,'readonly',value=>{
+   if(value!==undefined&&!same(record(),value))mirror(value);
+  });
+ }
+ async function change(expected,next){
+  try{
+   const db=await database();
+   const applied=await transaction(db,'readwrite',(value,store)=>{
+    const current=value===undefined?record():value;
+    if(!same(current,expected))return false;
+    store.put(next,KEY);
+    return true;
+   });
+   await refreshMirror();
+   if(!applied)say(t('changed'));
+   return applied;
+  }catch(_){say(t('storage'));return false;}
+ }
  const clock=(ms,zone)=>new Intl.DateTimeFormat(root.NRLocale?.locale||'uk-UA',{timeZone:zone||'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(ms);
  const androidKey='sr_android_reminders_enabled_v1';
  const publicAndroid=root.location.origin==='https://nikolaevkirill-commits.github.io'&&
@@ -86,9 +131,9 @@
   query.set(MOMENT,new Date(at).toISOString());
   return './?'+query+'#panch';
  }
- function markMissed(saved){
-  if(read()?.token!==saved.token)return;
-  if(!save({status:'missed',at:saved.at,zone:saved.zone}))lastStatus=t('storage');
+ async function markMissed(saved){
+  await change(saved,{status:'missed',at:saved.at,zone:saved.zone});
+  paint();
  }
  function arm(){
   root.clearTimeout(timer);timer=0;
@@ -96,7 +141,7 @@
   if(!saved||!Number.isFinite(saved.at)||typeof saved.token!=='string')return;
   const wait=saved.at-LEAD-Date.now();
   if(wait < -LATE){markMissed(saved);return;}
-  if(wait>MAX){save(null);return;}
+  if(wait>MAX){void change(saved,null);return;}
   if(root.Notification?.permission==='granted')timer=root.setTimeout(()=>fire(saved),Math.max(0,wait));
  }
  async function fire(saved){
@@ -111,7 +156,7 @@
    const registration=await root.navigator.serviceWorker?.getRegistration?.();
    if(read()?.token!==saved.token)return;
    if(Date.now()>saved.at-LEAD+LATE||root.Notification?.permission!=='granted'){markMissed(saved);paint();return;}
-   if(!save(null)){say(t('storage'));return;}
+   if(!await change(saved,null))return;
    if(registration)await registration.showNotification(t('title'),options);
    else {
     const notification=new root.Notification(t('title'),options);
@@ -120,17 +165,21 @@
    say(t('shown'));
   }catch(_){
    if(read()?.token===saved.token)markMissed(saved);
-   else if(!record())save({status:'missed',at:saved.at,zone:saved.zone});
+   else if(!record())await change(null,{status:'missed',at:saved.at,zone:saved.zone});
    say(t('denied'));
   }
   paint();
  }
  function say(text){permissionReview=null;lastStatus=text;paint();}
  function samePlace(a,b){return a?.lat===b?.lat&&a?.lon===b?.lon&&a?.zone===b?.zone;}
- async function toggle(){
-  const saved=read(), selected=state;
+ let displayed=null;
+ async function toggle(event){
+  const intent=event.currentTarget.reminderIntent||displayed;
+  event.currentTarget.reminderIntent=null;
+  if(!intent||intent.at!==state?.at){say(t('changed'));return;}
+  const expected=intent.record,saved=expected?.status==='missed'?null:expected,selected=state;
   if(saved&&selected&&saved.at===selected.at){
-   if(!save(null)){say(t('storage'));return;}
+   if(!await change(expected,null))return;
    arm();say(t('cancelled'));paint();return;
   }
   if(!('Notification' in root)){say(t('unsupported'));return;}
@@ -148,7 +197,7 @@
   const last=root.SRLastSkyEvent;
   const label=last&&Date.parse(last.at)===current.at&&samePlace(last.loc,current.loc)?last.label+' · '+clock(current.at,current.zone):t('generic',{t:clock(current.at,current.zone)});
   const next={at:current.at,zone:current.zone,label,token:root.crypto.randomUUID()};
-  if(!save(next)){say(t('storage'));return;}
+  if(!await change(expected,next))return;
   arm();say(t('armed',{t:clock(current.at-LEAD,current.zone)}));paint();
  }
  function paint(){
@@ -178,6 +227,7 @@
   }
   if(status.textContent!==message)status.textContent=message;
   if(button.hidden)return;
+  displayed={record:saved,at:state.at};
   const target=clock(mine?state.at:state.at-LEAD,state.zone);
   button.textContent=mine?t('cancel',{t:target}):pending?
    t('replace',{t:target,old:clock(pending.at-LEAD,pending.zone)}):t('set',{t:target});
@@ -189,6 +239,11 @@
   if(host?.isConnected&&host.previousElementSibling===controls)return host;
   host=document.createElement('div');host.dataset.eventReminder='';host.hidden=true;
   const button=document.createElement('button');button.type='button';button.onclick=toggle;
+  // Keep the intent shown when the gesture starts, even if a storage event
+  // repaints the button between pointerdown/keydown and click.
+  button.onpointerdown=()=>{button.reminderIntent=displayed;};
+  button.onpointercancel=button.onblur=()=>{button.reminderIntent=null;};
+  button.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')button.reminderIntent=displayed;};
   const status=document.createElement('small');status.dataset.reminderStatus='';status.setAttribute('role','status');
   host.append(button,status);
   if(androidEnabled()){
@@ -219,7 +274,8 @@
   paint();
  });
  root.addEventListener('storage',event=>{if(event.key===KEY||event.key===null){arm();paint();}});
- const resume=()=>{prepareControls();restoreMoment();arm();paint();};
+ const refreshCommitted=()=>refreshMirror().then(()=>{arm();paint();}).catch(()=>{});
+ const resume=()=>{prepareControls();restoreMoment();arm();paint();refreshCommitted();};
  root.addEventListener('pageshow',resume);
  root.addEventListener('hashchange',restoreMoment);
  document.addEventListener('DOMContentLoaded',resume,{once:true});
@@ -228,5 +284,6 @@
  if(new URL(root.location.href).searchParams.get('androidReminderHelp')==='1')lastStatus=t('androidRequired');
  restoreMoment();
  arm();
+ refreshCommitted();
  root.SREventReminder=Object.freeze({pending:read});
 })(window);

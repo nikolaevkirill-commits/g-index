@@ -270,7 +270,12 @@ function brightestPlanet(observer,date){
   .filter(planet=>planet.mag<=1.5).sort((a,b)=>a.mag-b.mag)[0]?.body;
 }
 function eventLabel(event){return event.planet?t(event.kind).replace('{p}',t(event.planet)):t(event.kind);}
-function targetBody(event){return event.planet||(/^(sun|evNoon)/.test(event.kind)?'Sun':/^moon/.test(event.kind)?'Moon':'');}
+function targetBody(event){
+ if(event.planet)return event.planet;
+ if(['sunriseEvent','sunsetEvent','evNoon'].includes(event.kind))return 'Sun';
+ if(['moonriseEvent','moonsetEvent','tithiEvent','nakshatraEvent'].includes(event.kind))return 'Moon';
+ return '';
+}
 function enterSky(button){
  const at=button.dataset.at;
  if(!at&&!button.hasAttribute('data-time-open'))return;
@@ -353,7 +358,7 @@ function renderFirstSky(s,orbit,x,y){
   firstSky.className='sr-p0-sky-preview';
   firstSky.dataset.placement='after-hero';
   firstSky.setAttribute('translate','no');
-  firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg><div data-sky-cloud hidden></div>';
+  firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span> <time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg><div data-sky-cloud hidden></div>';
   skyTextObserver?.disconnect();
   skyTextObserver?.observe(firstSky);
   const button=firstSky.querySelector('[data-p0-next-sky]');

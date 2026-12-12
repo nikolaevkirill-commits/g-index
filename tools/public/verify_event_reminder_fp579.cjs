@@ -108,8 +108,10 @@ async function grantWithoutWriting(page,staleReads){
     assert.equal(await button.innerText(),'Замінити нагадування о 15:56 на 16:26');
     assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),saved.at,'changing the sky moment does not replace a reminder');
     await button.click();
+    await p.waitForFunction(iso=>SREventReminder.pending()?.at===Date.parse(iso),later);
     assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),Date.parse(later));
     await button.click();
+    await p.waitForFunction(()=>SREventReminder.pending()===null);
     assert.equal(await p.evaluate(()=>localStorage.getItem('sr_event_reminder_v1')),null,'cancel removes the reminder');
     assert.match(await box.locator('[data-reminder-status]').innerText(),/скасовано/);
     assert.deepEqual(errors,[]);
@@ -141,6 +143,7 @@ async function grantWithoutWriting(page,staleReads){
     const moment='2026-11-16T15:34:56.789Z';
     await other.evaluate(instant=>SRSkyTime.selectMoment(instant),moment);
     await second.locator('button').click();
+    await other.waitForFunction(iso=>SREventReminder.pending()?.at===Date.parse(iso),moment);
     const saved=await other.evaluate(()=>SREventReminder.pending());
     assert.equal(saved?.at,Date.parse(moment));
     assert.ok(saved.token);
@@ -154,6 +157,7 @@ async function grantWithoutWriting(page,staleReads){
     assert.match(await button.innerText(),/^Замінити нагадування/);
     assert.match(await first.locator('[data-reminder-status]').innerText(),/^Нагадування змінилося/);
     await button.click();
+    await p.waitForFunction(()=>SREventReminder.pending()?.at===Date.parse('2026-11-16T14:11:10.851Z'));
     const replacement=await p.evaluate(()=>SREventReminder.pending());
     assert.equal(replacement.at,Date.parse('2026-11-16T14:11:10.851Z'));
     assert.notEqual(replacement.token,saved.token);
@@ -171,9 +175,67 @@ async function grantWithoutWriting(page,staleReads){
     assert.match(await box.locator('[data-reminder-status]').innerText(),/підтвердити нагадування о 15:56/);
     assert.equal(await p.evaluate(()=>SREventReminder.pending()),null);
     await button.click();
+    await p.waitForFunction(()=>SREventReminder.pending()?.at===Date.parse('2026-11-16T14:11:10.851Z'));
     assert.equal(await p.evaluate(()=>SREventReminder.pending()?.at),Date.parse('2026-11-16T14:11:10.851Z'));
     await button.click();
+    await p.waitForFunction(()=>SREventReminder.pending()===null);
     assert.equal(await p.evaluate(()=>SREventReminder.pending()),null);
+   }finally{await context.close();}
+  }
+  {
+   const {p,context}=await open(browser,base);
+   try{
+    const first=await openSky(p),other=await context.newPage();
+    await other.clock.install({time:new Date(at)});
+    await other.goto(base+'/index.html?channel=play#today',{waitUntil:'load'});
+    const second=await openSky(other),later='2026-11-16T15:34:56.789Z';
+    await other.evaluate(instant=>SRSkyTime.selectMoment(instant),later);
+    const buttons=[first.locator('button'),second.locator('button')],pages=[p,other];
+    for(const b of buttons)assert.match(await b.innerText(),/^Нагадати за 15 хв/);
+    // Queue both granted clicks before either transaction can publish its result.
+    // The existing code without a transaction also runs: it would accept both.
+    await p.evaluate(()=>new Promise((resolve,reject)=>{
+     const request=indexedDB.open('sr-event-reminders',1);
+     request.onupgradeneeded=()=>request.result.createObjectStore('reminders');
+     request.onerror=()=>reject(request.error);
+     request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction('reminders','readwrite'),store=tx.objectStore('reminders');
+      let hold=true;
+      window.releaseReminderWrites=()=>{hold=false;};
+      tx.oncomplete=()=>db.close();
+      tx.onabort=()=>{db.close();reject(tx.error);};
+      function read(){store.get('probe').onsuccess=()=>{resolve();if(hold)read();};}
+      read();
+     };
+    }));
+    try{
+     await Promise.all(buttons.map(button=>button.dispatchEvent('pointerdown')));
+     await Promise.all(buttons.map(button=>button.dispatchEvent('click')));
+    }finally{await p.evaluate(()=>window.releaseReminderWrites());}
+    const statuses=await Promise.all(pages.map(page=>page.waitForFunction(()=>{
+     const text=document.querySelector('[data-reminder-status]')?.textContent;
+     return /^Нагадування (о |змінилося)/.test(text)&&text;
+    }).then(handle=>handle.jsonValue())));
+    const losers=statuses.map(s=>s.startsWith('Нагадування змінилося'));
+    assert.equal(losers.filter(Boolean).length,1,'one concurrent granted click must keep the first reminder and request explicit replacement');
+    const loser=losers.indexOf(true),winner=1-loser;
+    const times=[Date.parse('2026-11-16T14:11:10.851Z'),Date.parse(later)];
+    const saved=await pages[winner].evaluate(()=>SREventReminder.pending());
+    assert.equal(saved.at,times[winner]);
+    await pages[loser].waitForFunction(token=>SREventReminder.pending()?.token===token,saved.token);
+    assert.deepEqual(await pages[loser].evaluate(()=>SREventReminder.pending()),saved);
+    assert.match(await buttons[loser].innerText(),/^Замінити нагадування/);
+    await buttons[loser].click();
+    await pages[loser].waitForFunction(expected=>SREventReminder.pending()?.at===expected,times[loser]);
+    const replacement=await pages[loser].evaluate(()=>SREventReminder.pending());
+    assert.notEqual(replacement.token,saved.token);
+    await pages[winner].waitForFunction(token=>SREventReminder.pending()?.token===token,replacement.token);
+    // An interruption after the transactional commit can leave the old mirror absent.
+    await pages[loser].evaluate(()=>localStorage.removeItem('sr_event_reminder_v1'));
+    await pages[loser].reload({waitUntil:'load'});
+    await pages[loser].waitForFunction(token=>SREventReminder.pending()?.token===token,replacement.token);
+    assert.deepEqual(await pages[loser].evaluate(()=>SREventReminder.pending()),replacement);
+    console.log('PASS simultaneous granted reminders: one winner, same record in both tabs, explicit replacement, reload');
    }finally{await context.close();}
   }
   {
@@ -211,6 +273,7 @@ async function grantWithoutWriting(page,staleReads){
    const {p,context,errors}=await open(browser,base,{stored:{at:at+16*60000+2000,zone:'Europe/Kyiv',label:'earlier event',token:'test-late'}});
    try{
     await p.clock.fastForward(3*60000);
+    await p.waitForFunction(()=>SREventReminder.pending()===null);
     assert.equal(await p.evaluate(()=>window.__shown.length),0,'a suspended browser must not show an expired notification on wake');
     assert.equal(await p.evaluate(()=>SREventReminder.pending()),null,'expired reminder is no longer pending');
     await p.evaluate(()=>window.SRSkyTime.openMoment(new Date(Date.now()).toISOString()));

@@ -102,11 +102,23 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
    const x=bounds[a],y=bounds[b];assert(x.bottom<=y.top+1||y.bottom<=x.top+1||x.right<=y.left+1||y.right<=x.left+1,'overlap: '+a+' / '+b);
   }
   const button=which==='now'?current:next;
+  const shownTime=await next.locator('time').innerText();
+  const visible=await next.innerText(),accessible=await next.getAttribute('aria-label');
   const offered=await button.getAttribute('data-at');
   if(which==='now')assert.equal(Date.parse(offered),at);else assert(Date.parse(offered)>at);
   await button.tap();
   const skyTime=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
   await skyTime.waitFor();assert.equal(await skyTime.getAttribute('datetime'),offered);
+  const expectedBody=which==='now'?'Saturn':city==='barcelona'?'Moon':'Jupiter';
+  assert.equal(await p.evaluate(()=>SRLastSkyEvent.body),expectedBody,'selected event must carry its celestial body into Sky');
+  const guide=p.locator('#nrRoute-panch.active [data-look-body]');
+  await guide.first().waitFor();
+  const marked=guide.and(p.locator('[data-event-body]'));
+  assert.deepEqual(await marked.evaluateAll(rows=>rows.map(r=>r.dataset.lookBody)),[expectedBody],'Sky must mark the corresponding body');
+  for(const [name,label] of [['visible text',visible],['accessible name',accessible]]){
+   const index=label.lastIndexOf(shownTime);
+   assert(index>0&&/[\s·]/u.test(label.charAt(index-1)),name+' must separate the event title and local time: '+label);
+  }
   console.log('PASS cold actions '+[entry,city,lang,width+'x'+height,scale*100+'%',which,offered].join(' '));
  }finally{await context.close();}
 }
@@ -133,6 +145,14 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
     for(const minutes of [38,41,51]){
      cases.push({name:'independent opening at 22:'+minutes+', Saturn is already up',clock:Date.UTC(2026,10,28,20,minutes),
       expected:Date.parse('2026-11-28T21:21:18.295Z'),label:'Юпітер досягає висоти 10°',body:'Jupiter',already:'Saturn'});
+    }
+    for(const [name,iso,label] of [
+     ['new lunar day','2026-11-16T22:50:08.168Z','Новий місячний день'],
+     ['moonrise','2026-11-17T11:07:18.666Z','Схід Місяця'],
+     ['moonset','2026-11-16T20:10:12.898Z','Захід Місяця'],
+    ]){
+     const expected=Date.parse(iso);
+     cases.push({name,clock:expected-20000,expected,label,body:'Moon'});
     }
    }
    for(const test of cases){
@@ -194,6 +214,10 @@ async function verifyColdActions(browser,base,city,lang,width,scale,which,entry=
       Math.abs(window.scrollY-y)<=2,returnScroll,{timeout:10000}).catch(async error=>{
        throw Error(test.name+': Back expected scroll '+returnScroll+', got '+await p.evaluate(()=>window.scrollY)+'; '+error.message);
       });
+     if(city==='kyiv'&&test.clock===daylight){
+      assert(await p.evaluate(at=>SRSkyTime.selectMoment(at),'2026-11-16T12:34:00Z'));
+      assert.equal(await nextEvent.getAttribute('data-body'),'','manual time selection must not invent an event body');
+     }
      assert.deepEqual(errors,[]);
      console.log('PASS fp578 '+city+': '+test.name+', '+offered+', local '+localClock.format(Date.parse(offered))+' and Back');
     }finally{await context.close();}
