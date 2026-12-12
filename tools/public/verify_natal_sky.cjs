@@ -78,6 +78,13 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  await p.evaluate(()=>{sessionStorage.setItem('nofixture','1');localStorage.removeItem('personalData_0')});await p.reload({waitUntil:'commit',timeout:120000});
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-natal-form]'),null,{timeout:60000});
  await p.evaluate(()=>document.querySelector('#nrRoute-today .nr-dv-you-form').open=true);
+ const birthZone=p.locator('#nrRoute-today [data-natal-form] input[name=tz]');
+ assert.equal(await birthZone.inputValue(),'','the device time zone must never stand in for the birthplace');
+ await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-09-30');
+ await p.click('#nrRoute-today [data-natal-form] button[type=submit]');
+ assert.match(await p.locator('#nrRoute-today [data-date-moon]').innerText(),lang==='uk'?/Козоріг \/ Водолій/:/Capricorn \/ Aquarius/);
+ assert.ok(await birthZone.evaluate(el=>el.validity.valueMissing),'date alone must not create a zoned profile');
+ assert.equal(await p.locator('#nrRoute-today [data-day-you] [data-signal]').count(),0);
  await p.fill('#nrRoute-today [data-natal-form] input[name=date]','1990-06-15');await p.fill('#nrRoute-today [data-natal-form] input[name=time]','14:20');await p.fill('#nrRoute-today [data-natal-form] input[name=tz]','Europe/Kyiv');
  await p.click('#nrRoute-today [data-natal-form] button[type=submit]');
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you li'),null,{timeout:10000});

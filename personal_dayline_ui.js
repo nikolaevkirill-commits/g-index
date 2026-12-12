@@ -32,7 +32,7 @@
  function openBirth(){const setup=$('#setup'),panel=$('#birth-panel');setup.open=true;if(panel)panel.open=true;setup.scrollIntoView({block:'start'});setTimeout(()=>$('#birth-date')?.focus(),50);}
  function generalNow(s){const box=element('div','signal general-now');box.dataset.tone='context';
   box.append(element('strong','signal-title','☾ Місяць у '+M.nakNames[s.moon.nak]+(s.moon.pada?' · пада '+s.moon.pada:'')),element('p','',tithiName(s.tithi)+' · місячний день '+s.tithi.inPaksha+' з 15'));
-  if(mode==='personal'&&!hasBirth()){const cta=element('button','birth-cta','Додати дату народження — побачити свій ритм →');cta.type='button';cta.onclick=openBirth;box.append(element('small','','Зараз показано небо для всіх. З датою народження з’явиться Тара — твій особистий місячний ритм.'),cta);}
+  if(mode==='personal'&&!hasBirth()){const cta=element('button','birth-cta','Уточнити дані народження →');cta.type='button';cta.onclick=openBirth;box.append(element('small','','Зараз показано небо для всіх. Для розрахунку Тари потрібні дата й часовий пояс місця народження.'),cta);}
   return box;}
  function scoped(){return ['study','talk','travel'].includes(activity);}
  function options(){return {direction:$('#travel-direction').value};}
@@ -295,7 +295,8 @@
   catch{$('#remember-status').textContent='Не вдалося видалити збережені дані в цьому браузері.';return;}
   $('#remember-birth').checked=false;
   $('#forget-birth').hidden=true;
-  for(const key of BIRTH_FIELDS)if(key!=='mode'&&key!=='zone')$('#birth-'+key).value='';
+  for(const key of BIRTH_FIELDS)if(key!=='mode')$('#birth-'+key).value='';
+  $('#birth-mode').value='unknown';$('#birth-mode').onchange();
   $('#remember-status').textContent='Дані народження забуто на цьому пристрої.';
   calculate();
  };

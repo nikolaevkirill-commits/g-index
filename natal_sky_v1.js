@@ -41,6 +41,8 @@ const T={
  addBtn:['Додати дату народження','Add birth date','Añadir fecha de nacimiento','Ajouter la date de naissance'],
  date:['Дата народження','Birth date','Fecha de nacimiento','Date de naissance'],time:['Час (необов’язково)','Time (optional)','Hora (opcional)','Heure (facultatif)'],
  zone:['Часовий пояс місця народження','Time zone of birthplace','Zona horaria del lugar de nacimiento','Fuseau horaire du lieu de naissance'],
+ dateMoon:['Місяць за датою народження (Лахірі)','Birth Moon by date (Lahiri)','Luna natal por fecha (Lahiri)','Lune natale selon la date (Lahiri)'],
+ zoneHelp:['Укажіть часовий пояс місця народження. Якщо знаєте лише дату, персональні транзити залишаться невизначеними.','Enter the birth time zone. With only a date, personal transits remain undetermined.','Indica el huso horario del lugar de nacimiento. Con solo la fecha, los tránsitos personales quedan sin determinar.','Indiquez le fuseau horaire du lieu de naissance. Avec la seule date, les transits personnels restent indéterminés.'],
  save:['Зберегти на пристрої','Save on this device','Guardar en el dispositivo','Enregistrer sur l’appareil'],
  none:['Особливих транзитів від твого Місяця сьогодні немає.','No notable transits from your Moon today.','Hoy no hay tránsitos destacados desde tu Luna.','Pas de transit notable depuis votre Lune aujourd’hui.']
 };
@@ -251,7 +253,7 @@ const SIGNAL_CONTEXT={
 const MOON_SIGN_NOTE=['Знак, де був Місяць у мить народження. У Джйотіш від нього рахують особисті переходи — як від «точки відліку».','The sign the Moon was in at birth. In Jyotish personal transits are counted from it.','El signo de la Luna al nacer; en Jyotish los tránsitos personales se cuentan desde él.','Le signe de la Lune à la naissance ; en Jyotish, les transits personnels sont comptés depuis lui.'];
 function html(ds,sky){
  const r=lines(ds,sky);
- if(r.missing){return `<div class="nr-dv-you is-empty"><p>${esc(t('add'))}</p><details class="nr-dv-you-form"><summary>${esc(t('addBtn'))}</summary><form data-natal-form><label>${esc(t('date'))}<input type="date" name="date" required></label><label>${esc(t('time'))}<input type="time" name="time"></label><label>${esc(t('zone'))}<input type="text" name="tz" value="${esc(Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Kyiv')}" autocomplete="off"></label><button type="submit">${esc(t('save'))}</button></form></details></div>`}
+ if(r.missing){return `<div class="nr-dv-you is-empty"><p>${esc(t('add'))}</p><details class="nr-dv-you-form"><summary>${esc(t('addBtn'))}</summary><form data-natal-form><label>${esc(t('date'))}<input type="date" name="date" required></label><label>${esc(t('time'))}<input type="time" name="time"></label><label>${esc(t('zone'))}<input type="text" name="tz" placeholder="Europe/Kyiv" required autocomplete="off"></label><p>${esc(t('zoneHelp'))}</p><output data-date-moon aria-live="polite"></output><button type="submit">${esc(t('save'))}</button></form></details></div>`}
  if(r.invalid)return `<div class="nr-dv-you"><p><b>${esc(t('you'))}</b></p><p class="nr-dv-you-warn">${esc(t('invalid'))}</p></div>`;
  if(r.unavailable)return '';
  const sign=Z[ix()][r.sign];
@@ -271,6 +273,20 @@ function html(ds,sky){
 // Keep «Довгі періоди» open or closed across re-renders of the block.
 document.addEventListener('toggle',e=>{if(e.target?.matches?.('.nr-you-group-long details'))longOpen=e.target.open;},true);
 document.addEventListener('input',e=>{const f=e.target.closest?.('[data-natal-form]');if(f)f.elements.tz.setCustomValidity('');});
+// The three overlapping civil days cover every instant of the date from UTC+14 through UTC-12.
+document.addEventListener('input',e=>{
+ const field=e.target,f=field.closest?.('[data-natal-form]');
+ if(!f||!['date','tz'].includes(field.name))return;
+ const out=f.querySelector('[data-date-moon]');
+ if(!out)return;
+ out.textContent='';
+ const date=f.elements.date.value;
+ if(!date||f.elements.tz.value.trim()||!window.PersonalDayline)return;
+ const spans=[14,0,-12].map(offsetHours=>window.PersonalDayline.birthEvidence({date,offsetHours,mode:'unknown'}));
+ if(spans.some(span=>!span.rashiCandidates?.length))return;
+ const signs=[...new Set(spans.flatMap(span=>span.rashiCandidates))];
+ out.textContent=t('dateMoon')+' · '+signs.map(i=>Z[ix()][i]).join(' / ');
+});
 document.addEventListener('submit',e=>{
  const f=e.target.closest?.('[data-natal-form]');if(!f)return;e.preventDefault();
  const v=Object.fromEntries(new FormData(f));if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date||''))return;

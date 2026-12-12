@@ -19,6 +19,14 @@ const type=f=>f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'tex
    ok(assert.equal(blocks.length,8));ok(assert.ok(blocks.some(t=>/✦|☾/.test(t)),'block transitions shown'));
    await p.click('.birth-cta');await p.waitForTimeout(150);ok(assert.equal(await p.evaluate(()=>document.activeElement.id),'birth-date'));
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null));
+   // A viewing city must never fill the birth zone on an anonymous profile.
+   ok(assert.equal(await p.inputValue('#birth-zone'),''));
+   ok(assert.equal(await p.inputValue('#birth-mode'),'unknown'));
+   await p.fill('#birth-date','1990-09-30');await p.click('#calculate');
+   await p.waitForFunction(()=>window.PersonalDaylinePreview?.getModel()?.birth.status==='incomplete');
+   ok(assert.match(await p.locator('#birth-summary').textContent(),/Потрібен часовий пояс/));
+   ok(assert.deepEqual(await p.evaluate(()=>PersonalDaylinePreview.getModel().birth.candidates),[]));
+   await p.click('.birth-cta');await p.fill('#birth-zone','Europe/Kyiv');
    // 3. Submit without opt-in → still nothing stored; setup folds
    await p.fill('#birth-date','2004-05-16');await p.selectOption('#birth-mode','known');await p.fill('#birth-time','18:00');await p.click('#calculate');await p.waitForTimeout(1500);
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null,'no write without opt-in'));
@@ -28,11 +36,12 @@ const type=f=>f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'tex
    await p.evaluate(()=>{document.querySelector('#setup').open=true;document.querySelector('#birth-panel').open=true;});await p.check('#remember-birth');await p.click('#calculate');await p.waitForTimeout(1500);
    const saved=JSON.parse(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')));ok(assert.deepEqual(Object.keys(saved).sort(),['date','from','mode','time','to','zone']));
    await p.reload();await p.waitForSelector('#day-blocks button');await p.waitForTimeout(800);
-   ok(assert.equal(await p.inputValue('#birth-date'),'2004-05-16'));ok(assert.equal(await p.locator('.birth-cta').count(),0));
+   ok(assert.equal(await p.inputValue('#birth-zone'),'Europe/Kyiv'));ok(assert.equal(await p.inputValue('#birth-date'),'2004-05-16'));ok(assert.equal(await p.locator('.birth-cta').count(),0));
    ok(assert.match(await p.locator('#current-tara').innerText(),/Тара|тара/));
    // 5. Forget → key removed, CTA back
    await p.evaluate(()=>{document.querySelector('#setup').open=true;document.querySelector('#birth-panel').open=true;});await p.click('#forget-birth');await p.waitForTimeout(1200);
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null));ok(assert.equal(await p.locator('.birth-cta').count(),1));
+   ok(assert.equal(await p.inputValue('#birth-zone'),''));
    // Travel uses sampled changes and exposes the uncertainty at the selected moment.
    const boundaryNote=p.locator('#travel-boundary-note');
    ok(assert.equal(await boundaryNote.count(),1));
