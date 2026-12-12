@@ -19,7 +19,8 @@ const T={
  jup:['Юпітер у {h}-му знаку від натального Місяця','Jupiter in the {h} sign from your natal Moon','Júpiter en el signo {h} desde tu Luna natal','Jupiter dans le signe {h} depuis votre Lune natale'],
  chandrabala:['Місяць дня у {h}-му знаку від натального','The Moon of the day is in the {h} sign from your natal Moon','La Luna del día está en el signo {h} desde tu Luna natal','La Lune du jour est dans le {h} signe depuis votre Lune natale'],
  dasha:['Махадаша {m} до {d1}; антардаша {a} до {d2}','Mahadasha of {m} until {d1}; antardasha of {a} until {d2}','Mahadasha de {m} hasta {d1}; antardasha de {a} hasta {d2}','Mahadasha de {m} jusqu’au {d1} ; antardasha de {a} jusqu’au {d2}'],
- dashaShift:[' Година неточності в часі народження зсуває межі приблизно на {n}.',' One hour of error in the birth time shifts these dates by about {n}.',' Una hora de error en la hora de nacimiento desplaza estas fechas unos {n}.',' Une heure d’erreur sur l’heure de naissance décale ces dates d’environ {n}.'],
+ dashaShift:[' Якщо час народження змінити на годину в кожен бік, найбільший розрахований зсув цих дат становить близько {n}.',' Moving the birth time one hour earlier or later shifts these dates by up to about {n} across the two calculations.',' Al repetir el cálculo con una hora de adelanto y otra de retraso, el mayor cambio de estas fechas es de unos {n}.',' En recalculant avec une heure de naissance avancée puis retardée d’une heure, le plus grand écart entre ces dates et les dates initiales est d’environ {n}.'],
+ dashaChange:[' Якщо час народження змістити на годину, поточний період або підперіод може змінитися.',' Moving the birth time by one hour changes the active period or subperiod in at least one calculation.',' Al desplazar la hora de nacimiento una hora, el período o subperíodo activo cambia en al menos uno de los cálculos.',' Un décalage d’une heure de l’heure de naissance change la période ou la sous-période en cours dans au moins un des calculs.'],
  groupDay:['Сьогодні','Today','Hoy','Aujourd’hui'],
  groupLong:['Довгі періоди','Long periods','Periodos largos','Périodes longues'],
  sumCaution:['Обережність','Caution','Precaución','Prudence'],
@@ -143,10 +144,17 @@ function dasha(birthAt,at){
  let start=birthAt-f*DASHA_YEARS[first]*YEAR;
  for(let j=0;j<18;j++){const m=(first+j)%9,len=DASHA_YEARS[m]*YEAR;
   if(at<start+len){let s=start;for(let q=0;q<9;q++){const a=(m+q)%9,al=len*DASHA_YEARS[a]/120;if(at<s+al){
-   const lon2=Lc.moonLongitude(birthAt+3600e3),dlon=((lon2-lon)%360+360)%360;
-   return {maha:m,mahaEnd:start+len,antar:a,antarEnd:s+al,shiftDays:dlon/W*DASHA_YEARS[first]*365.25};}s+=al}}
+   return {maha:m,mahaEnd:start+len,antar:a,antarEnd:s+al};}s+=al}}
   start+=len}
  return null;
+}
+function dashaSensitivity(birthAt,at,current){
+ const alternatives=[dasha(birthAt-3600e3,at),dasha(birthAt+3600e3,at)];
+ if(alternatives.some(period=>!period))return '';
+ if(alternatives.some(period=>period.maha!==current.maha||period.antar!==current.antar))return t('dashaChange');
+ const shiftMs=Math.max(...alternatives.map(period=>Math.max(
+  Math.abs(period.mahaEnd-current.mahaEnd),Math.abs(period.antarEnd-current.antarEnd))));
+ return t('dashaShift').replace('{n}',days(Math.round(shiftMs/864e5)));
 }
 // Next sidereal sign change of a slow body: 2-day steps, then bisection to one hour.
 function nextSignChange(body,at,maxDays){const Lc=window.SkyRhythmLunar;if(!Lc?.bodyLongitude)return null;
@@ -215,9 +223,9 @@ function lines(ds,sky){
   const names=ix()===0?['Абхіджит','Раху калам','Ямаганда']:['Abhijit','Rahu kalam','Yamaganda'];
   const rows=[{name:names[0],x:w.abhijit,k:wed?'info':'good'},{name:names[1],x:w.rahu,k:'caution'},{name:names[2],x:w.yama,k:'caution'}].sort((a,b)=>a.x.start-b.x.start).map(r=>({name:r.name,span:span(r.x),k:r.k,now:inW(r.x)}));
   items.push({k:rows.some(r=>r.now&&r.k==='caution')?'caution':rows.some(r=>r.now&&r.k==='good')?'good':'info',body:'solar',symbol:'☀',more:'muhurta',group:'day',rows,text:wed?t('muhurtaWed').trim():''});}}
- if(n.nakCertain&&n.birthAt){const ds2=dasha(n.birthAt,m.at);if(ds2){
+ if(n.nakCertain&&Number.isFinite(n.birthAt)){const ds2=dasha(n.birthAt,m.at);if(ds2){
   const fmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{day:'numeric',month:'long',year:'numeric',timeZone:place().zone}),lord=DASHA_LORD[ix()];
-  items.push({k:'info',body:'lunar',symbol:'◷',more:'dasha',group:'long',text:t('dasha').replace('{m}',lord[ds2.maha]).replace('{d1}',fmt.format(ds2.mahaEnd)).replace('{a}',lord[ds2.antar]).replace('{d2}',fmt.format(ds2.antarEnd)).replace(/\.?$/,'.')+t('dashaShift').replace('{n}',days(Math.max(1,Math.round(ds2.shiftDays))))});}}
+  items.push({k:'info',body:'lunar',symbol:'◷',more:'dasha',group:'long',text:t('dasha').replace('{m}',lord[ds2.maha]).replace('{d1}',fmt.format(ds2.mahaEnd)).replace('{a}',lord[ds2.antar]).replace('{d2}',fmt.format(ds2.antarEnd)).replace(/\.?$/,'.')+dashaSensitivity(n.birthAt,m.at,ds2)});}}
  return {missing:false,items,snapshot,...n};
 }
 // FP569l (owner: «розписати, і не тільки червоне чи зелене, а й знак»): plain «що це означає» for each line,

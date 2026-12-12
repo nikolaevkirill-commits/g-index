@@ -19,8 +19,38 @@ const current={Moon:{sign:signAt('Moon'),nakshatra:lunar.at(+NOW).nakshatra-1},S
 const NATAL_SIGN=10,NATAL_NAK=24,TARA=['Janma','Sampat','Vipat','Kshema','Pratyak','Sadhana','Naidhana','Mitra','Atimitra'];
 const TARA_UK=['Джанма','Сампат','Віпат','Кшема','Пратьяк','Садхана','Найдхана','Мітра','Атімітра'];
 const fixture={name:'',date:'1990-06-15',time:'14:20',utcOff:4,tz:'Europe/Kyiv',profile:'general'};
+// Use a synthetic, constant lunar speed to cross mansion boundaries deterministically.
+async function verifyDashaSensitivity(browser){
+ const page=await browser.newPage();
+ try{
+  await page.addScriptTag({path:path.join(root,'natal_sky_v1.js')});
+  const results=await page.evaluate(()=>{
+   const day=86400000,hour=3600000,width=360/27,birth=Date.UTC(2000,0,1,12);
+   let longitude,known=true;
+   window.NRLocale={language:'en',locale:'en-GB'};
+   window.SRSkyTime={place:()=>({zone:'UTC',city:'Test'})};
+   window.NRStorage={get:()=>JSON.stringify({date:'2000-01-01',tz:'UTC',time:known?'12:00':''})};
+   window.PersonalDayline={birthEvidence:({mode})=>({mode,candidates:[0],rashiCandidates:[],intervals:[{start:birth}]})};
+   window.SkyRhythmLunar={moonLongitude:ms=>((longitude+0.5*(ms-birth)/hour)%360+360)%360};
+   function text(lon,ageDays){
+    longitude=lon;
+    const date=new Date(birth+ageDays*day).toISOString().slice(0,10);
+    const daily=[{date,grahas:{Moon:{nakshatra:0}}}];
+    return NRNatalSky.lines(date,{daily}).items.find(item=>item.more==='dasha')?.text??null;
+   }
+   const texts=[text(width-0.1,185),text(2*width+0.1,4200),text(359.9,3200),text(30,90),text(width-0.1,1095)];
+   known=false;
+   return [...texts,text(30,90)];
+  });
+  // Each expected shift compares the same period end, for birth one hour earlier and later.
+  // Forward crossing from Ketu to Venus: (0.1*7+0.4*20)/width*365.25 - 1/24 = 238.28 days.
+  for(const [i,days] of [238,236,233,82].entries())assert.match(results[i],new RegExp('\\b'+days+' days\\b'),'birth-hour sensitivity case '+i);
+  assert.match(results[4],/changes the active period/i);
+  assert.equal(results[5],null,'an unknown birth time cannot yield a dasha');
+ }finally{await page.close();}
+}
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();let checks=0;
-try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
+try{await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
  const c=await b.newContext({locale:lang==='uk'?'uk-UA':'en-GB',serviceWorkers:'block',hasTouch:true,viewport:{width:390,height:844},timezoneId:'Europe/Kyiv'});await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
  await c.addInitScript(f=>{if(!sessionStorage.getItem('nofixture'))localStorage.setItem('personalData_0',JSON.stringify(f))},fixture);
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.clock.setFixedTime(NOW);
