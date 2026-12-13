@@ -611,7 +611,12 @@ async function loadFutureKp(page=window.NRLifecycle.signal){
   const epoch=_futureKpEpoch;
   const pending=(async()=>{
     try{
-      const resp=await fetch('future_kp.json',{cache:'no-store',signal:page});
+      const read=new AbortController(),stop=()=>read.abort();
+      page.addEventListener('abort',stop,{once:true});
+      const timer=setTimeout(stop,8000);
+      let resp;
+      try{resp=await fetch('future_kp.json',{cache:'no-store',signal:read.signal});}
+      finally{clearTimeout(timer);page.removeEventListener('abort',stop);}
       if(!resp.ok)throw new Error('HTTP '+resp.status);
       const data=await resp.json();
       if(!data.kp||typeof data.kp!=='object'||Array.isArray(data.kp))throw new Error('Invalid future Kp map');
@@ -3241,27 +3246,30 @@ function _nasaEclipseCatalog(year){
     m.set('2026-08-12','total_solar');   // Total Solar Eclipse
     m.set('2026-08-28','partial_lunar'); // Partial Lunar Eclipse
   } else if(year===2027){
-    // NASA Eclipse Catalog 2027: 06 лют (кільцеподібне сонячне), 02 серп (повне сонячне), 26 груд (часткове місячне)
+    // Swiss Ephemeris 2.10, UTC date of greatest eclipse; matches the NASA five-millennium catalog.
     m.set('2027-02-06','annular');
+    m.set('2027-02-20','penumbral');
+    m.set('2027-07-18','penumbral');
     m.set('2027-08-02','total_solar');
-    m.set('2027-12-26','partial_lunar');
+    m.set('2027-08-17','penumbral');
   } else if(year===2028){
-    // NASA Eclipse Catalog 2028
+    m.set('2028-01-12','partial_lunar');
     m.set('2028-01-26','annular');
+    m.set('2028-07-06','partial_lunar');
     m.set('2028-07-22','total_solar');
-    m.set('2028-08-12','partial_lunar');
-    m.set('2028-12-05','partial_lunar');
+    m.set('2028-12-31','total_lunar');
   } else if(year===2029){
-    // NASA Eclipse Catalog 2029
     m.set('2029-01-14','partial_solar');
-    m.set('2029-06-12','annular');
-    m.set('2029-07-11','partial_lunar');
-    m.set('2029-12-05','annular');
+    m.set('2029-06-12','partial_solar');
+    m.set('2029-06-26','total_lunar');
+    m.set('2029-07-11','partial_solar');
+    m.set('2029-12-05','partial_solar');
+    m.set('2029-12-20','total_lunar');
   } else if(year===2030){
-    // NASA Eclipse Catalog 2030
     m.set('2030-06-01','annular');
     m.set('2030-06-15','partial_lunar');
-    m.set('2030-11-25','annular');
+    m.set('2030-11-25','total_solar');
+    m.set('2030-12-09','penumbral');
   }
   return m.size > 0 ? m : null;
 }
@@ -3273,10 +3281,10 @@ window.__testEclipseCatalog = function(){
     {year: 2024, expect: 'null', note: 'поза каталогом → null'},
     {year: 2025, expect: 6,      note: '6 затемнень'},
     {year: 2026, expect: 4,      note: '4 затемнення (17.02 annular, 03.03 total_lunar, 12.08 total_solar, 28.08 partial_lunar)'},
-    {year: 2027, expect: 3,      note: '3 затемнення'},
-    {year: 2028, expect: 4,      note: '4 затемнення'},
-    {year: 2029, expect: 4,      note: '4 затемнення'},
-    {year: 2030, expect: 3,      note: '3 затемнення'},
+    {year: 2027, expect: 5,      note: '5 затемнень (3 пенумбральні)'},
+    {year: 2028, expect: 5,      note: '5 затемнень'},
+    {year: 2029, expect: 6,      note: '6 затемнень'},
+    {year: 2030, expect: 4,      note: '4 затемнення'},
     {year: 2031, expect: 'null', note: 'поза каталогом → null'}
   ];
   const results = [];
