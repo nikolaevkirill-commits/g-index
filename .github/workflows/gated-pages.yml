@@ -20,7 +20,8 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: pages-release
+  # Diagnostic branches must not replace a pending production run.
+  group: ${{ github.ref == 'refs/heads/deploy' && 'pages-release' || format('pages-audit-{0}', github.ref) }}
   cancel-in-progress: false
 jobs:
   checks:
