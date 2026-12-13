@@ -94,6 +94,24 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  assert.ok(await scene.evaluate(el=>el.parentElement.matches('[data-overview=today]')&&!el.closest('details')),
   entry+' '+lang+': overview redraw moved the space weather scene into closed details');
  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('personalData_0')||'null'));assert.equal(saved?.date,'1990-06-15');assert.equal(saved?.utcOff,4); // Kyiv 15.06.1990 = UTC+4 (Moscow summer time until 01.07.1990)
+ if(entry==='index.html'&&lang==='uk'){
+  await p.locator('#nrRoute-today a[href^="natal.html"]').first().click();
+  assert.equal(new URL(p.url()).searchParams.get('channel'),'play');
+  assert.equal(await p.locator('#city').inputValue(),'');
+  assert.equal(await p.locator('#zone').inputValue(),'');
+  await p.locator('#date').fill(fixture.date);
+  await p.locator('#calculate').click();
+  await p.locator('#result h2').waitFor();
+  assert.equal(await p.locator('#result ol').count(),0,'date alone must not create houses');
+  await p.locator('#time').fill(fixture.time);
+  await p.locator('#city').selectOption('kyiv');
+  await p.locator('#calculate').click();
+  assert.equal(await p.locator('#result li').count(),12);
+  assert.equal(await p.locator('#result dt').count(),10);
+  const moonText=await p.locator('#result .row').filter({has:p.getByText('Місяць',{exact:true})}).innerText();
+  assert(moonText.includes('Водолій')&&moonText.includes('Накшатра 25'));
+  console.log('PASS chart entry, blank birthplace, date-only limits and ten calculated positions');
+ }
  assert.equal(errs.length,0,errs.join('|'));await c.close();}}
 finally{await b.close();srv.close()}
 console.log('PASS for-you transits: '+checks+' date checks (2 entries × uk/en); Tara, Chandrashtama, Sade Sati, Jupiter; local form saves and shows');})().catch(e=>{console.error(e.message);process.exit(1)});

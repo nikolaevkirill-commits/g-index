@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Натальна карта · SkyRhythm</title>
+  <link rel="stylesheet" href="natal.css">
+  <script defer src="astronomy-engine-2.1.19.min.js"></script>
+  <script defer src="lunar_core_v1.js?v=fp572-lunar-display"></script>
+  <script defer src="personal_dayline_model.js?v=fp572-natal"></script>
+  <script defer src="personal_dayline_election.js"></script>
+  <script defer src="natal.js"></script>
+  <script defer src="natalform.js"></script>
+</head>
+<body><main>
+  <a href="./#today" id="back">← Сьогодні</a>
+  <h1 id="title">Натальна карта</h1>
+  <p id="intro">Уведіть дату народження. Для домів потрібні також місце та місцевий час народження.</p>
+  <form id="birth" autocomplete="off">
+    <label><span id="dateLabel">Дата народження</span><input id="date" type="date" min="1900-01-01" max="2100-12-31" required></label>
+    <label><span id="timeLabel">Місцевий час, якщо відомий</span><input id="time" type="time"></label>
+    <label><span id="cityLabel">Місце народження</span><select id="city"></select></label>
+    <fieldset id="custom" hidden><legend id="customLabel">Власне місце</legend>
+      <label><span id="zoneLabel">Часовий пояс</span><input id="zone" placeholder="Europe/Kyiv" spellcheck="false" autocapitalize="none"></label>
+      <label><span id="latLabel">Широта</span><input id="lat" type="number" min="-90" max="90" step="any"></label>
+      <label><span id="lonLabel">Довгота</span><input id="lon" type="number" min="-180" max="180" step="any"></label>
+    </fieldset>
+    <button type="submit" id="calculate">Побудувати карту</button>
+  </form>
+  <p id="privacy">Застосунок обчислює карту на вашому пристрої.</p>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="result" aria-labelledby="title"></section>
+</main></body></html>
