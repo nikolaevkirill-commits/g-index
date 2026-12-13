@@ -16,7 +16,7 @@ const globalEclipses = {
   penumbral: ['2027-02-20','2027-07-18','2027-08-17','2030-12-09']
 };
 async function verifyEclipseCatalog(page, entry) {
-  const facts = await page.evaluate(() => {
+  const facts = await page.evaluate(async () => {
     const events = [];
     for(let y=2027;y<=2030;y++) events.push(..._nasaEclipseCatalog(y));
     const modelRows = [];
@@ -27,15 +27,35 @@ async function verifyEclipseCatalog(page, entry) {
       const model = computeMiFromEclipses(date);
       return [next.ds, model.Mi, model.mTip.includes('історична позначка')];
     });
-    return {events, historical, modelRows:modelRows.sort(), physical2025: Array.from(_nasaEclipseCatalog(2025).keys()).sort()};
+    const futureInputs = [];
+    for(let year=2027;year<=2030;year++){
+      await ensureEclipsesForYear(year);
+      futureInputs.push(...eclipsesByYear.get(year));
+    }
+    const probes = ['2027-12-26','2027-02-20','2028-12-31','2029-01-01','2030-11-25'].map(ds=>{
+      const date = new Date(ds+'T12:00:00Z');
+      return computeMiFromEclipses(date).Mi;
+    });
+    return {events, historical, futureInputs, probes, modelRows:modelRows.sort(), physical2025: Array.from(_nasaEclipseCatalog(2025).keys()).sort()};
   });
   const expected = Object.entries(globalEclipses).flatMap(([type,days])=>days.map(day=>[day,type]));
   assert.deepEqual(facts.events.sort(), expected.sort(), entry+' global dates and types');
+  assert.deepEqual(facts.futureInputs.sort(), expected, entry+' calendar calculation consumes the physical catalog from 2027');
+  assert.deepEqual(facts.probes,[0,-1,-4,-3,-4],entry+' phantom date, penumbral, New Year window and total solar event');
   assert.deepEqual(facts.physical2025,['2025-03-14','2025-03-29','2025-09-07','2025-09-21']);
   // Frozen serialized date/type rows for the entire ee3784d calculation horizon.
   const digest = require('node:crypto').createHash('sha256').update(JSON.stringify(facts.modelRows)).digest('hex');
   assert.equal(digest,'b7db29496bcf0142fece49927b2da7ac16b0d1e490e6481a78a000e5711f304c',entry+' legacy eclipse calculation inputs');
   assert.deepEqual(facts.historical,[['2025-03-14',-2,true],['2025-09-21',-4,true]]);
+  for(const [day,description] of [['2027-12-26','Затемнення немає'],['2027-02-20','Напівтіньове місячне затемнення'],['2031-01-01','Немає даних каталогу']]){
+    await page.clock.setFixedTime(new Date(day+'T12:00:00Z'));
+    const rows = await page.evaluate(()=>{
+      renderProvenance();
+      return Array.from(document.querySelectorAll('#provenanceContent .prov-row'),row=>row.textContent);
+    });
+    assert.ok(rows.some(row=>row.includes('Затемнення на Землі') && row.includes(description) && row.includes(day+' UTC · NASA')),entry+' physical provenance '+day);
+    assert.ok(rows.some(row=>row.includes('Затемнення у формулі (Mᵢ)')),entry+' formula component has its own source');
+  }
   const labels = {
     uk:['Напівтіньове місячне затемнення','20 лютого','Видимість у вашому місті'],
     en:['Penumbral lunar eclipse','February','Visibility in your city'],
@@ -53,6 +73,7 @@ async function verifyEclipseCatalog(page, entry) {
     },lang);
     assert.ok(shown.main.includes(name) && shown.main.includes(month),entry+' '+lang+' type and date');
     assert.ok(shown.note.includes('UTC') && shown.note.includes(scope),entry+' '+lang+' global visibility');
+    assert.ok(!shown.note.includes('Mᵢ'),entry+' physical event is independent of formula inputs');
     assert.equal(shown.source,'https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html');
   }
 }

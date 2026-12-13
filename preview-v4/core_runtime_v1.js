@@ -3219,7 +3219,7 @@ async function indexIcsEventsForYears(years){
 // ----------------------------- Затемнення (Mᵢ) ------------------------------
 // v87.22: NASA-каталог — Map<year, Map<dateStr, type>>, має пріоритет над scrape.
 // Pre-seed для 2025–2030; scrape активується лише для років поза цим каталогом.
-// Legacy calculation markers, preserved for 2025–2030. Display uses the physical catalogue below.
+// Archived inputs retained for reproducing the old model, including its original projections.
 function modelEclipseCatalog(year){
   const m = new Map();
   if(year===2025){
@@ -3297,6 +3297,12 @@ function _nasaEclipseCatalog(year){
   return m.size > 0 ? m : null;
 }
 
+// Keep the original 2025–26 inputs for historical comparisons. From 2027 the
+// comparison uses confirmed global events. Neither table overrides the published formula feed.
+function calculationEclipseCatalog(year){
+  return year < 2027 ? modelEclipseCatalog(year) : _nasaEclipseCatalog(year);
+}
+
 // v87.25: console test helper — перевірка NASA-каталогу для бистрої діагностики.
 // Запуск з адресної стрічки: javascript:void(__testEclipseCatalog())
 window.__testEclipseCatalog = function(){
@@ -3345,7 +3351,7 @@ window.__debugG = function(input, kpOverride){
   try {
     const y = d.getUTCFullYear();
     if(!eclipsesByYear.has(y)){
-      const nasa = modelEclipseCatalog(y);
+      const nasa = calculationEclipseCatalog(y);
       if(nasa) eclipsesByYear.set(y, nasa);
     }
   } catch(e){ globalThis.NRDiagnostics?.record('catch.79','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
@@ -3417,7 +3423,7 @@ async function ensureEclipsesForYear(year){
 
   // v87.22: NASA-каталог має пріоритет над scrape (scrape "отруював" Map значеннями 'unknown',
   // що давало -3 замість правильних -4/-2/-1 за типом. Див. HANDOFF v87.22).
-  const nasa = modelEclipseCatalog(year);
+  const nasa = calculationEclipseCatalog(year);
   if(nasa){
     eclipsesByYear.set(year, nasa);
     return;
@@ -3458,7 +3464,7 @@ function computeMiFromEclipses(dateUTC){
   // Include adjacent years so the +/-3-day window survives New Year.
   const set = new Map();
   for(const year of [y-1,y,y+1]){
-    const catalog = eclipsesByYear.get(year);
+    const catalog = eclipsesByYear.get(year) || calculationEclipseCatalog(year);
     if(catalog instanceof Map) for(const [day,type] of catalog) set.set(day,type);
     else if(catalog) for(const day of catalog) set.set(day,'unknown');
   }
@@ -3577,7 +3583,6 @@ function nearestCatalogEclipse(dateUTC){
   for(let y=base.getUTCFullYear()-1; y<=base.getUTCFullYear()+4; y++){
     const cat = _nasaEclipseCatalog(y);
     if(!cat) continue;
-    if(!eclipsesByYear.has(y)) eclipsesByYear.set(y, modelEclipseCatalog(y));
     for(const [ds,type] of cat.entries()){
       const d = new Date(`${ds}T00:00:00Z`);
       if(isFinite(d.getTime())) events.push({date:d, ds, type});
@@ -3653,14 +3658,12 @@ function renderAstronomyEvents(dateUTC){
     const countdown = new Intl.RelativeTimeFormat(locale,{numeric:'auto'}).format(days,'day');
     const dateLabel = eclipse.date.toLocaleDateString(locale,{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'});
     eclipseMain.textContent = `🌘 ${ECLIPSE_LABELS[eclipse.type][langIndex]} · ${dateLabel} · ${countdown}`;
-    const mi = computeMiFromEclipses(when);
-    const model = ['Календарна складова','Calendar component','Componente del calendario','Composante du calendrier'][langIndex];
     const nasa = document.createElement('a');
     nasa.href = eclipse.type.includes('solar') || eclipse.type === 'annular'
       ? 'https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html'
       : 'https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html';
     nasa.textContent = 'NASA ↗'; nasa.target = '_blank'; nasa.rel = 'noopener';
-    eclipseSub.replaceChildren(`${model} Mᵢ = ${mi.Mi}. ${ECLIPSE_SCOPE[langIndex]} `,nasa);
+    eclipseSub.replaceChildren(ECLIPSE_SCOPE[langIndex]+' ',nasa);
   }else{
     eclipseMain.textContent = ['У каталозі немає наступної підтвердженої події','No further confirmed event in the catalog','El catálogo no contiene más eventos confirmados','Le catalogue ne contient pas d’autre événement confirmé'][langIndex];
     eclipseSub.textContent = '';
@@ -14001,6 +14004,12 @@ function renderProvenance(){
   const _gRawOutsideOperationalScale = isFinite(_gNow) && Math.abs(_gNow) > 3;
   const _gOperational = isFinite(_gNow) ? Math.max(-3, Math.min(3, _gNow)) : NaN;
 
+  const utcDay = fmtDate(_now);
+  const physicalCatalog = _nasaEclipseCatalog(_now.getUTCFullYear());
+  const eclipseType = physicalCatalog?.get(utcDay);
+  const eclipseDescription = eclipseType ? ECLIPSE_LABELS[eclipseType][0]
+    : physicalCatalog ? 'Затемнення немає' : 'Немає даних каталогу';
+
   // Cache state
   // v88.9.33-fp214 FIX (аудит-раунд-4): freshnessBadge може показувати "DEGRADED"
   // (задокументовано в його ж title/tooltip: "NOAA-фід не оновлювався понад 3г
@@ -14044,6 +14053,7 @@ function renderProvenance(){
       <div class="prov-col">
         <div style="font-size:10px;color:var(--alt);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px">${(typeof t === 'function' ? t('provenanceInputs') : 'Inputs')}</div>
         ${_row('Час перерахунку (UTC)', _now.toISOString().slice(0,16) + 'Z')}
+        ${_row('Затемнення на Землі', eclipseDescription, utcDay + ' UTC · NASA')}
         ${_row('Kp', isFinite(_kpVal) ? _kpVal.toFixed(2) : '—', _kpSrc)}
         ${_row('Sn (Wolf)', _snVal != null ? _snVal + _snProv : '—', _snDate + ' · SILSO')}
         ${_row('Dst', _dstVal != null ? _dstVal + ' нТл' : '—', _dstTime + _dstProvLabel)}
@@ -14053,7 +14063,7 @@ function renderProvenance(){
         <div style="font-size:10px;color:var(--ok);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px">${(typeof t === 'function' ? t('provenanceComposite') : 'Composite G')}</div>
         ${_row('2 − Kp', _fmt(isFinite(_kpVal) ? kpDayTerm(_kpVal) : null, 2))}
         ${_row('Місяць', _fmt(_ai.Li, 1))}
-        ${_row('Затемнення', _fmt(_ai.Mi, 1))}
+        ${_row('Затемнення у формулі (Mᵢ)', _fmt(_ai.Mi, 1), 'компонент основної формули')}
         ${_row('Календарні позначки', _fmt(_ai.ei, 1), _ai.eTip ? String(_ai.eTip).split('\\n').slice(0,3).join('; ').slice(0,60) : '')}
         ${_row('ΣAᵢ (основна формула)', _fmt(_ai.Ai, 1))}
         ${(() => { try { const _L = computeAiLegacyHistorical(new Date(), _kpVal); const _g = (isFinite(_kpVal) && _L && Number.isFinite(_L.Ai)) ? kpDayTerm(_kpVal) + _L.Ai : null; return _row('Стара формула G', _fmt(_g, 2), 'лише історичне порівняння, не прогноз'); } catch(_e){ return ''; } })()}
