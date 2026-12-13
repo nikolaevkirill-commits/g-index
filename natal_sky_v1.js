@@ -5,6 +5,9 @@
 (()=>{'use strict';
 const I=['uk','en','es','fr'],L=()=>{const l=window.NRLocale?.language||'uk';return I.includes(l)?l:'en'},ix=()=>I.indexOf(L());
 const T={
+ dasha:['Махадаша {m} до {d1}; антардаша {a} до {d2}','Mahadasha of {m} until {d1}; antardasha of {a} until {d2}','Mahadasha de {m} hasta {d1}; antardasha de {a} hasta {d2}','Mahadasha de {m} jusqu’au {d1} ; antardasha de {a} jusqu’au {d2}'],
+ dashaShift:[' Якщо час народження змінити на годину в кожен бік, найбільший розрахований зсув цих дат становить близько {n}.',' Moving the birth time one hour earlier or later shifts these dates by up to about {n} across the two calculations.',' Al repetir el cálculo con una hora de adelanto y otra de retraso, el mayor cambio de estas fechas es de unos {n}.',' En recalculant avec une heure de naissance avancée puis retardée d’une heure, le plus grand écart entre ces dates et les dates initiales est d’environ {n}.'],
+ dashaChange:[' Якщо час народження змістити на годину, поточний період або підперіод може змінитися.',' Moving the birth time by one hour changes the active period or subperiod in at least one calculation.',' Al desplazar la hora de nacimiento una hora, el período o subperíodo activo cambia en al menos uno de los cálculos.',' Un décalage d’une heure de l’heure de naissance change la période ou la sous-période en cours dans au moins un des calculs.'],
  you:['Для тебе:','For you:','Para ti:','Pour vous :'],
  chandra:['Місяць у 8-му знаку від твого натального — традиційно день обережності','The Moon is in the 8th sign from your natal Moon — traditionally a day for caution','La Luna está en el 8.º signo desde tu Luna natal; tradicionalmente, día de cautela','La Lune est dans le 8e signe depuis votre Lune natale — traditionnellement un jour de prudence'],
  tara:['Тара Бала','Tara Bala','Tara Bala','Tara Bala'],
@@ -69,7 +72,8 @@ function natal(d){
  const value=e.candidates.length?{
   sign:e.rashiCandidates.length===1?e.rashiCandidates[0]:null,
   nak:e.candidates.length===1?e.candidates[0]:null,
-  certain:e.rashiCandidates.length===1,nakCertain:e.candidates.length===1
+  certain:e.rashiCandidates.length===1,nakCertain:e.candidates.length===1,
+  birthAt:e.mode==='known'&&e.intervals?.length===1&&!e.instantAmbiguous?e.intervals[0].start:null
  }:null;
  lastBirth={key,value};return value;
 }
@@ -116,6 +120,27 @@ function grahasAt(at){
  try{const moon=L.bodyLongitude(at,'Moon'),sat=L.bodyLongitude(at,'Saturn'),jup=L.bodyLongitude(at,'Jupiter');
   return {Moon:{sign:Math.floor(moon/30)%12,nakshatra:L.at(at).nakshatra-1},Saturn:{sign:Math.floor(sat/30)%12},Jupiter:{sign:Math.floor(jup/30)%12}};}catch{return null}
 }
+// Vimshottari dasha from the natal Moon (Lahiri, the same lunar_core as every other screen). Year = 365.25 days.
+const DASHA_YEARS=[7,20,6,10,7,18,16,19,17],DASHA_LORD=[['Кету','Венери','Сонця','Місяця','Марса','Раху','Юпітера','Сатурна','Меркурія'],['Ketu','Venus','the Sun','the Moon','Mars','Rahu','Jupiter','Saturn','Mercury'],['Ketu','Venus','el Sol','la Luna','Marte','Rahu','Júpiter','Saturno','Mercurio'],['Ketu','Vénus','le Soleil','la Lune','Mars','Rahu','Jupiter','Saturne','Mercure']];
+function days(n){const f={uk:{one:'добу',few:'доби',many:'діб',other:'доби'},en:{one:'day',other:'days'},es:{one:'día',other:'días'},fr:{one:'jour',other:'jours'}}[L()];return n+' '+(f[new Intl.PluralRules(L()).select(n)]||f.other);}
+function dasha(birthAt,at){
+ const Lc=window.SkyRhythmLunar;if(!Number.isFinite(birthAt)||!Lc?.moonLongitude||!(at>=birthAt))return null;
+ const YEAR=365.25*864e5,W=360/27,lon=Lc.moonLongitude(birthAt),k=Math.floor(lon/W)%27,f=(lon-k*W)/W,first=k%9;
+ let start=birthAt-f*DASHA_YEARS[first]*YEAR;
+ for(let j=0;j<18;j++){const m=(first+j)%9,len=DASHA_YEARS[m]*YEAR;
+  if(at<start+len){let s=start;for(let q=0;q<9;q++){const a=(m+q)%9,al=len*DASHA_YEARS[a]/120;if(at<s+al){
+   return {maha:m,mahaEnd:start+len,antar:a,antarEnd:s+al};}s+=al}}
+  start+=len}
+ return null;
+}
+function dashaSensitivity(birthAt,at,current){
+ const alternatives=[dasha(birthAt-3600e3,at),dasha(birthAt+3600e3,at)];
+ if(alternatives.some(period=>!period))return '';
+ if(alternatives.some(period=>period.maha!==current.maha||period.antar!==current.antar))return t('dashaChange');
+ const shiftMs=Math.max(...alternatives.map(period=>Math.max(
+  Math.abs(period.mahaEnd-current.mahaEnd),Math.abs(period.antarEnd-current.antarEnd))));
+ return t('dashaShift').replace('{n}',days(Math.round(shiftMs/864e5)));
+}
 function lines(ds,sky){
  const d=slot();if(!d)return {missing:true};
  const n=natal(d);if(!n)return {invalid:true};
@@ -147,11 +172,15 @@ function lines(ds,sky){
   else if([4,8].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'dhaiya',text:t('dhaiya').replace('{h}',ord(hs))});
   const hj=house(n.sign,g.Jupiter.sign);items.push({k:[2,5,7,9,11].includes(hj)?'good':'info',body:'jupiter',symbol:'♃',more:'jup',text:t('jup').replace('{h}',ord(hj))+([2,5,7,9,11].includes(hj)?t('jup_good'):t('jup_info'))});
  }
+ if(n.nakCertain&&Number.isFinite(n.birthAt)){const ds2=dasha(n.birthAt,m.at);if(ds2){
+  const fmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{day:'numeric',month:'long',year:'numeric',timeZone:place().zone}),lord=DASHA_LORD[ix()];
+  items.push({k:'info',body:'lunar',symbol:'◷',more:'dasha',group:'long',text:t('dasha').replace('{m}',lord[ds2.maha]).replace('{d1}',fmt.format(ds2.mahaEnd)).replace('{a}',lord[ds2.antar]).replace('{d2}',fmt.format(ds2.antarEnd)).replace(/\.?$/,'.')+dashaSensitivity(n.birthAt,m.at,ds2)});}}
  return {missing:false,items,snapshot,...n};
 }
 // FP569l (owner: «розписати, і не тільки червоне чи зелене, а й знак»): plain «що це означає» for each line,
 // a shape next to the colour (▲ сприятливо · ▼ обережно · ● довідка) and a Moon-sign medallion.
 const MORE={
+ dasha:['Вімшоттарі даша — цикл на 120 років із 9 періодів: Кету 7, Венера 20, Сонце 6, Місяць 10, Марс 7, Раху 18, Юпітер 16, Сатурн 19, Меркурій 17 років. Перший період задає накшатра натального Місяця, а його залишок — частка накшатри, яку Місяць ще не пройшов у мить народження. Кожен період ділиться на ті самі 9 підперіодів (антардаш) пропорційно їхнім рокам. Рік — 365,25 доби, аянамша Лахірі.','Vimshottari dasha is a 120-year cycle of 9 periods: Ketu 7, Venus 20, Sun 6, Moon 10, Mars 7, Rahu 18, Jupiter 16, Saturn 19, Mercury 17 years. The nakshatra of the natal Moon sets the first period, and its remainder is the share of that nakshatra the Moon had not yet crossed at birth. Each period splits into the same 9 sub-periods (antardashas) in proportion to their years. A year is 365.25 days; Lahiri ayanamsha.','Vimshottari dasha es un ciclo de 120 años con 9 periodos: Ketu 7, Venus 20, Sol 6, Luna 10, Marte 7, Rahu 18, Júpiter 16, Saturno 19, Mercurio 17 años. La nakshatra de la Luna natal fija el primer periodo y su resto es la parte de esa nakshatra que la Luna aún no había recorrido al nacer. Cada periodo se divide en los mismos 9 subperiodos (antardashas) según sus años. Año de 365,25 días; ayanamsha Lahiri.','Le Vimshottari dasha est un cycle de 120 ans en 9 périodes : Ketu 7, Vénus 20, Soleil 6, Lune 10, Mars 7, Rahu 18, Jupiter 16, Saturne 19, Mercure 17 ans. La nakshatra de la Lune natale fixe la première période, et son reste est la part de cette nakshatra que la Lune n’avait pas encore parcourue à la naissance. Chaque période se divise en 9 sous-périodes (antardashas) proportionnelles à leurs années. Année de 365,25 jours ; ayanamsha Lahiri.'],
  chandra:['Чандраштама: приблизно раз на 27 днів Місяць 2–3 дні проходить 8-й знак від вашого натального Місяця. Традиція радить у ці дні не починати важливого й не сперечатися.','Chandrashtama: about once every 27 days the Moon spends 2–3 days in the 8th sign from your natal Moon. Tradition advises not to start important things.','Chandrashtama: cada ~27 días la Luna pasa 2–3 días en el 8.º signo desde tu Luna natal. La tradición aconseja no empezar cosas importantes.','Chandrashtama : environ tous les 27 jours, la Lune passe 2–3 jours dans le 8e signe depuis votre Lune natale. La tradition déconseille de commencer l’important.'],
  tara:['Тара Бала: «зірку дня» (накшатру, де зараз Місяць) рахують від вашої зірки народження. 9 видів ідуть по колу: Віпат, Пратьяк, Найдхана і сама Джанма — обережні, решта — сприятливі. Змінюється приблизно щодня.','Tara Bala: the day’s star (the Moon’s nakshatra) is counted from your birth star. Nine kinds repeat: Vipat, Pratyak, Naidhana and Janma itself are cautious, the rest favourable. Changes about daily.','Tara Bala: la estrella del día se cuenta desde tu estrella natal. Nueve tipos se repiten; Vipat, Pratyak, Naidhana y Janma son de cautela.','Tara Bala : l’étoile du jour est comptée depuis votre étoile natale. Neuf types se répètent ; Vipat, Pratyak, Naidhana et Janma appellent à la prudence.'],
  sade:['Саде Саті — близько 7,5 року, поки Сатурн проходить знак перед вашим натальним Місяцем, сам знак і знак після нього (3 фази по ~2,5 року). У традиції — час навантаження й перевірки на міцність, а не прогноз конкретних подій.','Sade Sati: about 7.5 years while Saturn passes the sign before your natal Moon, that sign and the next (three ~2.5-year phases). In the tradition a time of load and testing, not a forecast of events.','Sade Sati: unos 7,5 años mientras Saturno pasa por el signo anterior a tu Luna natal, ese signo y el siguiente. Época de carga, no una predicción de hechos.','Sade Sati : environ 7,5 ans pendant que Saturne traverse le signe précédant votre Lune natale, ce signe et le suivant. Période d’effort, pas une prédiction.'],
@@ -163,6 +192,7 @@ const NAK_UK=['Ашвіні','Бгарані','Кріттіка','Рогіні',
 const NAK_EN=['Ashwini','Bharani','Krittika','Rohini','Mrigashira','Ardra','Punarvasu','Pushya','Ashlesha','Magha','Purva Phalguni','Uttara Phalguni','Hasta','Chitra','Swati','Vishakha','Anuradha','Jyeshtha','Mula','Purva Ashadha','Uttara Ashadha','Shravana','Dhanishta','Shatabhisha','Purva Bhadrapada','Uttara Bhadrapada','Revati'];
 const NAK_LABEL=['Зірка народження (накшатра)','Birth star (nakshatra)','Estrella natal (nakshatra)','Étoile de naissance (nakshatra)'];
 const SIGNAL_TITLE={
+ dasha:['Вімшоттарі даша','Vimshottari dasha','Vimshottari dasha','Vimshottari dasha'],
  chandra:['Чандраштама','Chandrashtama','Chandrashtama','Chandrashtama'],
  tara:T.tara,
  sade:['Саде Саті','Sade Sati','Sade Sati','Sade Sati'],
@@ -203,7 +233,12 @@ function withBirthChart(ds,sky){
  const query=new URLSearchParams({lang:L()});
  if(new URLSearchParams(location.search).get('channel')==='play')query.set('channel','play');
  const label=['Натальна карта','Birth chart','Carta natal','Thème natal'][ix()];
- return html(ds,sky)+'<p><a href="natal.html?'+esc(query.toString())+'">'+esc(label)+'</a></p>';
+ const heading=['Персональний гороскоп','Personal horoscope','Horóscopo personal','Horoscope personnel'][ix()];
+ const intro=['Традиційне тлумачення джйотіш за вашим натальним Місяцем. Для особистих періодів потрібен час народження.',
+  'A traditional Jyotish reading based on your natal Moon. Birth time is needed for personal periods.',
+  'Interpretación tradicional de Jyotish basada en tu Luna natal. La hora de nacimiento es necesaria para los períodos personales.',
+  'Lecture traditionnelle du jyotish à partir de votre Lune natale. Les périodes personnelles nécessitent votre heure de naissance.'][ix()];
+ return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="natal.html?'+esc(query.toString())+'">'+esc(label)+'</a></p>'+html(ds,sky)+'</section>';
 }
 window.NRNatalSky={lines,html:withBirthChart,timelineTara};
 for(const e of ['nr:location','sr:place-changed'])window.addEventListener(e,()=>window.dispatchEvent(new Event('nr:natal-tick')));
