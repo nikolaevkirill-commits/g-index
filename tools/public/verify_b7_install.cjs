@@ -238,6 +238,8 @@ async function cachedFingerprints(page, oldVersion) {
           await offline.locator('#date').fill('1990-09-30');
           await offline.locator('#calculate').click();
           await offline.getByText('Козоріг · Водолій', { exact: true }).waitFor();
+        }
+        if (file === 'index.html') {
           const intervals=await offline.evaluate(()=>new Promise((resolve,reject)=>{
             const worker=new Worker(document.querySelector('script[src*="saturnperiods.js"]').src);
             worker.onmessage=({data})=>{worker.terminate();resolve(data);};
