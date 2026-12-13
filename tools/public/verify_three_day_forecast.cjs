@@ -111,8 +111,7 @@ async function holdShortcutLayout(button){
   const native=window.requestAnimationFrame;
   const pending=[];
   window.__shortcutFrames=pending;
-  // Only the shortcut's click may queue these nested frames. Dispatch them between
-  // a trusted touchStart and touchEnd to cover slow layout during an actual tap.
+  // Delay only frames queued by this shortcut so input can arrive before placement.
   el.addEventListener('click',()=>{
    window.requestAnimationFrame=first=>native.call(window,stamp=>{
     const restore=window.requestAnimationFrame;
@@ -123,7 +122,7 @@ async function holdShortcutLayout(button){
   el.addEventListener('click',()=>{window.requestAnimationFrame=native;},{once:true});
  });
 }
-async function checkDelayedCore(browser,base,place,lateLayout=false){
+async function checkDelayedCore(browser,base,place,input='tap'){
  let release;
  const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
  const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',delayedCore:gate,place});
@@ -160,7 +159,7 @@ async function checkDelayedCore(browser,base,place,lateLayout=false){
    'hourly shortcut moved when NOAA arrived: '+JSON.stringify(offsets));
   console.log('PASS hourly shortcut offset before and after NOAA ('+zone+'): '+offsets.join(' -> ')+' px');
   const shortcut=today.locator('[data-hourly-day-strip]');
-  if(lateLayout)await holdShortcutLayout(shortcut);
+  if(input!=='tap')await holdShortcutLayout(shortcut);
   await shortcut.click();
   const strip=p.locator('#nrRoute-forecast.active [data-day-three][data-strip-state=ready]');
   await strip.waitFor({timeout:15000});
@@ -197,7 +196,28 @@ async function checkDelayedCore(browser,base,place,lateLayout=false){
   }
   const target=rows[current+1].at;
   const button=strip.locator('[data-strip-sky][data-at="'+target+'"]');
-  if(lateLayout){
+  if(input==='keyboard'){
+   await p.waitForFunction(()=>window.__shortcutFrames?.length);
+   const previous=strip.locator('[data-strip-sky][data-at="'+rows[current].at+'"]');
+   await previous.focus();
+   await previous.evaluate(el=>{
+    el.addEventListener('keydown',e=>{el.dataset.trustedTab=String(e.isTrusted&&e.key==='Tab');},{once:true});
+   });
+   await p.keyboard.press('Tab');
+   assert.equal(await previous.getAttribute('data-trusted-tab'),'true','use a real Tab before placement');
+   const result=await button.evaluate(async el=>{
+    const focusedBefore=document.activeElement===el, y=window.scrollY, top=el.getBoundingClientRect().top;
+    const frames=window.__shortcutFrames.splice(0);
+    for(const run of frames)run();
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    return {frames:frames.length,focusedBefore,focusedAfter:document.activeElement===el,scrollShift:window.scrollY-y,rowShift:el.getBoundingClientRect().top-top};
+   });
+   assert(result.frames>0&&result.focusedBefore,'Tab must reach the next row while placement is still queued');
+   assert(result.focusedAfter,'deferred placement took focus from the keyboard-selected row');
+   assert.equal(result.scrollShift,0,'deferred placement scrolled after keyboard input');
+   assert.equal(result.rowShift,0,'keyboard-selected row moved during deferred placement');
+   await p.keyboard.press('Enter');
+  }else if(input==='held-touch'){
    await p.waitForFunction(()=>window.__shortcutFrames?.length);
    await button.scrollIntoViewIfNeeded();
    const box=await button.boundingBox(), point={x:box.x+box.width/2,y:box.y+box.height/2};
@@ -236,6 +256,7 @@ async function checkDelayedCore(browser,base,place,lateLayout=false){
   }
   assert.deepEqual(errors,[]);
   console.log('PASS delayed core: '+zone+', 9 historical rows, selected UTC '+target+' retained after load');
+  if(input!=='tap')console.log('PASS deferred placement: '+zone+' '+input);
  }finally{release();await context.close();}
 }
 async function checkDynamicTextScale(browser,base,lang){
@@ -745,9 +766,10 @@ async function checkDayBoundaryLabels(browser,base,lang){
    await checkFirstArchiveHandoff(browser,base);
    if(process.argv.includes('--handoff-only'))return;
   }
-  await checkDelayedCore(browser,base,null);
-  await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
-  await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()},true);
+  const barcelona={cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()};
+  for(const place of [null,barcelona]){
+   for(const input of ['tap','held-touch','keyboard'])await checkDelayedCore(browser,base,place,input);
+  }
   if(process.argv.includes('--delayed-core-only'))return;
   for(const lang of ['uk','en','es','fr'])await checkDayBoundaryLabels(browser,base,lang);
   for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en'],[390,'es'],[390,'fr']]){
