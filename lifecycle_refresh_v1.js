@@ -18,6 +18,7 @@ function install({todayKyivStr,runDataRefresh}){
       if(document.hidden || !navigator.onLine)return;
       const requested=pendingReason;pendingReason=null;
       lastRequest=Date.now();hiddenAt=null;visibleDay=todayKyivStr();
+      if(requested==='auto')window.fp469LoadConsumerForecast?.();
       runDataRefresh(requested);
     },Math.max(500,5000-(now-lastRequest)));
   }

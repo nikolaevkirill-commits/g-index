@@ -20,14 +20,15 @@ const server=http.createServer((q,r)=>{const n=decodeURIComponent(q.url.split('?
 const generated=Date.parse(Object.values(feed.days).find(d=>d.channels.source_formula.available).channels.source_formula.generated_at);
 const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(generated));
 const bad={date:'2099-12-31',score:4,source_sha256:'a'.repeat(64),source_page:1,decision_id:'bad'};
-async function open(b,port,{time,decisions,abortDecisions}){
+async function open(b,port,{time,decisions,abortDecisions,auto=false,readFeed=()=>feed}){
  const c=await b.newContext({serviceWorkers:'block',timezoneId:'Europe/Kyiv',locale:'uk-UA',viewport:{width:390,height:844}});
  await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
- await c.route('**/consumer_cloud/forecast.json*',r=>r.fulfill({json:feed}));
+ await c.route('**/consumer_cloud/forecast.json*',r=>r.fulfill({json:readFeed()}));
  await c.route('**/consumer_cloud/final_score_decisions.json*',r=>abortDecisions?r.abort():r.fulfill({json:decisions}));
  const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.clock.setFixedTime(new Date(time));
- await p.goto('http://127.0.0.1:'+port+'/classic.html?channel=play#today');
+ if(auto)await p.clock.install({time:new Date(time)});
+ else await p.clock.setFixedTime(new Date(time));
+ await p.goto('http://127.0.0.1:'+port+'/'+(auto?'index.html':'classic.html')+'?channel=play#today');
  await p.waitForFunction(()=>window.fp469LoadConsumerForecast&&window.fp434Go,null,{timeout:30000});
  await p.evaluate(()=>{window.__d=false;fp469LoadConsumerForecast().finally(()=>window.__d=true)});await p.waitForFunction(()=>window.__d===true);
  await p.evaluate(()=>fp434Go('today',false));await p.waitForTimeout(500);
@@ -70,6 +71,21 @@ const scoreFor=async(p,ds)=>{const r=await p.evaluate(ds=>{const x=window.fp469C
   assert.equal((await scoreFor(s.p,day)).state,'expert');
   assert.doesNotMatch(await text(s.p,'[data-overview="today"] [data-p0-sentence]'),/знижують оцінку|Знижують оцінку|Найбільші внески/);
   ok('stale formula drivers are not used to explain the current expert verdict');await s.c.close();
+  // A foreground auto-refresh must advance the trusted forecast in the open overview.
+  let published=feed;
+  s=await open(b,port,{time:noon,decisions:{...real,decisions:[]},auto:true,readFeed:()=>published});
+  assert.equal(await s.p.locator('#selInterval').inputValue(),'10');
+  assert.equal(await score(s.p,'today'),'−3');
+  const newer=structuredClone(feed),stamp=new Date(noon+60000).toISOString();
+  Object.assign(newer.days[day].channels.source_formula,{value:0,raw:0,generated_at:stamp,noaa_retrieved_at:stamp});
+  newer.generated_at=stamp;
+  published=newer;
+  await s.p.clock.fastForward(601000);
+  await s.p.waitForFunction(({day,stamp})=>
+   window.fp469ConsumerForDate({ds:day}).consumer.generated_at===stamp &&
+   document.querySelector('[data-overview="today"] .nr-o-score')?.innerText.trim()==='0',
+   {day,stamp},{timeout:15000});
+  ok('open overview adopts the next feed and renders its score on the auto timer');await s.c.close();
   console.log('PASS FP542 authority browser contract: '+n+' cases');
  }finally{await b.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
