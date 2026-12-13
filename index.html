@@ -5803,9 +5803,14 @@ function pwaDismiss() {
   if (bar) bar.style.display = 'none';
 }
 
-function pwaReload() {
+function pwaReload(canAutoReload) {
+  const automatic = typeof canAutoReload === 'function';
+  if (automatic && !canAutoReload()) return;
   if (_swReg && _swReg.waiting) {
-    const ticket = {worker:_swReg.waiting, sent:0};
+    const waiting = _swReg.waiting;
+    const previous = window.__nrUpdateTicket;
+    if (automatic && previous?.worker === waiting && (!previous.canAutoReload || previous.canAutoReload())) return;
+    const ticket = {worker:waiting, canAutoReload:automatic ? canAutoReload : null, sent:0};
     window.__nrUpdateTicket = ticket;
     window.__nrUpdateRequested = true;
     const bar = document.getElementById('pwaUpdateBar');
@@ -5823,10 +5828,10 @@ function pwaReload() {
       window.__nrFetchGate = true;
     }
     window.__nrHoldFetchUntil = Date.now() + 1500;
-    const waiting = _swReg.waiting;
     const controller = window.navigator?.serviceWorker?.controller;
     const coordinator = window.NRUpdateCoordinator;
-    const canSend = () => window.__nrUpdateTicket === ticket && _swReg?.waiting === waiting;
+    const canSend = () => window.__nrUpdateTicket === ticket && _swReg?.waiting === waiting
+      && (!automatic || canAutoReload());
 
     function requestActivation() {
       if (!canSend()) return;
@@ -7017,10 +7022,49 @@ if ('serviceWorker' in navigator) {
         if(window._DEBUG) console.log('[SW] Registered, scope:', reg.scope);
         // fp116: auto-check for SW updates every 5 minutes — ensures new deploys activate without manual cache clear
         setInterval(() => { try { const p = reg.update(); if(p && p.catch) p.catch(()=>{globalThis.NRDiagnostics?.record('promise.catch.1','recoverable');}); } catch(e){ window.NRDiagnostics?.record('legacy.catch.19','recoverable'); } }, 5 * 60 * 1000);
-        // fp116: force update check on visibility change (user returns to tab)
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) { try { const p = reg.update(); if(p && p.catch) p.catch(()=>{globalThis.NRDiagnostics?.record('promise.catch.2','recoverable');}); } catch(e){ window.NRDiagnostics?.record('legacy.catch.20','recoverable'); } }
-        }, { once: false });
+        // Only the Play overview can apply a shell update automatically on return.
+        // Feed refresh remains independent and can run while the existing page stays open.
+        let resume = null;
+        let shellChanged = false;
+        function cancelResume() { resume = null; }
+        function canApplyOnResume() {
+          if (!resume || document.hidden || !navigator.onLine || Date.now() >= resume.until) return false;
+          if (!document.getElementById('nrRoute-today')?.classList.contains('active')) return false;
+          if (document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return false;
+          return ![...document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"], #paywallOverlay')]
+            .some(dialog => dialog.getClientRects().length && getComputedStyle(dialog).visibility !== 'hidden');
+        }
+        function applyOnResume() {
+          if (!window.GINDEX_PLAY_CHANNEL || !canApplyOnResume()) return;
+          if (shellChanged && !reg.waiting) {
+            window.location.reload();
+            return;
+          }
+          if (reg.waiting) {
+            const currentResume = resume;
+            pwaReload(() => resume === currentResume && canApplyOnResume());
+          }
+        }
+        function checkOnReturn() {
+          if (document.hidden) {
+            cancelResume();
+            return;
+          }
+          if (window.GINDEX_PLAY_CHANNEL) {
+            resume = {until:Date.now() + 30000};
+            applyOnResume();
+          }
+          if (!reg.waiting && !reg.installing) {
+            reg.update().catch(() => window.NRDiagnostics?.record('sw.resume_check', 'recoverable'));
+          }
+        }
+        document.addEventListener('visibilitychange', checkOnReturn);
+        window.addEventListener('pageshow', event => { if (event.persisted) checkOnReturn(); });
+        if (window.GINDEX_PLAY_CHANNEL) {
+          document.addEventListener('pointerdown', cancelResume, true);
+          document.addEventListener('keydown', cancelResume, true);
+          window.addEventListener('pagehide', cancelResume);
+        }
 
         // SW_STALE_DATA: показати маркер "дані з кешу" в UI (аудит sw.js п.4)
         navigator.serviceWorker.addEventListener('message', event => {
@@ -7076,23 +7120,21 @@ if ('serviceWorker' in navigator) {
         });
 
         // Новий SW встановлюється — показати банер при переході в waiting
-        function checkWaiting(sw) {
-          if (!sw) return;
-          if (sw.state === 'installed' && navigator.serviceWorker.controller) {
-            const bar = document.getElementById('pwaUpdateBar');
-            if (bar) bar.style.display = 'flex';
-          }
-          sw.addEventListener('statechange', () => checkWaiting(sw));
-        }
-
-        if (reg.waiting) {
-          // SW вже чекає (сторінку перезавантажили між перевірками)
+        function showWaiting() {
+          if (!reg.waiting || !navigator.serviceWorker.controller) return;
           const bar = document.getElementById('pwaUpdateBar');
           if (bar) bar.style.display = 'flex';
+          applyOnResume();
         }
-        reg.addEventListener('updatefound', () => {
-          checkWaiting(reg.installing);
-        });
+
+        function watchInstallation() {
+          reg.installing?.addEventListener('statechange', event => {
+            if (event.target.state === 'installed') showWaiting();
+          });
+        }
+        showWaiting();
+        watchInstallation();
+        reg.addEventListener('updatefound', watchInstallation);
 
         // fp331: discover a new worker immediately, but keep activation manual.
         // This shows the visible update bar without a surprise reload/black screen.
@@ -7117,7 +7159,10 @@ if ('serviceWorker' in navigator) {
             return;
           }
           // A different tab may activate the worker. Keep this tab and its unsaved inputs intact.
-          if (!window.__nrUpdateRequested || window.__nrUpdateTicket?.worker !== navigator.serviceWorker.controller) {
+          const ticket = window.__nrUpdateTicket;
+          if (!window.__nrUpdateRequested || ticket?.worker !== navigator.serviceWorker.controller
+              || (ticket.canAutoReload && !ticket.canAutoReload())) {
+            shellChanged = true;
             const bar = document.getElementById('pwaUpdateBar');
             if (bar) { bar.style.display = 'flex'; const button = bar.querySelector('button'); if (button) button.disabled = false; }
             return;

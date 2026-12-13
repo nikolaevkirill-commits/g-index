@@ -101,6 +101,8 @@ jobs:
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_b7_install.cjs
       - if: steps.scope.outputs.mode != 'data'
+        run: node "tools/public/verify play return.cjs"
+      - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_sw_install_revalidate.cjs
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_offline_cache_budget.cjs
