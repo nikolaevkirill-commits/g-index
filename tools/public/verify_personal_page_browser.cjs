@@ -20,7 +20,11 @@ const type=f=>f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'tex
    await p.click('.birth-cta');await p.waitForTimeout(150);ok(assert.equal(await p.evaluate(()=>document.activeElement.id),'birth-date'));
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null));
    // 3. Submit without opt-in → still nothing stored; setup folds
-   await p.fill('#birth-date','1982-11-28');await p.selectOption('#birth-mode','known');await p.fill('#birth-time','06:40');await p.click('#calculate');await p.waitForTimeout(1500);
+   ok(assert.equal(await p.inputValue('#birth-zone'),''));
+   await p.fill('#birth-date','1982-11-28');await p.selectOption('#birth-mode','known');await p.fill('#birth-time','06:40');await p.click('#calculate');
+   await p.getByText('Укажіть часовий пояс місця народження.',{exact:true}).waitFor();
+   ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null));
+   await p.fill('#birth-zone','Europe/Kyiv');await p.click('#calculate');await p.waitForTimeout(1500);
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null,'no write without opt-in'));
    ok(assert.equal(await p.evaluate(()=>document.querySelector('#setup').open),false));
    ok(assert.equal(await p.locator('.birth-cta').count(),0));
@@ -33,6 +37,7 @@ const type=f=>f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'tex
    // 5. Forget → key removed, CTA back
    await p.evaluate(()=>{document.querySelector('#setup').open=true;document.querySelector('#birth-panel').open=true;});await p.click('#forget-birth');await p.waitForTimeout(1200);
    ok(assert.equal(await p.evaluate(()=>localStorage.getItem('sr_personal_birth_v1')),null));ok(assert.equal(await p.locator('.birth-cta').count(),1));
+   ok(assert.equal(await p.inputValue('#birth-zone'),''));
    // 6. Reflow, also at 200 % text
    ok(assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true));
    await p.addStyleTag({content:'html,body{font-size:200%!important}'});await p.waitForTimeout(300);
