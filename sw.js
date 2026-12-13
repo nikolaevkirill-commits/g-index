@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-birth-chart-20261213';
+const CACHE_VERSION = 'fp577-birth-chart-offline-20261213';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -483,18 +483,12 @@ self.addEventListener('fetch', (event) => {
         if (!cached) {
           const shellCache = await caches.open(SHELL_CACHE);
           cached = await shellCache.match(cacheKey);
-          // Only the application's two entry paths may fall back to its shell.
-          // The navigation URL (including channel/push parameters) is retained.
+          // Keep the original navigation URL, including the language and channel.
           const scope = new URL(self.registration.scope);
-          const index = new URL('index.html', scope);
-          // v7.2 NRA-35: точка входу preview теж має офлайн-запуск із будь-якими параметрами (?channel=play)
-          const preview = new URL('classic.html', scope);
-          const moved = new URL('design-v4.html', scope);
-          const journal = new URL('day_summary.html', scope);
-          if(!cached && req.mode === 'navigate' &&
-             (canonicalUrl.pathname === scope.pathname || canonicalUrl.pathname === index.pathname || canonicalUrl.pathname === preview.pathname || canonicalUrl.pathname === moved.pathname || canonicalUrl.pathname === journal.pathname)) {
-            const entry = canonicalUrl.pathname === scope.pathname ? index : new URL(canonicalUrl.href);
-            entry.search=''; entry.hash='';
+          const entries = ['', 'index.html', 'classic.html', 'design-v4.html', 'day_summary.html', 'natal.html'];
+          const name = entries.find(file => new URL(file, scope).pathname === canonicalUrl.pathname);
+          if (!cached && req.mode === 'navigate' && name !== undefined) {
+            const entry = new URL(name || 'index.html', scope);
             cached = await cache.match(entry.href) || await shellCache.match(entry.href);
           }
         }
