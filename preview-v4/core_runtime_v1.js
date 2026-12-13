@@ -3219,13 +3219,48 @@ async function indexIcsEventsForYears(years){
 // ----------------------------- Затемнення (Mᵢ) ------------------------------
 // v87.22: NASA-каталог — Map<year, Map<dateStr, type>>, має пріоритет над scrape.
 // Pre-seed для 2025–2030; scrape активується лише для років поза цим каталогом.
+// Archived inputs retained for reproducing the old model, including its original projections.
+function modelEclipseCatalog(year){
+  const m = new Map();
+  if(year===2025){
+    m.set('2025-03-13','partial_lunar'); m.set('2025-03-14','total_lunar');
+    m.set('2025-03-29','partial_solar');
+    m.set('2025-09-07','total_lunar'); m.set('2025-09-08','total_lunar');
+    m.set('2025-09-21','partial_solar');
+  } else if(year===2026){
+    m.set('2026-02-17','annular');       // Annular Solar Eclipse
+    m.set('2026-03-03','total_lunar');   // Total Lunar Eclipse
+    m.set('2026-08-12','total_solar');   // Total Solar Eclipse
+    m.set('2026-08-28','partial_lunar'); // Partial Lunar Eclipse
+  } else if(year===2027){
+    m.set('2027-02-06','annular');
+    m.set('2027-08-02','total_solar');
+    m.set('2027-12-26','partial_lunar');
+  } else if(year===2028){
+    m.set('2028-01-26','annular');
+    m.set('2028-07-22','total_solar');
+    m.set('2028-08-12','partial_lunar');
+    m.set('2028-12-05','partial_lunar');
+  } else if(year===2029){
+    m.set('2029-01-14','partial_solar');
+    m.set('2029-06-12','annular');
+    m.set('2029-07-11','partial_lunar');
+    m.set('2029-12-05','annular');
+  } else if(year===2030){
+    m.set('2030-06-01','annular');
+    m.set('2030-06-15','partial_lunar');
+    m.set('2030-11-25','annular');
+  }
+  return m.size > 0 ? m : null;
+}
+
 function _nasaEclipseCatalog(year){
   const m = new Map();
   if(year===2025){
     // NASA Eclipse Catalog 2025
-    m.set('2025-03-13','partial_lunar'); m.set('2025-03-14','total_lunar');
+    m.set('2025-03-14','total_lunar');
     m.set('2025-03-29','partial_solar');
-    m.set('2025-09-07','total_lunar'); m.set('2025-09-08','total_lunar');
+    m.set('2025-09-07','total_lunar');
     m.set('2025-09-21','partial_solar');
   } else if(year===2026){
     // NASA Eclipse Catalog 2026
@@ -3234,29 +3269,38 @@ function _nasaEclipseCatalog(year){
     m.set('2026-08-12','total_solar');   // Total Solar Eclipse
     m.set('2026-08-28','partial_lunar'); // Partial Lunar Eclipse
   } else if(year===2027){
-    // NASA Eclipse Catalog 2027: 06 лют (кільцеподібне сонячне), 02 серп (повне сонячне), 26 груд (часткове місячне)
+    // Swiss Ephemeris 2.10, UTC date of greatest eclipse; matches the NASA five-millennium catalog.
     m.set('2027-02-06','annular');
+    m.set('2027-02-20','penumbral');
+    m.set('2027-07-18','penumbral');
     m.set('2027-08-02','total_solar');
-    m.set('2027-12-26','partial_lunar');
+    m.set('2027-08-17','penumbral');
   } else if(year===2028){
-    // NASA Eclipse Catalog 2028
+    m.set('2028-01-12','partial_lunar');
     m.set('2028-01-26','annular');
+    m.set('2028-07-06','partial_lunar');
     m.set('2028-07-22','total_solar');
-    m.set('2028-08-12','partial_lunar');
-    m.set('2028-12-05','partial_lunar');
+    m.set('2028-12-31','total_lunar');
   } else if(year===2029){
-    // NASA Eclipse Catalog 2029
     m.set('2029-01-14','partial_solar');
-    m.set('2029-06-12','annular');
-    m.set('2029-07-11','partial_lunar');
-    m.set('2029-12-05','annular');
+    m.set('2029-06-12','partial_solar');
+    m.set('2029-06-26','total_lunar');
+    m.set('2029-07-11','partial_solar');
+    m.set('2029-12-05','partial_solar');
+    m.set('2029-12-20','total_lunar');
   } else if(year===2030){
-    // NASA Eclipse Catalog 2030
     m.set('2030-06-01','annular');
     m.set('2030-06-15','partial_lunar');
-    m.set('2030-11-25','annular');
+    m.set('2030-11-25','total_solar');
+    m.set('2030-12-09','penumbral');
   }
   return m.size > 0 ? m : null;
+}
+
+// Keep the original 2025–26 inputs for historical comparisons. From 2027 the
+// comparison uses confirmed global events. Neither table overrides the published formula feed.
+function calculationEclipseCatalog(year){
+  return year < 2027 ? modelEclipseCatalog(year) : _nasaEclipseCatalog(year);
 }
 
 // v87.25: console test helper — перевірка NASA-каталогу для бистрої діагностики.
@@ -3264,12 +3308,12 @@ function _nasaEclipseCatalog(year){
 window.__testEclipseCatalog = function(){
   const cases = [
     {year: 2024, expect: 'null', note: 'поза каталогом → null'},
-    {year: 2025, expect: 6,      note: '6 затемнень'},
+    {year: 2025, expect: 4,      note: '4 глобальні затемнення'},
     {year: 2026, expect: 4,      note: '4 затемнення (17.02 annular, 03.03 total_lunar, 12.08 total_solar, 28.08 partial_lunar)'},
-    {year: 2027, expect: 3,      note: '3 затемнення'},
-    {year: 2028, expect: 4,      note: '4 затемнення'},
-    {year: 2029, expect: 4,      note: '4 затемнення'},
-    {year: 2030, expect: 3,      note: '3 затемнення'},
+    {year: 2027, expect: 5,      note: '5 затемнень (3 пенумбральні)'},
+    {year: 2028, expect: 5,      note: '5 затемнень'},
+    {year: 2029, expect: 6,      note: '6 затемнень'},
+    {year: 2030, expect: 4,      note: '4 затемнення'},
     {year: 2031, expect: 'null', note: 'поза каталогом → null'}
   ];
   const results = [];
@@ -3307,7 +3351,7 @@ window.__debugG = function(input, kpOverride){
   try {
     const y = d.getUTCFullYear();
     if(!eclipsesByYear.has(y)){
-      const nasa = _nasaEclipseCatalog(y);
+      const nasa = calculationEclipseCatalog(y);
       if(nasa) eclipsesByYear.set(y, nasa);
     }
   } catch(e){ globalThis.NRDiagnostics?.record('catch.79','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
@@ -3379,7 +3423,7 @@ async function ensureEclipsesForYear(year){
 
   // v87.22: NASA-каталог має пріоритет над scrape (scrape "отруював" Map значеннями 'unknown',
   // що давало -3 замість правильних -4/-2/-1 за типом. Див. HANDOFF v87.22).
-  const nasa = _nasaEclipseCatalog(year);
+  const nasa = calculationEclipseCatalog(year);
   if(nasa){
     eclipsesByYear.set(year, nasa);
     return;
@@ -3420,7 +3464,7 @@ function computeMiFromEclipses(dateUTC){
   // Include adjacent years so the +/-3-day window survives New Year.
   const set = new Map();
   for(const year of [y-1,y,y+1]){
-    const catalog = eclipsesByYear.get(year);
+    const catalog = eclipsesByYear.get(year) || calculationEclipseCatalog(year);
     if(catalog instanceof Map) for(const [day,type] of catalog) set.set(day,type);
     else if(catalog) for(const day of catalog) set.set(day,'unknown');
   }
@@ -3465,6 +3509,13 @@ function computeMiFromEclipses(dateUTC){
     }[type] || 'затемнення';
     // v87.23: warning-flag коли тип не з NASA-каталогу (scrape/fallback)
     const unverified = (type === 'unknown');
+    const physical = _nasaEclipseCatalog(dateUTC.getUTCFullYear());
+    if(physical && physical.has(ds) && physical.get(ds)!==type){
+      return {Mi:w, mTip:`${w} — історична позначка моделі; каталог NASA вказує інший тип затемнення`, eclipseUnverified:unverified};
+    }
+    if(physical && !physical.has(ds)){
+      return {Mi:w, mTip:`${w} — історична позначка моделі; окремого затемнення цієї дати в каталозі NASA немає`, eclipseUnverified:unverified};
+    }
     const mTip = unverified
       ? `${w} — ${typeLabel} ⚠ тип не підтверджено`
       : `${w} — ${typeLabel}`;
@@ -3501,12 +3552,21 @@ function computeMiFromEclipses(dateUTC){
 // fp370: explicit astronomy visibility layer.
 // This layer explains already-existing M_i and reports physical angular separation.
 // It is deliberately display-only: no value here is fed into computeAi/G/reference/operation.
-const ECLIPSE_TYPE_UA = {
-  total_solar:'повне сонячне', total_lunar:'повне місячне',
-  hybrid_solar:'гібридне сонячне', annular:'кільцеподібне сонячне',
-  partial_solar:'часткове сонячне', partial_lunar:'часткове місячне',
-  penumbral:'пенумбральне місячне', unknown:'затемнення (тип не підтверджено)'
+const ECLIPSE_LABELS = {
+  total_solar: ['Повне сонячне затемнення', 'Total solar eclipse', 'Eclipse solar total', 'Éclipse solaire totale'],
+  annular: ['Кільцеподібне сонячне затемнення', 'Annular solar eclipse', 'Eclipse solar anular', 'Éclipse solaire annulaire'],
+  partial_solar: ['Часткове сонячне затемнення', 'Partial solar eclipse', 'Eclipse solar parcial', 'Éclipse solaire partielle'],
+  hybrid_solar: ['Гібридне сонячне затемнення', 'Hybrid solar eclipse', 'Eclipse solar híbrido', 'Éclipse solaire hybride'],
+  total_lunar: ['Повне місячне затемнення', 'Total lunar eclipse', 'Eclipse lunar total', 'Éclipse lunaire totale'],
+  partial_lunar: ['Часткове місячне затемнення', 'Partial lunar eclipse', 'Eclipse lunar parcial', 'Éclipse lunaire partielle'],
+  penumbral: ['Напівтіньове місячне затемнення', 'Penumbral lunar eclipse', 'Eclipse lunar penumbral', 'Éclipse lunaire par la pénombre']
 };
+const ECLIPSE_SCOPE = [
+  'Дата максимуму за UTC для всієї Землі. Видимість у вашому місті потребує окремого розрахунку.',
+  'Date of greatest eclipse in UTC, worldwide. Visibility in your city requires a local calculation.',
+  'Fecha del máximo del eclipse en UTC para toda la Tierra. La visibilidad en tu ciudad requiere un cálculo local.',
+  'Date du maximum de l’éclipse en UTC à l’échelle mondiale. La visibilité dans votre ville nécessite un calcul local.'
+];
 const ASTRO_PLANETS = [
   ['Mercury','Меркурій'], ['Venus','Венера'], ['Mars','Марс'],
   ['Jupiter','Юпітер'], ['Saturn','Сатурн'], ['Uranus','Уран'], ['Neptune','Нептун']
@@ -3521,11 +3581,7 @@ function nearestCatalogEclipse(dateUTC){
   const base = new Date(Date.UTC(dateUTC.getUTCFullYear(), dateUTC.getUTCMonth(), dateUTC.getUTCDate()));
   const events = [];
   for(let y=base.getUTCFullYear()-1; y<=base.getUTCFullYear()+4; y++){
-    let cat = eclipsesByYear.get(y);
-    if(!cat){
-      cat = _nasaEclipseCatalog(y);
-      if(cat) eclipsesByYear.set(y, cat);
-    }
+    const cat = _nasaEclipseCatalog(y);
     if(!cat) continue;
     for(const [ds,type] of cat.entries()){
       const d = new Date(`${ds}T00:00:00Z`);
@@ -3592,18 +3648,25 @@ function renderAstronomyEvents(dateUTC){
   const stamp = el('astroEventsStamp');
   if(stamp) stamp.textContent = when.toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 
+  const language = window.NRLocale?.language || document.documentElement.lang || 'uk';
+  const langIndex = Math.max(0, ['uk','en','es','fr'].indexOf(language.split('-')[0]));
+  const locale = ['uk-UA','en','es','fr'][langIndex];
   const eclipse = nearestCatalogEclipse(when);
-  const mi = computeMiFromEclipses(when);
   if(eclipse){
     const today0 = Date.UTC(when.getUTCFullYear(),when.getUTCMonth(),when.getUTCDate());
     const days = Math.round((eclipse.date.getTime()-today0)/86400000);
-    const countdown = days===0 ? 'сьогодні' : days===1 ? 'завтра' : `через ${days} дн.`;
-    const dateLabel = eclipse.date.toLocaleDateString('uk-UA',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'});
-    eclipseMain.innerHTML = `🌘 ${ECLIPSE_TYPE_UA[eclipse.type]||'затемнення'} · ${dateLabel} · ${countdown}`;
-    eclipseSub.innerHTML = `<strong style="color:${mi.Mi<0?'#ff9f9f':'var(--muted)'}">Сьогодні Mᵢ = ${mi.Mi}</strong> — ${mi.Mi<0?'вже враховано у ΣAᵢ та G':'сьогодні не впливає на G'}. Тип і дата — глобальна подія. Цей модуль не розраховує локальну видимість і не стверджує, що затемнення видно з Києва. <a href="https://science.nasa.gov/eclipses/future-eclipses/" target="_blank" rel="noopener" style="color:#8fc8ff">NASA ↗</a>`;
+    const countdown = new Intl.RelativeTimeFormat(locale,{numeric:'auto'}).format(days,'day');
+    const dateLabel = eclipse.date.toLocaleDateString(locale,{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'});
+    eclipseMain.textContent = `🌘 ${ECLIPSE_LABELS[eclipse.type][langIndex]} · ${dateLabel} · ${countdown}`;
+    const nasa = document.createElement('a');
+    nasa.href = eclipse.type.includes('solar') || eclipse.type === 'annular'
+      ? 'https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html'
+      : 'https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html';
+    nasa.textContent = 'NASA ↗'; nasa.target = '_blank'; nasa.rel = 'noopener';
+    eclipseSub.replaceChildren(ECLIPSE_SCOPE[langIndex]+' ',nasa);
   }else{
-    eclipseMain.textContent = 'Немає підтвердженої події в локальному каталозі';
-    eclipseSub.textContent = 'Mᵢ не змінюється. Каталог не підміняється припущенням.';
+    eclipseMain.textContent = ['У каталозі немає наступної підтвердженої події','No further confirmed event in the catalog','El catálogo no contiene más eventos confirmados','Le catalogue ne contient pas d’autre événement confirmé'][langIndex];
+    eclipseSub.textContent = '';
   }
 
   try{
@@ -13941,6 +14004,12 @@ function renderProvenance(){
   const _gRawOutsideOperationalScale = isFinite(_gNow) && Math.abs(_gNow) > 3;
   const _gOperational = isFinite(_gNow) ? Math.max(-3, Math.min(3, _gNow)) : NaN;
 
+  const utcDay = fmtDate(_now);
+  const physicalCatalog = _nasaEclipseCatalog(_now.getUTCFullYear());
+  const eclipseType = physicalCatalog?.get(utcDay);
+  const eclipseDescription = eclipseType ? ECLIPSE_LABELS[eclipseType][0]
+    : physicalCatalog ? 'Затемнення немає' : 'Немає даних каталогу';
+
   // Cache state
   // v88.9.33-fp214 FIX (аудит-раунд-4): freshnessBadge може показувати "DEGRADED"
   // (задокументовано в його ж title/tooltip: "NOAA-фід не оновлювався понад 3г
@@ -13984,6 +14053,7 @@ function renderProvenance(){
       <div class="prov-col">
         <div style="font-size:10px;color:var(--alt);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px">${(typeof t === 'function' ? t('provenanceInputs') : 'Inputs')}</div>
         ${_row('Час перерахунку (UTC)', _now.toISOString().slice(0,16) + 'Z')}
+        ${_row('Затемнення на Землі', eclipseDescription, utcDay + ' UTC · NASA')}
         ${_row('Kp', isFinite(_kpVal) ? _kpVal.toFixed(2) : '—', _kpSrc)}
         ${_row('Sn (Wolf)', _snVal != null ? _snVal + _snProv : '—', _snDate + ' · SILSO')}
         ${_row('Dst', _dstVal != null ? _dstVal + ' нТл' : '—', _dstTime + _dstProvLabel)}
@@ -13993,7 +14063,7 @@ function renderProvenance(){
         <div style="font-size:10px;color:var(--ok);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px">${(typeof t === 'function' ? t('provenanceComposite') : 'Composite G')}</div>
         ${_row('2 − Kp', _fmt(isFinite(_kpVal) ? kpDayTerm(_kpVal) : null, 2))}
         ${_row('Місяць', _fmt(_ai.Li, 1))}
-        ${_row('Затемнення', _fmt(_ai.Mi, 1))}
+        ${_row('Затемнення у формулі (Mᵢ)', _fmt(_ai.Mi, 1), 'компонент основної формули')}
         ${_row('Календарні позначки', _fmt(_ai.ei, 1), _ai.eTip ? String(_ai.eTip).split('\\n').slice(0,3).join('; ').slice(0,60) : '')}
         ${_row('ΣAᵢ (основна формула)', _fmt(_ai.Ai, 1))}
         ${(() => { try { const _L = computeAiLegacyHistorical(new Date(), _kpVal); const _g = (isFinite(_kpVal) && _L && Number.isFinite(_L.Ai)) ? kpDayTerm(_kpVal) + _L.Ai : null; return _row('Стара формула G', _fmt(_g, 2), 'лише історичне порівняння, не прогноз'); } catch(_e){ return ''; } })()}
@@ -19426,10 +19496,9 @@ window.__regress = function(opts){
 
   // ─── Test 9–11: Eclipse weights (NASA catalog 2025-2030) ───
   // v87.52 fix: правильні типи з catalog (total_solar, total_lunar, partial_lunar, annular)
-  // Penumbral ВІДСУТНІЙ у NASA catalog 2025-2030 — тестуємо через ECLIPSE_WEIGHT константу
+  // Check the model weight separately from the physical event date.
 
   test('T9 · Penumbral eclipse → Mᵢ=-1 (константа)', () => {
-    // NASA catalog не містить penumbral 2025-2030 (лише значущі eclipse).
     // Тестуємо напряму що вага penumbral у константі = -1
     if(typeof ECLIPSE_WEIGHT !== 'object' || !ECLIPSE_WEIGHT){
       return { skipped: true, reason: 'ECLIPSE_WEIGHT constant not accessible' };

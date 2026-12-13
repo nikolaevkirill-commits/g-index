@@ -16,7 +16,7 @@ html.nr-shell-starting[data-nr-theme=light]{background:#f3f0e8}
 html.nr-shell-starting[data-nr-theme=light]::after{color:#24221e}
 @media(prefers-color-scheme:light){html.nr-shell-starting[data-nr-theme=auto]{background:#f3f0e8}html.nr-shell-starting[data-nr-theme=auto]::after{color:#24221e}}
 html.nr-shell-starting body { visibility:hidden; }
-html.nr-shell-starting::after { content:'NeboRhythm'; position:fixed; inset:0; display:grid; place-items:center; color:#ede6d5; font:28px Literata,Georgia,serif; }
+html.nr-shell-starting::after { content:'SkyRhythm'; position:fixed; inset:0; display:grid; place-items:center; color:#ede6d5; font:28px Literata,Georgia,serif; }
 </style>
 <script>
 // Hide the legacy layout only during shell assembly; fail open if scripts fail.
@@ -115,7 +115,7 @@ function __nrUtcJdToTt(jdUTC) {
 
 </script>
 
-  <title>B17 · NeboRhythm: Cosmic Timing — v88.9.272-fp469-CONSUMER-OVERVIEW</title>
+  <title>B17 · SkyRhythm: Cosmic Timing — v88.9.272-fp469-CONSUMER-OVERVIEW</title>
 
   <script src="play_channel.js"></script>
   <script>
@@ -129,12 +129,12 @@ function __nrUtcJdToTt(jdUTC) {
       window.GINDEX_PLAY_CHANNEL = !!(window.GINDEX_PLAY_CHANNEL || playRequested);
       if (window.GINDEX_PLAY_CHANNEL) {
         document.documentElement.classList.add('play-channel');
-        document.title = 'Неборитм — ритм дня';
+        document.title = 'SkyRhythm — ритм дня';
         document.addEventListener('DOMContentLoaded', () => {
           const title = document.getElementById('headerTitle');
           const subtitle = document.getElementById('headerSub');
           const notice = document.getElementById('playChannelNotice');
-          if (title) title.textContent = 'Неборитм';
+          if (title) title.textContent = 'SkyRhythm';
           if (subtitle) subtitle.textContent = 'Ритм дня · Джйотіш · Планети · Космічна погода';
           if (notice) notice.textContent = 'Профіль і налаштування — на пристрої · мережеві сервіси обробляють технічні дані';
         }, { once: true });
@@ -1894,7 +1894,7 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
 <link rel="preload" as="script" href="./audit_copy_v1.js">
-<link rel="preload" as="script" href="./core_runtime_v1.js?v=fp572-hourly-receipt">
+<link rel="preload" as="script" href="./core_runtime_v1.js?v=20261213-verified-transits">
 <link rel="stylesheet" href="preview-b17/design_candidate.css">
 <link rel="stylesheet" href="preview-b17/design_b/css/fonts.css">
 <link rel="stylesheet" href="preview-b17/design_b/integration.css?v=phone1"></head>
@@ -1913,7 +1913,7 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
   <header>
     <div class="flex" style="gap:12px">
       <div>
-        <h1 id="headerTitle">NeboRhythm</h1>
+        <h1 id="headerTitle">SkyRhythm</h1>
         <div class="sub" id="headerSub">Небо. Час. Твій ритм.</div>
       </div>
       <div class="right flex dashboard-toolbar" id="dashboardToolbar" style="flex-wrap:wrap;gap:6px">
@@ -1931,8 +1931,8 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
           aria-label="Toggle звукові сповіщення"
           style="background: var(--border);color: var(--muted);border:1px solid var(--border2);font-size:11px;padding:3px 9px;border-radius:6px;cursor:pointer">🔊</button>
         <button id="btnInstallApp" onclick="pwaInstallOrHelp()"
-          title="Встановити NeboRhythm як застосунок"
-          aria-label="Встановити NeboRhythm як застосунок"
+          title="Встановити SkyRhythm як застосунок"
+          aria-label="Встановити SkyRhythm як застосунок"
           style="background:#0a2a1a;color:#7fffc0;border:1px solid #1a6644;font-size:11px;padding:3px 9px;border-radius:6px;cursor:pointer">📲 Застосунок</button>
         <button id="btnRefresh" aria-label="Оновити дані з NOAA">↻ Оновити дані</button>
         <button id="btnHeaderTools" type="button" aria-expanded="false" aria-controls="dashboardToolbar"
@@ -3677,7 +3677,7 @@ function pwaInstall() {
 }
 function pwaInstallOrHelp() {
   if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
-    alert('NeboRhythm уже відкритий як встановлений застосунок.');
+    alert('SkyRhythm уже відкритий як встановлений застосунок.');
     return;
   }
   if (_deferredInstall) {
@@ -3688,7 +3688,7 @@ function pwaInstallOrHelp() {
   const isIOS = /iPad|iPhone|iPod/.test(ua)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS) {
-    alert('Щоб встановити NeboRhythm на iPhone/iPad: натисни «Поділитися» в Safari → «На початковий екран» → «Додати».');
+    alert('Щоб встановити SkyRhythm на iPhone/iPad: натисни «Поділитися» в Safari → «На початковий екран» → «Додати».');
   } else {
     alert('Відкрий меню браузера (⋮ або …) і вибери «Встановити застосунок» / «Додати на головний екран». Якщо пункт відсутній — онови сторінку та спробуй ще раз.');
   }
@@ -6183,19 +6183,19 @@ window.getEffectiveGForDate = getEffectiveGForDate;
 // ═══════════════════════════════════════════════════════════════════════════
 </script>
 <script src="./push_client_v1.js"></script>
-<script src="./core_runtime_v1.js?v=fp572-hourly-receipt"></script>
+<script src="./core_runtime_v1.js?v=20261213-verified-transits"></script>
 
 <!-- PWA disabled v59fix -->
 
 <div id="pwaInstallBar" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9999;background:var(--card);border-top:1px solid #2a3b61;padding:12px 16px;align-items:center;gap:12px;font-size:13px;color: var(--text);">
-  <span style="flex:1">📲 <strong>Встановити NeboRhythm</strong> як застосунок</span>
+  <span style="flex:1">📲 <strong>Встановити SkyRhythm</strong> як застосунок</span>
   <button onclick="pwaInstall()" style="background: var(--alt);color:#001026;padding:7px 14px;border-radius:8px;font-weight:700;border:none;cursor:pointer">Встановити</button>
   <button aria-label="Закрити пропозицію встановлення" onclick="pwaDismiss()" style="background:transparent;color: var(--muted);padding:7px 10px;border-radius:8px;border:1px solid #2a3b61;cursor:pointer">✕</button>
 </div>
 
 <div id="swStaleBar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:10000;background:#2a1a00;border-bottom:1px solid #e8b84b;padding:6px 16px;font-size:12px;color:#e8b84b;text-align:center;"></div>
 <div id="pwaUpdateBar" style="display:none;position:fixed;top:60px;left:0;right:0;z-index:9999;background:#143367;border-bottom:1px solid #37a7ff;padding:10px 16px;align-items:center;gap:12px;font-size:13px;color: var(--text);">
-  <span style="flex:1">🔄 Доступне оновлення NeboRhythm</span>
+  <span style="flex:1">🔄 Доступне оновлення SkyRhythm</span>
   <button onclick="pwaReload()" style="background: var(--alt);color:#001026;padding:6px 12px;border-radius:8px;font-weight:700;border:none;cursor:pointer">Оновити застосунок</button>
 </div>
 
@@ -6385,7 +6385,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
       <!-- Slide 0: What is G -->
       <div class="ob-slide" id="obSlide0" style="padding:28px 28px 8px;text-align:center">
         <div style="font-size:52px;margin-bottom:12px">🌐</div>
-        <div style="font-size:20px;font-weight:800;color: var(--text);margin-bottom:10px">NeboRhythm — advisory з прозорими джерелами</div>
+        <div style="font-size:20px;font-weight:800;color: var(--text);margin-bottom:10px">SkyRhythm — advisory з прозорими джерелами</div>
         <div style="font-size:14px;color: var(--muted);line-height:1.65;margin-bottom:16px">
           Canonical resolver формує окремий advisory-стан: <strong style="color: var(--alt)">діяти, перевірити або відкласти</strong>.<br><br>
           Raw G — неперервний числовий контекст, а не рішення.<br>

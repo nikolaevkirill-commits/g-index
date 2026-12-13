@@ -14,13 +14,46 @@ const NOW=new Date(Math.max(Date.parse(sky.daily[0].date+'T07:00:00Z'),feedAt+36
 const NATAL_SIGN=10,NATAL_NAK=24,TARA=['Janma','Sampat','Vipat','Kshema','Pratyak','Sadhana','Naidhana','Mitra','Atimitra'];
 const TARA_UK=['Джанма','Сампат','Віпат','Кшема','Пратьяк','Садхана','Найдхана','Мітра','Атімітра'];
 const fixture={name:'',date:'1990-06-15',time:'14:20',utcOff:4,tz:'Europe/Kyiv',profile:'general'};
+// Use a synthetic, constant lunar speed to cross mansion boundaries deterministically.
+async function verifyDashaSensitivity(browser){
+ const page=await browser.newPage();
+ try{
+  await page.addScriptTag({path:path.join(root,'civil_time_v1.js')});
+  await page.addScriptTag({path:path.join(root,'natal_sky_v1.js')});
+  const results=await page.evaluate(()=>{
+   const day=86400000,hour=3600000,width=360/27,birth=Date.UTC(2000,0,1,12);
+   let longitude,known=true;
+   window.NRLocale={language:'en',locale:'en-GB'};
+   window.SRSkyTime={place:()=>({zone:'UTC',city:'Test'})};
+   window.NRStorage={get:()=>JSON.stringify({date:'2000-01-01',tz:'UTC',time:known?'12:00':''})};
+   window.PersonalDayline={birthEvidence:({mode})=>({mode,candidates:[0],rashiCandidates:[],intervals:[{start:birth}]})};
+   window.SkyRhythmLunar={moonLongitude:ms=>((longitude+0.5*(ms-birth)/hour)%360+360)%360};
+   function text(lon,ageDays){
+    longitude=lon;
+    const date=new Date(birth+ageDays*day).toISOString().slice(0,10);
+    const daily=[{date,grahas:{Moon:{nakshatra:0}}}];
+    return NRNatalSky.lines(date,{daily}).items.find(item=>item.more==='dasha')?.text??null;
+   }
+   const texts=[text(width-0.1,185),text(2*width+0.1,4200),text(359.9,3200),text(30,90),text(width-0.1,1095)];
+   known=false;
+   return [...texts,text(30,90)];
+  });
+  // Each expected shift compares the same period end, for birth one hour earlier and later.
+  // Forward crossing from Ketu to Venus: (0.1*7+0.4*20)/width*365.25 - 1/24 = 238.28 days.
+  for(const [i,days] of [238,236,233,82].entries())assert.match(results[i],new RegExp('\\b'+days+' days\\b'),'birth-hour sensitivity case '+i);
+  assert.match(results[4],/changes the active period/i);
+  assert.equal(results[5],null,'an unknown birth time cannot yield a dasha');
+ }finally{await page.close();}
+}
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();let checks=0;
-try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
+try{await require('./verify local horoscope.cjs')(b,'http://127.0.0.1:'+srv.address().port,fixture,new Date('2026-12-13T10:00:00Z'));await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
  const c=await b.newContext({locale:lang==='uk'?'uk-UA':'en-GB',serviceWorkers:'block',viewport:{width:390,height:844},timezoneId:'Europe/Kyiv'});await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
  await c.addInitScript(f=>{if(!sessionStorage.getItem('nofixture'))localStorage.setItem('personalData_0',JSON.stringify(f))},fixture);
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.clock.setFixedTime(NOW);
  await p.goto('http://127.0.0.1:'+srv.address().port+'/'+entry+'?channel=play#today',{waitUntil:'load',timeout:120000});
  await p.waitForFunction(()=>document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you li'),null,{timeout:60000});
+ assert.equal(await p.locator('#nrRoute-today [data-personal-horoscope] h2').innerText(),lang==='uk'?'Персональний гороскоп':'Personal horoscope');
+ await p.locator('#nrRoute-today [data-personal-horoscope] li[data-signal=dasha]').waitFor();
  const dates=await p.evaluate(()=>[...document.querySelector('#nrRoute-today [data-overview="today"] select').options].map(o=>o.value));
  if(process.argv.includes('--slow-render'))await p.evaluate(()=>{const raf=requestAnimationFrame,caf=cancelAnimationFrame,jobs=new Map();let seq=0;window.requestAnimationFrame=cb=>{const id=--seq,job={};jobs.set(id,job);job.timer=setTimeout(()=>{job.frame=raf(t=>{jobs.delete(id);cb(t)})},650);return id};window.cancelAnimationFrame=id=>{const job=jobs.get(id);if(!job)return caf(id);clearTimeout(job.timer);if(job.frame!==undefined)caf(job.frame);jobs.delete(id)}});
  for(const day of sky.daily.slice(0,10)){if(!dates.includes(day.date))continue;
@@ -94,6 +127,24 @@ try{for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en
  assert.ok(await scene.evaluate(el=>el.parentElement.matches('[data-overview=today]')&&!el.closest('details')),
   entry+' '+lang+': overview redraw moved the space weather scene into closed details');
  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('personalData_0')||'null'));assert.equal(saved?.date,'1990-06-15');assert.equal(saved?.utcOff,4); // Kyiv 15.06.1990 = UTC+4 (Moscow summer time until 01.07.1990)
+ if(entry==='index.html'&&lang==='uk'){
+  await p.locator('#nrRoute-today a[href^="natal.html"]').first().click();
+  assert.equal(new URL(p.url()).searchParams.get('channel'),'play');
+  assert.equal(await p.locator('#city').inputValue(),'');
+  assert.equal(await p.locator('#zone').inputValue(),'');
+  await p.locator('#date').fill(fixture.date);
+  await p.locator('#calculate').click();
+  await p.locator('#result h2').waitFor();
+  assert.equal(await p.locator('#result ol').count(),0,'date alone must not create houses');
+  await p.locator('#time').fill(fixture.time);
+  await p.locator('#city').selectOption('kyiv');
+  await p.locator('#calculate').click();
+  assert.equal(await p.locator('#result li').count(),12);
+  assert.equal(await p.locator('#result dt').count(),10);
+  const moonText=await p.locator('#result .row').filter({has:p.getByText('Місяць',{exact:true})}).innerText();
+  assert(moonText.includes('Водолій')&&moonText.includes('Накшатра 25'));
+  console.log('PASS chart entry, blank birthplace, date-only limits and ten calculated positions');
+ }
  assert.equal(errs.length,0,errs.join('|'));await c.close();}}
 finally{await b.close();srv.close()}
 console.log('PASS for-you transits: '+checks+' date checks (2 entries × uk/en); Tara, Chandrashtama, Sade Sati, Jupiter; local form saves and shows');})().catch(e=>{console.error(e.message);process.exit(1)});

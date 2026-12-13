@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'fp577-consumer-auto-refresh-20261213';
+const CACHE_VERSION = 'fp577-verified-transits-20261213';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -110,6 +110,10 @@ const SHELL_ASSETS = [
   './day_summary_v1.js',
   './day_summary_v1.css',
   './personal_dayline.html',
+  './natal.html',
+  './natal.css',
+  './natal.js',
+  './natalform.js',
   './personal_dayline.css?v=fp577-glass',
   './personal_dayline_model.js?v=fp572-natal',
   './personal_dayline_activity.js',
@@ -150,7 +154,7 @@ const SHELL_ASSETS = [
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
   './preview-v4/consumer_overview_v1.js?v=fp573-terms',
-  './preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt',
+  './preview-v4/core_runtime_v1.js?v=20261213-verified-transits',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js',
@@ -189,7 +193,8 @@ const SHELL_ASSETS = [
   './preview-v4/sky_scene_v1.css?v=fp569r-reaudit',
   './preview-v4/app_today_v1.js?v=fp573-compact',
   './preview-v4/app_today_v1.css?v=app1',
-  './natal_sky_v1.js?v=fp577-snapshot',
+  './natal_sky_v1.js?v=20261213-verified-transits',
+  './saturnperiods.js?v=20261213-verified-transits',
   './day_verdict_v1.js?v=fp577-now',
   './space_scene_gl_v1.js?v=fp569r-noaa-locales',
   './space_scene_v1.js?v=fp573-compact',
@@ -260,7 +265,7 @@ const SHELL_ASSETS = [
   './consumer_authority_v1.js',
   './forecast_journal_v1.js',
   './push_client_v1.js',
-  './core_runtime_v1.js?v=fp572-hourly-receipt',
+  './core_runtime_v1.js?v=20261213-verified-transits',
   './mobile_navigation_v1.js',
   './product_shell_v1.js?v=fp573-health-read',
   './plan_calendar_v1.js',
@@ -308,9 +313,9 @@ const SHELL_ASSETS = [
 const PACKED_SHELL_HASHES = Object.freeze({
   './preview-v4/product_shell_v1.js': '7abfd15b00d53e414fa20a7d3f4e251b88c228607715e46a1f1b31230a19013d',
   './product_shell_v1.js': 'cf09d30e2879f9467357d70b0101a6744381272c5a099c3f18f1e05890251d3d',
-  './core_runtime_v1.js': '4c022c547ded9d8a2e5da93ada2d481abaebc1781ca4fb7b8562771e539721eb',
+  './core_runtime_v1.js': '086fdd2f2a85f1e00e584368cdcbf965b9116347890d3e672886a3e8964feee2',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
-  './preview-v4/core_runtime_v1.js': '68185facccf9186a2cecb448f1e21954904e7799fd960e11641fa68a40d2c78e',
+  './preview-v4/core_runtime_v1.js': '6158faaebc90717b28053cbe82f071ac03d2c2fa968c8f008ccd271705f26029',
   './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';
@@ -479,18 +484,12 @@ self.addEventListener('fetch', (event) => {
         if (!cached) {
           const shellCache = await caches.open(SHELL_CACHE);
           cached = await shellCache.match(cacheKey);
-          // Only the application's two entry paths may fall back to its shell.
-          // The navigation URL (including channel/push parameters) is retained.
+          // Keep the original navigation URL, including the language and channel.
           const scope = new URL(self.registration.scope);
-          const index = new URL('index.html', scope);
-          // v7.2 NRA-35: точка входу preview теж має офлайн-запуск із будь-якими параметрами (?channel=play)
-          const preview = new URL('classic.html', scope);
-          const moved = new URL('design-v4.html', scope);
-          const journal = new URL('day_summary.html', scope);
-          if(!cached && req.mode === 'navigate' &&
-             (canonicalUrl.pathname === scope.pathname || canonicalUrl.pathname === index.pathname || canonicalUrl.pathname === preview.pathname || canonicalUrl.pathname === moved.pathname || canonicalUrl.pathname === journal.pathname)) {
-            const entry = canonicalUrl.pathname === scope.pathname ? index : new URL(canonicalUrl.href);
-            entry.search=''; entry.hash='';
+          const entries = ['', 'index.html', 'classic.html', 'design-v4.html', 'day_summary.html', 'natal.html'];
+          const name = entries.find(file => new URL(file, scope).pathname === canonicalUrl.pathname);
+          if (!cached && req.mode === 'navigate' && name !== undefined) {
+            const entry = new URL(name || 'index.html', scope);
             cached = await cache.match(entry.href) || await shellCache.match(entry.href);
           }
         }

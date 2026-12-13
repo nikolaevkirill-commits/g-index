@@ -241,6 +241,10 @@
    const place={lat:Number($('#lat').value),lon:Number($('#lon').value),zone:$('#zone').value.trim(),label:$('#place').value==='custom'?'Обране місце':$('#place').selectedOptions[0].textContent};
    if(!$('#lat').value.trim()||!$('#lon').value.trim())throw Error('Укажіть координати місця.');
    const birth={date:$('#birth-date').value,time:$('#birth-time').value,zone:$('#birth-zone').value.trim(),mode:$('#birth-mode').value,from:$('#birth-from').value,to:$('#birth-to').value};
+   if (birth.date && !birth.zone) {
+    $('#birth-panel').open=true;
+    throw Error('Укажіть часовий пояс місця народження.');
+   }
    const built=M.build({date:$('#date').value,place,birth});if(token!==revision)return;model=built;
    selected=Date.now()>=model.day.start&&Date.now()<model.day.end?Date.now():model.day.start;
    $('#birth-short').textContent=birth.date?(birth.mode==='unknown'?'час невідомий':birth.mode==='range'?'час у проміжку':'час указано'):'не задані';
@@ -291,7 +295,7 @@
   catch{$('#remember-status').textContent='Не вдалося видалити збережені дані в цьому браузері.';return;}
   $('#remember-birth').checked=false;
   $('#forget-birth').hidden=true;
-  for(const key of BIRTH_FIELDS)if(key!=='mode'&&key!=='zone')$('#birth-'+key).value='';
+  for(const key of BIRTH_FIELDS)if(key!=='mode')$('#birth-'+key).value='';
   $('#remember-status').textContent='Дані народження забуто на цьому пристрої.';
   calculate();
  };

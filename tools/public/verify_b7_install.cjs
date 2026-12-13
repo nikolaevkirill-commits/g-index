@@ -219,9 +219,13 @@ async function cachedFingerprints(page, oldVersion) {
     },{name:nextVersion,paths:sample});
     await context.setOffline(true);
     for(const file of sample)assert.equal((await fetchCopies(second,file,1))[0].status,200);
-    // The root and direct classic links are both entry points after a clean offline install.
-    await context.setOffline(true);
-    for (const [route, file] of [['/?channel=play', 'index.html'], ['/classic.html?channel=play', 'classic.html']]) {
+    // Open each entry for the first time with only its canonical shell URL cached.
+    const offlineEntries = [
+      ['/?channel=play', 'index.html'],
+      ['/classic.html?channel=play', 'classic.html'],
+      ['/natal.html?lang=uk&channel=play', 'natal.html']
+    ];
+    for (const [route, file] of offlineEntries) {
       const offline = await context.newPage();
       try {
         const target = new URL(route, url).href;
@@ -230,6 +234,21 @@ async function cachedFingerprints(page, oldVersion) {
         assert.equal(response.fromServiceWorker(), true);
         assert.equal(offline.url().split('#')[0], target);
         assert.equal(await response.text(), fs.readFileSync(path.join(root, file), 'utf8'));
+        if (file === 'natal.html') {
+          await offline.locator('#date').fill('1990-09-30');
+          await offline.locator('#calculate').click();
+          await offline.getByText('Козоріг · Водолій', { exact: true }).waitFor();
+        }
+        if (file === 'index.html') {
+          const intervals=await offline.evaluate(()=>new Promise((resolve,reject)=>{
+            const worker=new Worker(document.querySelector('script[src*="saturnperiods.js"]').src);
+            worker.onmessage=({data})=>{worker.terminate();resolve(data);};
+            worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Offline worker failed'));};
+            worker.postMessage({sign:10,at:Date.UTC(2026,11,13,12),houses:[12,1,2]});
+          }));
+          assert.equal(intervals.length,2,'first offline Saturn calculation should show both distinct intervals');
+          assert(intervals[0].end<intervals[1].start);
+        }
       } finally {
         await offline.close();
       }
