@@ -204,7 +204,7 @@ document.addEventListener('toggle',event=>{
   const h=house(sign,saturn);
   const houses=kind==='sade'?[12,1,2]:[h];
   if((kind==='dhaiya'&&![4,8].includes(h))||!houses.includes(h)){finish([]);return;}
-  const worker=new Worker(new URL('saturnperiods.js',document.baseURI));
+  const worker=new Worker(new URL('saturnperiods.js?v=20261213-verified-transits',document.baseURI));
   const stop=(data,retry=false)=>{clearTimeout(timer);worker.terminate();state.retry=retry;finish(data);};
   const timer=setTimeout(()=>stop([],true),30000);
   worker.onmessage=({data})=>stop(data);

@@ -60,7 +60,7 @@ module.exports=async function verifyLocalHoroscope(browser,base,profile,now){
       await panel.getByText(/Europe\/Madrid/).waitFor();
       assert.equal(await panel.locator('li').count(),3);
       const details=page.locator('#nrRoute-today details[data-saturn-periods]').first();
-      assert(!workers.some(url=>url.endsWith('/saturnperiods.js')),'rendering Today must not start the long Saturn scan');
+      assert(!workers.some(url=>new URL(url).pathname.endsWith('/saturnperiods.js')),'rendering Today must not start the long Saturn scan');
       await details.locator('summary').click();
       await page.waitForFunction(()=>/2020.+2027.+\/.+2027.+2028/.test(document.querySelector('#nrRoute-today details[data-saturn-periods] [role=status]')?.textContent));
       if(locale==='uk-UA'){
@@ -74,7 +74,7 @@ module.exports=async function verifyLocalHoroscope(browser,base,profile,now){
         await utc.getByRole('status').getByText(/2 червня 2027/).waitFor();
         await page.evaluate(()=>window.__restoreLocal());
       }
-      assert(workers.some(url=>url.endsWith('/saturnperiods.js')),'use a dedicated worker');
+      assert(workers.some(url=>new URL(url).pathname.endsWith('/saturnperiods.js')),'use a dedicated worker');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no overflow at 320px');
       await page.evaluate(()=>{
         window.NRLocalContext.choose({cityId:'tromso',lat:69.65,lon:18.96,zone:'Europe/Oslo'});

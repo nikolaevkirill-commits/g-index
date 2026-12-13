@@ -239,7 +239,7 @@ async function cachedFingerprints(page, oldVersion) {
           await offline.locator('#calculate').click();
           await offline.getByText('Козоріг · Водолій', { exact: true }).waitFor();
           const intervals=await offline.evaluate(()=>new Promise((resolve,reject)=>{
-            const worker=new Worker('./saturnperiods.js');
+            const worker=new Worker(document.querySelector('script[src*="saturnperiods.js"]').src);
             worker.onmessage=({data})=>{worker.terminate();resolve(data);};
             worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Offline worker failed'));};
             worker.postMessage({sign:10,at:Date.UTC(2026,11,13,12),houses:[12,1,2]});
