@@ -46,10 +46,149 @@ function shiftFeed(text, ms) {
 }
 const oldFeed = shiftFeed(current, -WEEK);
 
+const kpTransfers = new Map();
+
+// A real HTTP transaction can stop before headers or after a partial JSON body.
+function serveKpTransfer(url, response) {
+  const mode = url.searchParams.get('kp-transfer-test');
+  if (!mode || !url.pathname.endsWith('/future_kp.json')) return false;
+  const key = url.searchParams.get('kp-transfer-id') + ':' + mode;
+  const transfer = { closed: false };
+  kpTransfers.set(key, transfer);
+  response.once('close', () => { transfer.closed = true; });
+  if (mode === 'ready') {
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    response.end(JSON.stringify({ kp: { audit: { source: 'recovered' } } }));
+    return true;
+  }
+  assert.ok(['headers', 'body', 'parent', 'exit'].includes(mode));
+  if (mode !== 'headers') {
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    response.write('{"kp":');
+  }
+  return true;
+}
+
+async function verifyFutureKpTransfer(browser, base) {
+  const results = [];
+  for (const entry of ['index.html', 'classic.html']) {
+    async function check(mode) {
+      const context = await browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
+        const page = await context.newPage();
+        const id = entry + ':' + mode;
+        async function openProbe(phase) {
+          await page.waitForFunction(() => typeof loadFutureKp === 'function', null, {polling:100, timeout:60000});
+          if (phase !== 'ready') await page.waitForFunction(() => !!window.__lastRefreshCycle?.finishedAt, null, { polling:100, timeout: 45000 });
+          await page.evaluate(async ({enabled, id}) => {
+            if (window.kpTransferProbe) window.kpTransferProbe.mode = '';
+            if (enabled !== 'ready') await loadFutureKp();
+            if (!window.kpTransferProbe) {
+              const nativeFetch = window.fetch.bind(window);
+              const probe = window.kpTransferProbe = { mode: '', started: 0, headers: 0 };
+              window.fetch = (input, options) => {
+                const url = new URL(input instanceof Request ? input.url : input, location.href);
+                if (!probe.mode || !url.pathname.endsWith('/future_kp.json')) return nativeFetch(input, options);
+                // Only this first request stalls. Background retries may legitimately get a good response.
+                const stage = probe.started === 0 ? probe.mode : 'ready';
+                url.searchParams.set('kp-transfer-test', stage);
+                url.searchParams.set('kp-transfer-id', id);
+                const read = { signal: options.signal, headers: false };
+                probe.requests.push(read);
+                probe.started++;
+                return nativeFetch(url, options).then(response => {
+                  read.headers = response.ok;
+                  return response;
+                });
+              };
+            }
+            Object.assign(window.kpTransferProbe, { mode: enabled, started: 0, requests: [], settled: false });
+            invalidateFutureKp();
+          }, { enabled: phase, id });
+        }
+        await page.goto(base + entry + '#today', { waitUntil: 'domcontentloaded', timeout: 90000 });
+        await openProbe(mode);
+        await page.evaluate(() => {
+          const p = window.kpTransferProbe;
+          const start = performance.now();
+          if (p.mode === 'exit') {
+            addEventListener('pagehide', event => {
+              sessionStorage.setItem('kp-transfer-exit', JSON.stringify({
+                trusted: event.isTrusted,
+                transportAborted: p.requests[0].signal.aborted,
+                pageAborted: window.NRLifecycle.signal.aborted
+              }));
+            }, { once: true });
+          }
+          if (p.mode === 'parent') p.parent = new AbortController();
+          void loadFutureKp(p.parent?.signal).then(value => {
+            p.empty = Object.keys(value).length === 0;
+            p.elapsed = Math.round(performance.now() - start);
+            p.settled = true;
+          });
+        });
+        await page.waitForFunction(() => window.kpTransferProbe.started > 0, null, {polling:100});
+        if (mode !== 'headers') await page.waitForFunction(() => window.kpTransferProbe.requests[0].headers, null, {polling:100});
+        const result = { entry, mode, headers: await page.evaluate(() => window.kpTransferProbe.requests[0].headers) };
+        if (mode === 'exit') {
+          await page.goto(base + 'document-exit', { waitUntil: 'domcontentloaded' });
+          Object.assign(result, await page.evaluate(() => JSON.parse(sessionStorage.getItem('kp-transfer-exit'))));
+          await page.goto(base + entry + '#today', { waitUntil: 'domcontentloaded', timeout: 90000 });
+          await openProbe('ready');
+        } else {
+          if (mode === 'parent') await page.evaluate(() => window.kpTransferProbe.parent.abort());
+          const settled = await page.waitForFunction(() => window.kpTransferProbe.settled, null,
+            { polling:100, timeout: mode === 'parent' ? 3000 : 13000 }).then(() => true, error => {
+              if (error.name === 'TimeoutError') return false;
+              throw error;
+            });
+          Object.assign(result, await page.evaluate(() => {
+            const p = window.kpTransferProbe;
+            return { settled: p.settled, elapsed: p.elapsed ?? null, empty: p.empty === true, transportAborted: p.requests[0].signal.aborted };
+          }));
+          result.requestReceived = kpTransfers.has(id + ':' + mode);
+          if (!settled) return result;
+          // Do not invalidate this cache. A failed read must release its pending operation.
+          await page.evaluate(() => { window.kpTransferProbe.mode = 'ready'; });
+        }
+        await page.evaluate(() => {
+          void loadFutureKp().then(value => { window.kpTransferProbe.recovered = value.audit?.source === 'recovered'; });
+        });
+        await page.waitForFunction(() => typeof window.kpTransferProbe.recovered === 'boolean', null, {polling:100, timeout:13000});
+        result.recovered = await page.evaluate(() => window.kpTransferProbe.recovered);
+        result.requestReceived = kpTransfers.has(id + ':' + mode);
+        result.recoveryReceived = kpTransfers.has(id + ':ready');
+        // Browsers can cancel an in-flight connection themselves before their trusted pagehide.
+        result.closedConnection = kpTransfers.get(id + ':' + mode)?.closed === true;
+        return result;
+      } catch (error) { error.message = entry + ' ' + mode + ': ' + error.message; throw error; } finally { await context.close(); }
+    }
+    for (const pair of [['headers', 'body'], ['parent', 'exit']]) {
+      const batch = await Promise.all(pair.map(check));
+      results.push(...batch);
+      for (const row of batch) console.log('Kp transfer proof ' + JSON.stringify(row));
+    }
+  }
+  for (const row of results) {
+    assert.equal(row.headers > 0, row.mode !== 'headers');
+    assert.ok(row.requestReceived, JSON.stringify(row));
+    if (row.mode === 'exit') {
+      assert.ok(row.trusted && row.pageAborted && row.closedConnection, JSON.stringify(row));
+    } else {
+      assert.ok(row.settled && row.empty && row.transportAborted, JSON.stringify(row));
+      if (row.mode !== 'parent') assert.ok(row.elapsed >= 7500 && row.elapsed <= 13000, JSON.stringify(row));
+    }
+    assert.ok(row.recovered && row.recoveryReceived, JSON.stringify(row));
+  }
+}
+
+
 let phase = 1;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.gz': 'application/gzip' };
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
+  if (serveKpTransfer(url, response)) return;
   let rel = decodeURIComponent(url.pathname);
   if (!rel.startsWith('/g-index/')) return response.writeHead(404).end();
   rel = rel.slice('/g-index/'.length) || 'index.html';
@@ -82,7 +221,10 @@ async function verifyPageLifetime(browser, base) {
           probe.enabled && url.pathname.endsWith('/future_kp.json') ? 'local' : '';
         if (source) {
           probe.calls.push(source);
-          if (probe.hold) return new Promise((resolve, reject) => probe.pending.push({ source, resolve, reject }));
+          if (probe.hold) return new Promise((resolve, reject) => {
+            probe.pending.push({ source, resolve, reject });
+            probe.onStart?.();
+          });
           return Promise.resolve(new Response(JSON.stringify({ kp: { probe: { source: 'fixture' } } })));
         }
         if (url.origin !== location.origin) return Promise.resolve(new Response('', { status: 503 }));
@@ -101,6 +243,17 @@ async function verifyPageLifetime(browser, base) {
       probe.hold = true;
       const oldRemote = remote().then(() => 'fulfilled', () => 'cancelled');
       const oldLocal = loadFutureKp();
+      // Dismiss the real page only after both simulated transports are actually in flight.
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Both held reads must start before pagehide')), 3000);
+        probe.onStart = () => {
+          if (probe.pending.length < 2) return;
+          clearTimeout(timer);
+          delete probe.onStart;
+          resolve();
+        };
+        probe.onStart();
+      });
       const initial = probe.calls.slice();
       dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
       invalidateFutureKp();
@@ -166,6 +319,7 @@ async function verifyPageLifetime(browser, base) {
   const browser = await browserType.launch(browserType === chromium && process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
     await verifyPageLifetime(browser, base);
+    await verifyFutureKpTransfer(browser, base);
     const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'uk-UA', timezoneId: 'Europe/Kyiv', serviceWorkers: 'allow' });
     await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.fulfill({
       status: 503,
