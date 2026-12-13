@@ -346,17 +346,22 @@
     if(forecast)forecast.dataset.forecastCount='1';
     // The strip owns focus and scroll for this in-page destination.
     root.fp434Go?.('forecast',false);
-    const go=()=>{const tab=document.querySelector('#nrRoute-forecast [data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
-     const strip=document.querySelector('#nrRoute-forecast [data-day-strip]');if(!strip)return;strip.tabIndex=-1;strip.focus({preventScroll:true});
+    const placement=new AbortController();
+    const stop=()=>placement.abort();
+    for(const type of ['pointerdown','wheel','keydown'])destination?.addEventListener(type,stop,{capture:true,signal:placement.signal});
+    const go=()=>{
+     if(placement.signal.aborted||!destination?.classList.contains('active')){stop();return;}
+     const tab=destination.querySelector('[data-p0-forecast-tabs] [data-horizon="1"]');if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
+     const strip=destination.querySelector('[data-day-strip]');if(!strip){stop();return;}strip.tabIndex=-1;strip.focus({preventScroll:true});
      const place=()=>strip.scrollIntoView({block:'start',behavior:'instant'});
-     if(strip.dataset.stripState==='ready'){place();return;}
+     if(strip.dataset.stripState==='ready'){place();stop();return;}
      const observer=new MutationObserver(()=>{
       if(strip.dataset.stripState!=='ready')return;
-      observer.disconnect();
-      clearTimeout(timeout);
       if(strip.isConnected&&!strip.hidden&&strip.closest('.nr-route.active'))place();
+      stop();
      });
-     const timeout=setTimeout(()=>observer.disconnect(),60000);
+     const timeout=setTimeout(stop,60000);
+     placement.signal.addEventListener('abort',()=>{observer.disconnect();clearTimeout(timeout);},{once:true});
      observer.observe(strip,{attributes:true,attributeFilter:['data-strip-state']});
      place();};
     root.requestAnimationFrame?root.requestAnimationFrame(()=>root.requestAnimationFrame(go)):go();

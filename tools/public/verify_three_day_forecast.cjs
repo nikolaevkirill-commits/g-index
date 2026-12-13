@@ -106,7 +106,24 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  await p.locator(active+tabSelector+'"3"]').click();
  return {p,context,panel:p.locator(active+panelSelector),errors};
 }
-async function checkDelayedCore(browser,base,place){
+async function holdShortcutLayout(button){
+ await button.evaluate(el=>{
+  const native=window.requestAnimationFrame;
+  const pending=[];
+  window.__shortcutFrames=pending;
+  // Only the shortcut's click may queue these nested frames. Dispatch them between
+  // a trusted touchStart and touchEnd to cover slow layout during an actual tap.
+  el.addEventListener('click',()=>{
+   window.requestAnimationFrame=first=>native.call(window,stamp=>{
+    const restore=window.requestAnimationFrame;
+    window.requestAnimationFrame=second=>native.call(window,time=>pending.push(()=>second(time)));
+    try{first(stamp);}finally{window.requestAnimationFrame=restore;}
+   });
+  },{capture:true,once:true});
+  el.addEventListener('click',()=>{window.requestAnimationFrame=native;},{once:true});
+ });
+}
+async function checkDelayedCore(browser,base,place,lateLayout=false){
  let release;
  const gate={requested:false,promise:new Promise(resolve=>{release=resolve;})};
  const {p,context,errors}=await setup(browser,base,{mode:'fallback',hourlyState:'fresh',delayedCore:gate,place});
@@ -142,7 +159,9 @@ async function checkDelayedCore(browser,base,place){
   assert(offsets.every(Number.isFinite) && Math.abs(offsets[0]-offsets[1])<1,
    'hourly shortcut moved when NOAA arrived: '+JSON.stringify(offsets));
   console.log('PASS hourly shortcut offset before and after NOAA ('+zone+'): '+offsets.join(' -> ')+' px');
-  await today.locator('[data-hourly-day-strip]').click();
+  const shortcut=today.locator('[data-hourly-day-strip]');
+  if(lateLayout)await holdShortcutLayout(shortcut);
+  await shortcut.click();
   const strip=p.locator('#nrRoute-forecast.active [data-day-three][data-strip-state=ready]');
   await strip.waitFor({timeout:15000});
   assert((await strip.locator('.sr-ds-place').innerText()).includes(zone),'saved zone must be available before core');
@@ -177,7 +196,24 @@ async function checkDelayedCore(browser,base,place){
    assert.equal(row.skyName,'Відкрити небо о '+localClock.format(expected));
   }
   const target=rows[current+1].at;
-  await strip.locator('[data-strip-sky][data-at="'+target+'"]').tap();
+  const button=strip.locator('[data-strip-sky][data-at="'+target+'"]');
+  if(lateLayout){
+   await p.waitForFunction(()=>window.__shortcutFrames?.length);
+   await button.scrollIntoViewIfNeeded();
+   const box=await button.boundingBox(), point={x:box.x+box.width/2,y:box.y+box.height/2};
+   const cdp=await context.newCDPSession(p);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   try{
+    const stillTarget=await p.evaluate(({point,at})=>{
+     for(const run of window.__shortcutFrames.splice(0))run();
+     return document.elementFromPoint(point.x,point.y)?.closest('[data-strip-sky]')?.dataset.at===at;
+    },{point,at:target});
+    assert(stillTarget,'shortcut layout moved the selected row out from under the finger');
+   }finally{
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await cdp.detach();
+   }
+  }else await button.tap();
   const clock=p.locator('#nrRoute-panch.active [data-sky-live] .sr-time-controls[data-mode=selected] time');
   await clock.waitFor({timeout:10000});
   const verify=async()=>{
@@ -711,6 +747,7 @@ async function checkDayBoundaryLabels(browser,base,lang){
   }
   await checkDelayedCore(browser,base,null);
   await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()});
+  await checkDelayedCore(browser,base,{cityId:'barcelona',lat:41.38879,lon:2.15899,zone:'Europe/Madrid',saved_at:new Date(at).toISOString()},true);
   if(process.argv.includes('--delayed-core-only'))return;
   for(const lang of ['uk','en','es','fr'])await checkDayBoundaryLabels(browser,base,lang);
   for(const [width,lang] of [[320,'uk'],[390,'uk'],[1280,'uk'],[390,'en'],[390,'es'],[390,'fr']]){
