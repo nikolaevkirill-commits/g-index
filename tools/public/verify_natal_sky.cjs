@@ -18,6 +18,7 @@ const fixture={name:'',date:'1990-06-15',time:'14:20',utcOff:4,tz:'Europe/Kyiv',
 async function verifyDashaSensitivity(browser){
  const page=await browser.newPage();
  try{
+  await page.addScriptTag({path:path.join(root,'civil_time_v1.js')});
   await page.addScriptTag({path:path.join(root,'natal_sky_v1.js')});
   const results=await page.evaluate(()=>{
    const day=86400000,hour=3600000,width=360/27,birth=Date.UTC(2000,0,1,12);

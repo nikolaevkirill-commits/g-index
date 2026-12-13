@@ -110,13 +110,12 @@ function place(){
 function offsetMs(at,zone){const f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(at));const v=k=>Number(f.find(x=>x.type===k).value);return Date.UTC(v('year'),v('month')-1,v('day'),v('hour')%24,v('minute'),v('second'))-Math.floor(at/1000)*1000;}
 function localAt(ds,hour,zone){const [y,mo,d]=ds.split('-').map(Number),guess=Date.UTC(y,mo-1,d,hour);return guess-offsetMs(guess-offsetMs(guess,zone),zone);}
 function moment(ds){
- const pl=place(),now=Date.now();let todayKyiv='';try{todayKyiv=NRCivilTime.dayKey(now,'Europe/Kyiv')}catch{}
- const localToday=new Intl.DateTimeFormat('en-CA',{timeZone:pl.zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ const pl=place(),now=Date.now(),todayKyiv=NRCivilTime.dayKey(now,'Europe/Kyiv');
  // The date selector follows the Kyiv forecast day; location controls the clock and local noon.
  const today=ds===todayKyiv;
- const dayKey=today?localToday:ds;
+ const dayKey=today?NRCivilTime.dayKey(now,pl.zone):ds;
  const clock=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{timeZone:pl.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
- return {today,at:today?now:localAt(ds,12,pl.zone),dayEnd:localAt(dayKey,24,pl.zone),city:pl.city,clock:x=>clock.format(x)};
+ return {today,dayKey,at:today?now:localAt(ds,12,pl.zone),dayEnd:localAt(dayKey,24,pl.zone),city:pl.city,clock:x=>clock.format(x)};
 }
 function grahasAt(at){
  const L=window.SkyRhythmLunar;if(!L?.bodyLongitude||!L?.at)return null;
@@ -137,7 +136,7 @@ const swText=key=>solarText[key][ix()];
 const windowCache=new Map();
 function daylightCard(ds) {
  const pl=place(),m=moment(ds);
- const date=m.today?new Intl.DateTimeFormat('en-CA',{timeZone:pl.zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(m.at):ds;
+ const date=m.dayKey;
  const key=[date,pl.zone,pl.lat,pl.lon].join('|');
  let result=windowCache.get(key);
  if(!result){
