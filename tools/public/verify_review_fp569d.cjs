@@ -5,6 +5,39 @@
 // countdown and per-day .ics export.
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert/strict');const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
+// Verified Kyiv rows from research_observances_v1.js, Git blob 9df69e0670fa958aaa2532766a7838983fdf824b.
+// SUMMARY is the Ukrainian category name; DESCRIPTION retains the distinct original Drik event label.
+const drikExports=[
+ {day:'2026-12-04',category:'ekadashi',summary:'Екадаші',sourceLabel:'Utpanna Ekadashi'},
+ {day:'2026-12-06',category:'pradosh',summary:'Прадош',sourceLabel:'Ravi Pradosh Vrat'},
+ {day:'2026-12-07',category:'masik_shivaratri',summary:'Масік Шіваратрі',sourceLabel:'Masik Shivaratri'},
+ {day:'2026-12-08',category:'amavasya',summary:'Амавасья',sourceLabel:'Margashirsha Amavasya'}
+];
+function verifyDownloadedEvent(calendar,expected){
+ const lines=calendar.split('\r\n');
+ assert(lines.every(line=>Buffer.byteLength(line,'utf8')<=75),'downloaded ICS line exceeds 75 octets');
+ const unfolded=calendar.replace(/\r\n[ \t]/g,'').split('\r\n');
+ assert.equal(unfolded[0],'BEGIN:VCALENDAR');
+ assert.deepEqual(unfolded.slice(-2),['END:VCALENDAR','']);
+ const starts=unfolded.flatMap((line,i)=>line==='BEGIN:VEVENT'?[i]:[]);
+ const ends=unfolded.flatMap((line,i)=>line==='END:VEVENT'?[i]:[]);
+ assert.equal(starts.length,1,'the fixture date has one verified event');
+ assert.equal(ends.length,1,'the exported event must have one end');
+ assert(ends[0]>starts[0],'invalid VEVENT boundaries');
+ const fields=unfolded.slice(starts[0]+1,ends[0]);
+ function field(key){
+  const matches=fields.filter(line=>line.startsWith(key+':'));
+  assert.equal(matches.length,1,'expected one '+key+' in VEVENT');
+  return matches[0].slice(key.length+1);
+ }
+ const tomorrow=new Date(expected.day+'T12:00:00Z');
+ tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+ assert.equal(field('DTSTART;VALUE=DATE'),expected.day.replace(/-/g,''),'downloaded DTSTART disagrees with verified Drik date');
+ assert.equal(field('DTEND;VALUE=DATE'),tomorrow.toISOString().slice(0,10).replace(/-/g,''),'wrong exclusive DTEND');
+ assert.equal(field('SUMMARY'),expected.summary,'downloaded SUMMARY disagrees with verified Drik category');
+ assert.equal(field('DESCRIPTION').split('\\n')[0],expected.sourceLabel,'downloaded DESCRIPTION disagrees with original Drik label');
+ assert.equal(field('UID'),'skyrhythm-'+expected.day+'-'+expected.category+'@neborhythm.local','wrong event UID');
+}
 const mime=f=>f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.webp')?'image/webp':f.endsWith('.woff2')?'font/woff2':'application/octet-stream';
 const srv=http.createServer((q,s)=>{const f=decodeURIComponent(q.url.split('?')[0]).slice(1)||'index.html';const p=path.resolve(root,f);if(!p.startsWith(root+path.sep)){s.writeHead(403);return s.end()}fs.readFile(p,(e,b)=>{if(e){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':mime(f)});s.end(b)})});
 const feed=JSON.parse(fs.readFileSync(path.join(root,'consumer_cloud/forecast.json'),'utf8'));const now=new Date(Date.parse(feed.generated_at)+3600e3);
@@ -34,22 +67,60 @@ try{for(const [w,h] of [[320,694],[390,844]]){
   return {shown:document.querySelector('[data-week-next]')?.dataset.weekNext||'',exp:exp||''}});
  assert.equal(nx.shown,nx.exp,'next event = first verified Drik date after today');n++;
  if(w===390){await p.evaluate(()=>fp434Go('forecast',false));await p.locator('[data-week-events]').waitFor();
-  const ics=await p.evaluate(()=>[...document.querySelectorAll('[data-week-ics]')].map(b=>{const ds=b.dataset.weekIcs,txt=SRWeekAhead.icsFor(ds);
-   return {ds,start:/DTSTART;VALUE=DATE:(\d{8})/.exec(txt)?.[1],lines:txt.split('\r\n').every(l=>new TextEncoder().encode(l).length<=75),events:SRCalendarAuthority.resolve(ds,'Europe/Kyiv').events.length}}));
-  assert(ics.length>0,'ics buttons present');for(const x of ics){assert.equal(x.start,x.ds.replace(/-/g,''));assert(x.lines);assert(x.events>0);n+=3;}
-  const button=p.locator('[data-week-ics]').first();
+  async function verifyExportWeek(fixedDate,expectedDates){
+   if(fixedDate){
+    await p.clock.setFixedTime(new Date(fixedDate+'T12:00:00Z'));
+    await p.evaluate(()=>SRWeekAhead.render());
+   }
+   const week=await p.evaluate(()=>{
+    const first=NRCivilTime.dayKey(Date.now(),'Europe/Kyiv');
+    const sourceDates=[],verified=[];
+    for(let offset=0;offset<7;offset++){
+     const date=new Date(first+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+offset);
+     const day=date.toISOString().slice(0,10),record=SRCalendarAuthority.resolve(day,'Europe/Kyiv');
+     if(record.status==='source_verified'){verified.push(day);if(record.events.length)sourceDates.push(day);}
+    }
+    const buttons=[...document.querySelectorAll('[data-week-ics]')].map(b=>b.dataset.weekIcs);
+    return {first,sourceDates,verified,buttons};
+   });
+   if(fixedDate){
+    assert.equal(week.first,fixedDate);
+    assert.equal(week.verified.length,7,'all seven fixture dates have verified Drik coverage');
+    assert.deepEqual(week.sourceDates,expectedDates,'fixed Drik export dates');
+   }
+   assert.deepEqual(week.buttons,week.sourceDates,'ICS buttons must match all and only verified event dates');
+   for(const day of week.buttons){
+    const text=await p.evaluate(ds=>SRWeekAhead.icsFor(ds),day);
+    assert.equal(typeof text,'string','verified export must produce ICS');
+    assert.equal(/DTSTART;VALUE=DATE:(\d{8})/.exec(text)?.[1],day.replace(/-/g,''));
+    assert(text.split('\r\n').every(line=>Buffer.byteLength(line,'utf8')<=75));n+=2;
+   }
+   n++;
+  }
+  await verifyExportWeek();
+  await verifyExportWeek('2026-12-13',[]);
+  await verifyExportWeek('2026-12-04',drikExports.map(event=>event.day));
   await p.evaluate(()=>{
    Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});
    Object.defineProperty(navigator,'share',{value:async()=>{throw new DOMException('test rejection','NotAllowedError')},configurable:true});
   });
-  const [fallback]=await Promise.all([p.waitForEvent('download',{timeout:10000}),button.click()]);
-  assert.equal(fallback.suggestedFilename(),'SkyRhythm-'+await button.getAttribute('data-week-ics')+'.ics');
-  assert((await button.locator('..').locator('[data-week-ics-status]').textContent()).trim());
+  for(const expected of drikExports){
+   const item=p.locator('[data-week-ics="'+expected.day+'"]');
+   const [fallback]=await Promise.all([p.waitForEvent('download',{timeout:10000}),item.click()]);
+   assert.equal(fallback.suggestedFilename(),'SkyRhythm-'+expected.day+'.ics');
+   const calendar=await fs.promises.readFile(await fallback.path(),'utf8');
+   assert.equal(calendar,await p.evaluate(ds=>SRWeekAhead.icsFor(ds),expected.day),'the downloaded bytes must match the verified day');
+   verifyDownloadedEvent(calendar,expected);
+   assert((await item.locator('..').locator('[data-week-ics-status]').textContent()).trim());n++;
+  }
+  const button=p.locator('[data-week-ics]').first();
   let downloads=0;p.on('download',()=>downloads++);
   await p.evaluate(()=>Object.defineProperty(navigator,'share',{value:async()=>{throw new DOMException('test cancellation','AbortError')},configurable:true}));
   await button.click();
   await p.waitForFunction(()=>!document.querySelector('[data-week-ics]').disabled);
   assert.equal(downloads,0,'cancelling share must not download');
+  await p.clock.setFixedTime(now);
+  await p.evaluate(()=>SRWeekAhead.render());
   n+=3;}
  if(w===390){await p.evaluate(()=>fp434Go('panch',false));
   const disclosure=p.locator('.nr-sky-expand');
