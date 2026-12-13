@@ -4,6 +4,58 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
 const server=http.createServer((q,r)=>{const f=path.resolve(root,'.'+new URL(q.url,'http://localhost').pathname);if(!f.startsWith(root+path.sep)){r.writeHead(403);return r.end()}fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':mime[path.extname(f)]||'application/octet-stream'});r.end(e?'':d)})});
 function luminance(c){const a=c.match(/[\d.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return a[0]*.2126+a[1]*.7152+a[2]*.0722}
 function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+// NASA GSFC, global date of greatest eclipse; solar and lunar decade catalogs:
+// https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html
+// https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html
+const globalEclipses = {
+  annular: ['2027-02-06','2028-01-26','2030-06-01'],
+  total_solar: ['2027-08-02','2028-07-22','2030-11-25'],
+  partial_solar: ['2029-01-14','2029-06-12','2029-07-11','2029-12-05'],
+  total_lunar: ['2028-12-31','2029-06-26','2029-12-20'],
+  partial_lunar: ['2028-01-12','2028-07-06','2030-06-15'],
+  penumbral: ['2027-02-20','2027-07-18','2027-08-17','2030-12-09']
+};
+async function verifyEclipseCatalog(page, entry) {
+  const facts = await page.evaluate(() => {
+    const events = [];
+    for(let y=2027;y<=2030;y++) events.push(..._nasaEclipseCatalog(y));
+    const modelRows = [];
+    for(let y=2025;y<=2030;y++) modelRows.push(...modelEclipseCatalog(y));
+    const historical = ['2025-03-13','2025-09-08'].map(day => {
+      const date = new Date(day+'T12:00:00Z');
+      const next = nearestCatalogEclipse(date);
+      const model = computeMiFromEclipses(date);
+      return [next.ds, model.Mi, model.mTip.includes('історична позначка')];
+    });
+    return {events, historical, modelRows:modelRows.sort(), physical2025: Array.from(_nasaEclipseCatalog(2025).keys()).sort()};
+  });
+  const expected = Object.entries(globalEclipses).flatMap(([type,days])=>days.map(day=>[day,type]));
+  assert.deepEqual(facts.events.sort(), expected.sort(), entry+' global dates and types');
+  assert.deepEqual(facts.physical2025,['2025-03-14','2025-03-29','2025-09-07','2025-09-21']);
+  // Frozen serialized date/type rows for the entire ee3784d calculation horizon.
+  const digest = require('node:crypto').createHash('sha256').update(JSON.stringify(facts.modelRows)).digest('hex');
+  assert.equal(digest,'b7db29496bcf0142fece49927b2da7ac16b0d1e490e6481a78a000e5711f304c',entry+' legacy eclipse calculation inputs');
+  assert.deepEqual(facts.historical,[['2025-03-14',-2,true],['2025-09-21',-4,true]]);
+  const labels = {
+    uk:['Напівтіньове місячне затемнення','20 лютого','Видимість у вашому місті'],
+    en:['Penumbral lunar eclipse','February','Visibility in your city'],
+    es:['Eclipse lunar penumbral','febrero','La visibilidad en tu ciudad'],
+    fr:['Éclipse lunaire par la pénombre','février','La visibilité dans votre ville']
+  };
+  for(const [lang,[name,month,scope]] of Object.entries(labels)){
+    const shown = await page.evaluate(lang=>{
+      window.NRLocale.set(lang);
+      renderAstronomyEvents(new Date('2027-02-20T11:00:00Z'));
+      const tile=document.getElementById('eclipseEventTile');
+      return {main:tile.querySelector('#eclipseEventMain').textContent,
+        note:tile.querySelector('#eclipseEventSub').textContent,
+        source:tile.querySelector('#eclipseEventSub a')?.href};
+    },lang);
+    assert.ok(shown.main.includes(name) && shown.main.includes(month),entry+' '+lang+' type and date');
+    assert.ok(shown.note.includes('UTC') && shown.note.includes(scope),entry+' '+lang+' global visibility');
+    assert.equal(shown.source,'https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html');
+  }
+}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch(),results=[];
 try{for(const entry of ['index.html','classic.html'])for(const width of [320,390,1280]){
  const c=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',locale:'uk-UA',reducedMotion:'reduce'}),p=await c.newPage();
@@ -42,6 +94,19 @@ try{for(const entry of ['index.html','classic.html'])for(const width of [320,390
   assert.equal(lines,1,entry+' 320 px: “Нейтральна” fits on one line');
  }
  await c.close();}
+ for(const entry of ['index.html','classic.html','design-b17.html']){
+  const web=await browser.newPage({locale:'uk-UA',serviceWorkers:'block',timezoneId:'Europe/Kyiv'});
+  try{
+   await web.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+   await web.goto('http://127.0.0.1:'+server.address().port+'/'+entry+'#more');
+   const archive=web.locator('#nrRoute-expert details.nr-research-gate');
+   await web.locator('button[onclick*="fp434Go(\'expert\'"]:visible').first().click();
+   if (entry !== 'design-b17.html') await archive.locator(':scope > summary').click();
+   await web.locator('#eclipseEventTile').waitFor({state:'visible'});
+   await verifyEclipseCatalog(web,entry);
+  }finally{await web.close();}
+ }
+ console.log('PASS eclipse catalog: 20 global events, 2 historical markers, 3 entry pages, 4 languages');
  console.log(JSON.stringify(results));console.log('PASS selected calendar cards: 2 entries × mobile/desktop, text and score contrast >=4.5; neutral label wraps between words at 320 px');
 }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
 

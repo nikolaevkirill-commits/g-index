@@ -154,7 +154,7 @@ const SHELL_ASSETS = [
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
   './preview-v4/consumer_overview_v1.js?v=fp573-terms',
-  './preview-v4/core_runtime_v1.js?v=fp572-hourly-receipt',
+  './preview-v4/core_runtime_v1.js?v=20261213-eclipse-dates',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js',
@@ -264,7 +264,7 @@ const SHELL_ASSETS = [
   './consumer_authority_v1.js',
   './forecast_journal_v1.js',
   './push_client_v1.js',
-  './core_runtime_v1.js?v=fp572-hourly-receipt',
+  './core_runtime_v1.js?v=20261213-eclipse-dates',
   './mobile_navigation_v1.js',
   './product_shell_v1.js?v=fp573-health-read',
   './plan_calendar_v1.js',
@@ -312,9 +312,9 @@ const SHELL_ASSETS = [
 const PACKED_SHELL_HASHES = Object.freeze({
   './preview-v4/product_shell_v1.js': '7abfd15b00d53e414fa20a7d3f4e251b88c228607715e46a1f1b31230a19013d',
   './product_shell_v1.js': 'cf09d30e2879f9467357d70b0101a6744381272c5a099c3f18f1e05890251d3d',
-  './core_runtime_v1.js': '4c022c547ded9d8a2e5da93ada2d481abaebc1781ca4fb7b8562771e539721eb',
+  './core_runtime_v1.js': '3857cb3d40d2d01b08c61c4fc82a86b6c30947ae4d27c70faaf5a109a980db43',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
-  './preview-v4/core_runtime_v1.js': '68185facccf9186a2cecb448f1e21954904e7799fd960e11641fa68a40d2c78e',
+  './preview-v4/core_runtime_v1.js': 'd550445011ace1390246e6a6e705c143c57793797964e8d6bf0ff7c4919cd1c3',
   './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';
