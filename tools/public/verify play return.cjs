@@ -81,16 +81,18 @@ async function main() {
     await today.locator('[data-day-you]').first().waitFor();
     const link = today.locator('a[href^="natal.html"]');
     assert.equal(await link.count(), 0);
+    const draftToggle = today.locator('details.nr-dv-you-form > summary');
+    const draft = today.locator('[data-natal-form] input[name=date]');
+    await draftToggle.click();
+    await draft.fill('2000-01-15');
+    await draftToggle.click();
+    assert.equal(await draft.inputValue(), '2000-01-15');
     assert(Number.isFinite(publishedAt));
     await page.waitForFunction(() => Boolean(window.__nrConsumerGeneratedAt), null, {timeout:30000});
     assert.notEqual(await page.evaluate(() => window.__nrConsumerGeneratedAt), refreshedAt);
     await page.evaluate(() => {
       window.testOriginalDocument = true;
-      const field = document.createElement('input');
-      field.id = 'test-unsaved-field';
-      field.value = 'Synthetic unsaved draft';
-      document.body.append(field);
-      field.focus();
+      document.activeElement?.blur();
     });
     const resume = () => page.evaluate(() => {
       Object.defineProperty(document, 'hidden', {configurable:true, value:true});
@@ -106,9 +108,12 @@ async function main() {
     await resume();
     await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.waiting,
       null, {polling:200, timeout:90000});
-    assert.equal(await page.locator('#test-unsaved-field').inputValue(), 'Synthetic unsaved draft');
+    assert.equal(await draft.inputValue(), '2000-01-15', 'a collapsed, unfocused draft must survive both refreshes');
     assert.equal(await page.locator('meta[name=test-release]').getAttribute('content'), 'old');
-    await page.evaluate(() => document.getElementById('test-unsaved-field').remove());
+    await draftToggle.click();
+    await draft.fill('');
+    await draftToggle.click();
+    await page.evaluate(() => document.activeElement?.blur());
     await resume();
     try {
       await link.first().waitFor({timeout:25000});

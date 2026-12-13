@@ -98,7 +98,22 @@ function render(){
   if(details)details.before(youBox);else r.append(youBox);
  }
  const youHtml=(window.NRNatalSky?window.NRNatalSky.html(ds,sky):'')+(ds===today&&hour>=18?matchHtml(ds):'');
- if(youBox.dataset.html!==youHtml){const formOpen=youBox.querySelector('.nr-dv-you-form')?.open;youBox.innerHTML=youHtml;youBox.dataset.html=youHtml;if(formOpen)youBox.querySelector('.nr-dv-you-form')&&(youBox.querySelector('.nr-dv-you-form').open=true)}
+ if(youBox.dataset.html!==youHtml){
+  const previous = youBox.querySelector('.nr-dv-you-form');
+  const fields = [...(previous?.querySelectorAll('input') || [])];
+  const focused = fields.find(input => input === document.activeElement)?.name;
+  youBox.innerHTML = youHtml;
+  youBox.dataset.html = youHtml;
+  const current = youBox.querySelector('.nr-dv-you-form');
+  if (previous && current) {
+   current.open = previous.open;
+   for (const input of current.querySelectorAll('input')) {
+    const original = fields.find(field => field.name === input.name);
+    if (original && original.value !== original.defaultValue) input.value = original.value;
+    if (input.name === focused) input.focus({preventScroll:true});
+   }
+  }
+ }
  youBox.hidden=!youHtml;
  const open=whyBox.open;whyBox.innerHTML=`<summary>${esc(t('why'))}</summary><ul>${v.why.map(([k,val])=>`<li><span>${esc(k)}</span><strong>${esc(val)}</strong></li>`).join('')}</ul>`;whyBox.open=open;
 }
