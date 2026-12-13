@@ -176,7 +176,7 @@ const SIGNAL_CONTEXT={
 const MOON_SIGN_NOTE=['Знак, де був Місяць у мить народження. У Джйотіш від нього рахують особисті переходи — як від «точки відліку».','The sign the Moon was in at birth. In Jyotish personal transits are counted from it.','El signo de la Luna al nacer; en Jyotish los tránsitos personales se cuentan desde él.','Le signe de la Lune à la naissance ; en Jyotish, les transits personnels sont comptés depuis lui.'];
 function html(ds,sky){
  const r=lines(ds,sky);
- if(r.missing){return `<div class="nr-dv-you is-empty"><p>${esc(t('add'))}</p><details class="nr-dv-you-form"><summary>${esc(t('addBtn'))}</summary><form data-natal-form><label>${esc(t('date'))}<input type="date" name="date" required></label><label>${esc(t('time'))}<input type="time" name="time"></label><label>${esc(t('zone'))}<input type="text" name="tz" value="${esc(Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Kyiv')}" autocomplete="off"></label><button type="submit">${esc(t('save'))}</button></form></details></div>`}
+ if(r.missing){return `<div class="nr-dv-you is-empty"><p>${esc(t('add'))}</p><details class="nr-dv-you-form"><summary>${esc(t('addBtn'))}</summary><form data-natal-form><label>${esc(t('date'))}<input type="date" name="date" required></label><label>${esc(t('time'))}<input type="time" name="time"></label><label>${esc(t('zone'))}<input type="text" name="tz" placeholder="Europe/Kyiv" required autocomplete="off"></label><button type="submit">${esc(t('save'))}</button></form></details></div>`}
  if(r.invalid)return `<div class="nr-dv-you"><p><b>${esc(t('you'))}</b></p><p class="nr-dv-you-warn">${esc(t('invalid'))}</p></div>`;
  if(r.unavailable)return '';
  const sign=Z[ix()][r.sign];
@@ -199,7 +199,13 @@ document.addEventListener('submit',e=>{
  try{if(typeof setSlotData==='function'&&typeof _activeSlot!=='undefined')setSlotData(_activeSlot,d);else window.NRStorage?.set('personalData_0',JSON.stringify(d))}catch{}
  window.dispatchEvent(new Event('nr:natal'));
 });
-window.NRNatalSky={lines,html,timelineTara};
+function withBirthChart(ds,sky){
+ const query=new URLSearchParams({lang:L()});
+ if(new URLSearchParams(location.search).get('channel')==='play')query.set('channel','play');
+ const label=['Натальна карта','Birth chart','Carta natal','Thème natal'][ix()];
+ return html(ds,sky)+'<p><a href="natal.html?'+esc(query.toString())+'">'+esc(label)+'</a></p>';
+}
+window.NRNatalSky={lines,html:withBirthChart,timelineTara};
 for(const e of ['nr:location','sr:place-changed'])window.addEventListener(e,()=>window.dispatchEvent(new Event('nr:natal-tick')));
 setInterval(()=>{if(!document.hidden)window.dispatchEvent(new Event('nr:natal-tick'));},5*60000);
 })();
