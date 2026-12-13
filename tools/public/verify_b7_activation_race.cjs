@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'../..'),runs=+process.argv[2]||10,entry=proce
 const multi=process.argv.includes('--multi');
 const reconnect=process.argv.includes('--offline-reconnect');
 if(reconnect)assert(multi,'The reconnect regression requires a second tab');
-const html=fs.readFileSync(path.join(root,entry),'utf8').replace(/\r\n/g,'\n');const a=html.indexOf('function pwaReload() {');assert(a>=0,'pwaReload not found');
+const html=fs.readFileSync(path.join(root,entry),'utf8').replace(/\r\n/g,'\n');const a=html.search(/^function pwaReload\(/m);assert(a>=0,'pwaReload not found');
 const pwaReload=html.slice(a,html.indexOf('\n}',a)+2);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');let phase='old';
 const page=`<!doctype html><meta charset=utf-8><script src="sw_update_coordination_v1.js"></script><div id="pwaUpdateBar"><span></span><button>u</button></div><script>
 var _swReg=null;window.NRLocale={language:'uk'};${pwaReload}

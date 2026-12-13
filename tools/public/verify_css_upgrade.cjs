@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
 // The timeout must never masquerade as a successful activation. Test all three entry files.
 for(const entry of ['classic.html','index.html','design-b17.html'])for(const language of ['uk','en','es','fr']){
-  const html=fs.readFileSync(path.join(root,entry),'utf8').replace(/\r\n/g,'\n'),start=html.indexOf('function pwaReload() {');assert(start>=0);
+  const html=fs.readFileSync(path.join(root,entry),'utf8').replace(/\r\n/g,'\n'),start=html.search(/^function pwaReload\(/m);assert(start>=0);
   const source=html.slice(start,html.indexOf('\n}',start)+2);let reloads=0,messages=0,timer;
   const label={textContent:''},button={disabled:false};
   const context={_swReg:{waiting:{postMessage(data){assert.equal(data.type,'SKIP_WAITING');messages++;}}},document:{getElementById(){return {querySelector(s){return s==='span'?label:button}}}},setTimeout(fn,ms){assert.equal(ms,4000);timer=fn;}};

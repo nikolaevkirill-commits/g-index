@@ -27,7 +27,7 @@ async function assertUpdateKeepsPeerQuiet(entry) {
     return new Promise(resolve=>clock.setTimeout(()=>resolve({ok:true}),2300));
   },clock);
   const source=fs.readFileSync(path.resolve(__dirname,'../..',entry),'utf8').replace(/\r\n/g,'\n');
-  const start=source.indexOf('function pwaReload() {');
+  const start=source.search(/^function pwaReload\(/m);
   assert(start>=0);
   const update=source.slice(start,source.indexOf('\n}',start)+2);
   const sent=[];
@@ -64,7 +64,8 @@ async function assertUpdateKeepsPeerQuiet(entry) {
 
 async function assertLateHandoff(entry) {
   const html=fs.readFileSync(path.resolve(__dirname,'../..',entry),'utf8').replace(/\r\n/g,'\n');
-  const a=html.indexOf('function pwaReload() {');
+  const a=html.search(/^function pwaReload\(/m);
+  assert(a>=0);
   const update=html.slice(a,html.indexOf('\n}',a)+2);
   const b=html.indexOf("navigator.serviceWorker.addEventListener('controllerchange', () => {");
   assert(b>=0);
@@ -81,7 +82,7 @@ async function assertLateHandoff(entry) {
     const window={navigator:{serviceWorker},location:{reload(){reloads++}},
       NRUpdateCoordinator:{prepare:()=>new Promise(resolve=>{resolvePreparation=resolve})}};
     const bar={style:{},querySelector:s=>s==='button'?button:label};
-    const context=vm.createContext({window,navigator:window.navigator,_swReg:reg,_swControlledAtBoot:true,
+    const context=vm.createContext({window,navigator:window.navigator,_swReg:reg,_swControlledAtBoot:true,shellChanged:false,
       document:{getElementById:()=>bar},Date:{now:()=>now},
       setTimeout:(fn,delay)=>{timeouts.push({fn,delay});}});
     vm.runInContext(observe,context);
