@@ -102,7 +102,10 @@ function place(){
  const loc=window.SRSkyTime?.place?.(true)||window.SRSkyTime?.snapshot?.()?.loc||null;
  const zone=loc?.zone||'Europe/Kyiv';
  let city='';try{city=window.SRSkyTime?.placeLabel?.(loc)||window.SRSkyTime?.cityLabel?.(loc)||loc?.label||''}catch{}
- return {zone,city:city||zone};
+ // The sky scene can display a Kyiv example. Local daylight windows need the user's selected place.
+ const selected=window.NRLocalContext?.current?window.NRLocalContext.current():loc;
+ const hasPlace=!selected?.example&&selected?.zone===zone&&Number.isFinite(selected?.lat)&&Math.abs(selected.lat)<=90&&Number.isFinite(selected?.lon)&&Math.abs(selected.lon)<=180;
+ return {zone,city:city||zone,lat:hasPlace?selected.lat:null,lon:hasPlace?selected.lon:null};
 }
 function offsetMs(at,zone){const f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(at));const v=k=>Number(f.find(x=>x.type===k).value);return Date.UTC(v('year'),v('month')-1,v('day'),v('hour')%24,v('minute'),v('second'))-Math.floor(at/1000)*1000;}
 function localAt(ds,hour,zone){const [y,mo,d]=ds.split('-').map(Number),guess=Date.UTC(y,mo-1,d,hour);return guess-offsetMs(guess-offsetMs(guess,zone),zone);}
@@ -120,6 +123,93 @@ function grahasAt(at){
  try{const moon=L.bodyLongitude(at,'Moon'),sat=L.bodyLongitude(at,'Saturn'),jup=L.bodyLongitude(at,'Jupiter');
   return {Moon:{sign:Math.floor(moon/30)%12,nakshatra:L.at(at).nakshatra-1},Saturn:{sign:Math.floor(sat/30)%12},Jupiter:{sign:Math.floor(jup/30)%12}};}catch{return null}
 }
+const solarText={
+ title:['Місцеві вікна дня','Local daylight windows','Intervalos solares locales','Intervalles solaires locaux'],
+ unknown:['Виберіть місце з відомими координатами й часовим поясом.','Choose a location with known coordinates and a time zone.','Elige un lugar con coordenadas y zona horaria conocidas.','Choisissez un lieu dont les coordonnées et le fuseau horaire sont connus.'],
+ polar:['Схід і захід Сонця в межах цієї місцевої доби не встановлено.','Sunrise and sunset could not both be established for this local date.','No se han determinado tanto la salida como la puesta del sol para esta fecha local.','Le lever et le coucher du Soleil ne sont pas tous deux établis pour cette date locale.'],
+ noSolar:['Місцеві вікна поки недоступні.','Local daylight windows are currently unavailable.','Los intervalos solares locales no están disponibles.','Les intervalles solaires locaux sont indisponibles.'],
+ wed:['У середу за цією традицією Абхіджит не застосовують.','In this tradition Abhijit is not used on Wednesdays.','Esta tradición no usa Abhijit los miércoles.','Dans cette tradition, Abhijit ne s’applique pas le mercredi.'],
+ periods:['Орієнтовні інтервали Сатурна','Approximate Saturn intervals','Intervalos aproximados de Saturno','Intervalles approximatifs de Saturne'],
+ wait:['Обчислюємо інтервали…','Calculating intervals…','Calculando los intervalos…','Calcul des intervalles…'],
+ unavailable:['Межі цього періоду не встановлено.','The boundaries could not be established.','No se han establecido los límites del período.','Les limites de la période n’ont pas été établies.']
+};
+const swText=key=>solarText[key][ix()];
+const windowCache=new Map();
+function daylightCard(ds) {
+ const pl=place(),m=moment(ds);
+ const date=m.today?new Intl.DateTimeFormat('en-CA',{timeZone:pl.zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(m.at):ds;
+ const key=[date,pl.zone,pl.lat,pl.lon].join('|');
+ let result=windowCache.get(key);
+ if(!result){
+  result={state:'unknown'};
+  if(pl.lat!==null){
+   result={state:'polar'};
+   try{
+    const A=window.Astronomy,observer=new A.Observer(pl.lat,pl.lon,0);
+    const {start,end}=window.PersonalDayline.civilDay(date,pl.zone);
+    const rise=A.SearchRiseSet('Sun',observer,1,new Date(start),1.1)?.date?.getTime();
+    const set=Number.isFinite(rise)?A.SearchRiseSet('Sun',observer,-1,new Date(rise+1),1.1)?.date?.getTime():null;
+    if(Number.isFinite(rise)&&Number.isFinite(set)&&rise>=start&&rise<end&&set>rise&&set<end){
+     const weekday=new Date(date+'T12:00:00Z').getUTCDay(),length=set-rise;
+     const eighth=k=>[rise+(k-1)*length/8,rise+k*length/8];
+     result={state:'computed',weekday,rows:[
+      [0,rise+7*length/15,rise+8*length/15],
+      [1,...eighth([8,2,7,5,6,4,3][weekday])],
+      [2,...eighth([5,4,3,2,1,7,6][weekday])]
+     ].sort((a,b)=>a[1]-b[1])};
+    }
+   }catch{result={state:'noSolar'};}
+  }
+  if(windowCache.size>=16)windowCache.delete(windowCache.keys().next().value);
+  if(result.state!=='noSolar')windowCache.set(key,result);
+ }
+ const label=esc(swText('title'));
+ let content;
+ if(result.state==='computed'){
+  const names=ix()===0?['Абхіджит','Раху калам','Ямаганда']:['Abhijit','Rahu kalam','Yamaganda'];
+  const rows=result.rows.map(([name,a,b])=>'<li>'+esc(names[name])+' · '+esc(m.clock(a))+'–'+esc(m.clock(b))+'</li>').join('');
+  content='<p>'+esc(pl.city)+' · '+esc(pl.zone)+'</p><ul>'+rows+'</ul>'+(result.weekday===3?'<p>'+esc(swText('wed'))+'</p>':'');
+ }else content='<p>'+esc(swText(result.state))+'</p>';
+ return '<section data-local-windows="'+result.state+'"><h3>'+label+'</h3>'+content+'</section>';
+}
+const periodRequests=new Map();
+function saturnMarkup(item,ds,natalSign){
+ if(!['sade','dhaiya'].includes(item.more)||!Number.isInteger(natalSign))return '';
+ const key=[ds,natalSign,item.more,place().zone,L()].join('|');
+ const current=periodRequests.get(key);
+ return '<details data-saturn-periods="'+esc(key)+'"'+(current?.open?' open':'')+'><summary>'+esc(swText('periods'))+'</summary><p role="status">'+esc(current?.text||swText('wait'))+'</p></details>';
+}
+document.addEventListener('toggle',event=>{
+ const panel=event.target;
+ if(!panel.matches?.('details[data-saturn-periods]'))return;
+ const key=panel.dataset.saturnPeriods;
+ const previous=periodRequests.get(key);
+ if(previous && !(previous.retry && panel.open)){previous.open=panel.open;return;}
+ if(!panel.open)return;
+ const [ds,signText,kind,zone,lang]=key.split('|'),sign=Number(signText),at=moment(ds).at;
+ const lunar=window.SkyRhythmLunar;
+ const state={open:true,text:swText('wait')};
+ periodRequests.set(key,state);
+ const finish=ranges=>{
+  const fmt=new Intl.DateTimeFormat(lang,{day:'numeric',month:'long',year:'numeric',timeZone:zone});
+  const unavailable=solarText.unavailable[I.indexOf(lang)];
+  state.text=ranges.length?ranges.map(({start,end})=>fmt.format(start)+' – '+fmt.format(end)).join(' / '):unavailable;
+  for(const node of document.querySelectorAll('details[data-saturn-periods]')){
+   if(node.dataset.saturnPeriods===key)node.querySelector('[role=status]').textContent=state.text;
+  }
+ };
+ try{
+  const h=house(sign,Math.floor(lunar.bodyLongitude(at,'Saturn')/30));
+  const houses=kind==='sade'?[12,1,2]:[h];
+  if((kind==='dhaiya'&&![4,8].includes(h))||!houses.includes(h)){finish([]);return;}
+  const worker=new Worker(new URL('saturnperiods.js',document.baseURI));
+  const stop=(data,retry=false)=>{clearTimeout(timer);worker.terminate();state.retry=retry;finish(data);};
+  const timer=setTimeout(()=>stop([],true),30000);
+  worker.onmessage=({data})=>stop(data);
+  worker.onerror=()=>stop([],true);
+  worker.postMessage({sign,at,houses});
+ }catch{state.retry=true;finish([]);}
+},true);
 // Vimshottari dasha from the natal Moon (Lahiri, the same lunar_core as every other screen). Year = 365.25 days.
 const DASHA_YEARS=[7,20,6,10,7,18,16,19,17],DASHA_LORD=[['Кету','Венери','Сонця','Місяця','Марса','Раху','Юпітера','Сатурна','Меркурія'],['Ketu','Venus','the Sun','the Moon','Mars','Rahu','Jupiter','Saturn','Mercury'],['Ketu','Venus','el Sol','la Luna','Marte','Rahu','Júpiter','Saturno','Mercurio'],['Ketu','Vénus','le Soleil','la Lune','Mars','Rahu','Jupiter','Saturne','Mercure']];
 function days(n){const f={uk:{one:'добу',few:'доби',many:'діб',other:'доби'},en:{one:'day',other:'days'},es:{one:'día',other:'días'},fr:{one:'jour',other:'jours'}}[L()];return n+' '+(f[new Intl.PluralRules(L()).select(n)]||f.other);}
@@ -214,7 +304,7 @@ function html(ds,sky){
  const badge=r.certain&&sign?`<div class="nr-you-sign"><span class="nr-you-medal" aria-hidden="true">${signGlyph[r.sign]}&#xFE0E;</span><div><p>${esc(p('moon'))} · <strong>${esc(sign)}</strong></p>${nakName?`<p class="nr-you-nak">${esc(NAK_LABEL[ix()])}: <strong>${esc(nakName)}</strong></p>`:''}<small>${esc(MOON_SIGN_NOTE[ix()])}</small></div></div>`:'';
  const nakOnly=!sign&&nakName?'<p class="nr-you-nak">'+esc(NAK_LABEL[ix()])+': <strong>'+esc(nakName)+'</strong></p>':'';
  const limits=[...(!r.certain?['uncertainSign']:[]),...(!r.nakCertain?['uncertainNak']:[])].map(k=>'<p class="nr-dv-you-warn">'+esc(t(k))+'</p>').join('');
- const rows=r.items.map(item=>`<li class="is-${item.k}" data-signal="${item.more}"><span class="nr-you-glyph" aria-hidden="true">${item.symbol}</span><div class="nr-you-signal-content"><div class="nr-you-signal-head"><strong>${esc(SIGNAL_TITLE[item.more][ix()])}</strong><small class="nr-you-tone"><span aria-hidden="true">${SHAPE[item.k]||'●'}</span> ${esc(p(item.k))}</small></div><p>${esc(item.text)}</p>${SIGNAL_CONTEXT[item.more]?'<p class="nr-you-context">'+esc(SIGNAL_CONTEXT[item.more][ix()])+'</p>':''}${MORE[item.more]?`<details class="nr-you-more"><summary>${esc(MORE_LABEL[ix()])}</summary><p>${esc(MORE[item.more][ix()])}</p></details>`:''}</div></li>`).join('');
+ const rows=r.items.map(item=>`<li class="is-${item.k}" data-signal="${item.more}"><span class="nr-you-glyph" aria-hidden="true">${item.symbol}</span><div class="nr-you-signal-content"><div class="nr-you-signal-head"><strong>${esc(SIGNAL_TITLE[item.more][ix()])}</strong><small class="nr-you-tone"><span aria-hidden="true">${SHAPE[item.k]||'●'}</span> ${esc(p(item.k))}</small></div><p>${esc(item.text)}</p>${SIGNAL_CONTEXT[item.more]?'<p class="nr-you-context">'+esc(SIGNAL_CONTEXT[item.more][ix()])+'</p>':''}${saturnMarkup(item,ds,r.sign)}${MORE[item.more]?`<details class="nr-you-more"><summary>${esc(MORE_LABEL[ix()])}</summary><p>${esc(MORE[item.more][ix()])}</p></details>`:''}</div></li>`).join('');
  return `<div class="nr-dv-you"><p><b>${esc(t('you'))}</b> <small>(${esc(t('note'))})</small></p>${badge}${nakOnly}<p class="nr-you-basis">${esc(p('basis'))}${r.snapshot&&!r.nakCertain?' '+esc(r.snapshot):''}</p>${rows?'<ul class="nr-you-items">'+rows+'</ul>':''}${limits}</div>`;
 }
 document.addEventListener('input',e=>{const f=e.target.closest?.('[data-natal-form]');if(f)f.elements.tz.setCustomValidity('');});
@@ -238,7 +328,7 @@ function withBirthChart(ds,sky){
   'A traditional Jyotish reading based on your natal Moon. Birth time is needed for personal periods.',
   'Interpretación tradicional de Jyotish basada en tu Luna natal. La hora de nacimiento es necesaria para los períodos personales.',
   'Lecture traditionnelle du jyotish à partir de votre Lune natale. Les périodes personnelles nécessitent votre heure de naissance.'][ix()];
- return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="natal.html?'+esc(query.toString())+'">'+esc(label)+'</a></p>'+html(ds,sky)+'</section>';
+ return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="natal.html?'+esc(query.toString())+'">'+esc(label)+'</a></p>'+html(ds,sky)+daylightCard(ds)+'</section>';
 }
 window.NRNatalSky={lines,html:withBirthChart,timelineTara};
 for(const e of ['nr:location','sr:place-changed'])window.addEventListener(e,()=>window.dispatchEvent(new Event('nr:natal-tick')));

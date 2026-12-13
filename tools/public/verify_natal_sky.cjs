@@ -45,7 +45,7 @@ async function verifyDashaSensitivity(browser){
  }finally{await page.close();}
 }
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch();let checks=0;
-try{await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
+try{await require('./verify local horoscope.cjs')(b,'http://127.0.0.1:'+srv.address().port,fixture,new Date('2026-12-13T10:00:00Z'));await verifyDashaSensitivity(b);for(const entry of ['classic.html','index.html'])for(const lang of ['uk','en']){
  const c=await b.newContext({locale:lang==='uk'?'uk-UA':'en-GB',serviceWorkers:'block',viewport:{width:390,height:844},timezoneId:'Europe/Kyiv'});await c.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
  await c.addInitScript(f=>{if(!sessionStorage.getItem('nofixture'))localStorage.setItem('personalData_0',JSON.stringify(f))},fixture);
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.clock.setFixedTime(NOW);
