@@ -129,6 +129,7 @@ const solarText={
  noSolar:['Місцеві вікна поки недоступні.','Local daylight windows are currently unavailable.','Los intervalos solares locales no están disponibles.','Les intervalles solaires locaux sont indisponibles.'],
  wed:['У середу за цією традицією Абхіджит не застосовують.','In this tradition Abhijit is not used on Wednesdays.','Esta tradición no usa Abhijit los miércoles.','Dans cette tradition, Abhijit ne s’applique pas le mercredi.'],
  periods:['Орієнтовні інтервали Сатурна','Approximate Saturn intervals','Intervalos aproximados de Saturno','Intervalles approximatifs de Saturne'],
+ alternative:['за DE440s','DE440s','según DE440s','selon DE440s'],
  wait:['Обчислюємо інтервали…','Calculating intervals…','Calculando los intervalos…','Calcul des intervalles…'],
  unavailable:['Межі цього періоду не встановлено.','The boundaries could not be established.','No se han establecido los límites del período.','Les limites de la période n’ont pas été établies.']
 };
@@ -186,19 +187,21 @@ document.addEventListener('toggle',event=>{
  if(previous && !(previous.retry && panel.open)){previous.open=panel.open;return;}
  if(!panel.open)return;
  const [ds,signText,kind,zone,lang]=key.split('|'),sign=Number(signText),at=moment(ds).at;
- const lunar=window.SkyRhythmLunar;
  const state={open:true,text:swText('wait')};
  periodRequests.set(key,state);
  const finish=ranges=>{
   const fmt=new Intl.DateTimeFormat(lang,{day:'numeric',month:'long',year:'numeric',timeZone:zone});
   const unavailable=solarText.unavailable[I.indexOf(lang)];
-  state.text=ranges.length?ranges.map(({start,end})=>fmt.format(start)+' – '+fmt.format(end)).join(' / '):unavailable;
+  const boundaryDate=edge=>window.SkyRhythmSaturn.boundaryLabel(edge,fmt,solarText.alternative[I.indexOf(lang)]);
+  state.text=ranges.length?ranges.map(({start,end})=>boundaryDate(start)+' – '+boundaryDate(end)).join(' / '):unavailable;
   for(const node of document.querySelectorAll('details[data-saturn-periods]')){
    if(node.dataset.saturnPeriods===key)node.querySelector('[role=status]').textContent=state.text;
   }
  };
  try{
-  const h=house(sign,Math.floor(lunar.bodyLongitude(at,'Saturn')/30));
+  const saturn=window.SkyRhythmSaturn?.signAt(at);
+  if(!Number.isInteger(saturn)){finish([]);return;}
+  const h=house(sign,saturn);
   const houses=kind==='sade'?[12,1,2]:[h];
   if((kind==='dhaiya'&&![4,8].includes(h))||!houses.includes(h)){finish([]);return;}
   const worker=new Worker(new URL('saturnperiods.js',document.baseURI));
@@ -256,7 +259,7 @@ function lines(ds,sky){
  }
  if(n.certain){
   if(house(n.sign,g.Moon.sign)===8)items.push({k:'caution',body:'lunar',symbol:'☾',more:'chandra',text:t('chandra')});
-  const hs=house(n.sign,g.Saturn.sign);
+  const hs=house(n.sign,window.SkyRhythmSaturn?.signAt(m.at)??g.Saturn.sign);
   if([12,1,2].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'sade',text:t('sade').replace('{p}',hs===12?1:hs===1?2:3).replace('{h}',ord(hs))});
   else if([4,8].includes(hs))items.push({k:'caution',body:'saturn',symbol:'♄',more:'dhaiya',text:t('dhaiya').replace('{h}',ord(hs))});
   const hj=house(n.sign,g.Jupiter.sign);items.push({k:[2,5,7,9,11].includes(hj)?'good':'info',body:'jupiter',symbol:'♃',more:'jup',text:t('jup').replace('{h}',ord(hj))+([2,5,7,9,11].includes(hj)?t('jup_good'):t('jup_info'))});

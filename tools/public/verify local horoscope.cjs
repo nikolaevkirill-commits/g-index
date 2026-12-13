@@ -1,18 +1,30 @@
 'use strict';
 const assert = require('node:assert/strict');
-const saturnPeriods = require('../../saturnperiods.js');
+const {periodsFor, signAt, boundaryLabel} = require('../../saturnperiods.js');
 
 function testRetrogradeGap(){
-  const day=86400000,origin=Date.UTC(2020,0,1,12);
-  const longitude=time=>{
-    const offset=(time-origin)/day;
-    return (offset>=-30&&offset<0)||(offset>=100&&offset<130)?2:92;
-  };
-  const periods=saturnPeriods(longitude,0,origin-5*day,[1]);
+  const houses=[12,1,2];
+  const periods=periodsFor(10,Date.UTC(2026,11,13),houses);
+  const reference=['2020-01-24T04:26:47Z','2027-06-02T23:58:15Z','2027-10-20T01:42:14Z','2028-02-23T13:54:14Z'];
   assert.equal(periods.length,2);
-  const edges=periods.flatMap(p=>[p.start,p.end]);
-  for(const [i,offset] of [-30,0,100,130].entries())assert(Math.abs(edges[i]-origin-offset*day)<=60000);
-  assert.deepEqual(saturnPeriods(longitude,0,origin+50*day,[1]),[]);
+  for(const [i,edge] of periods.flatMap(p=>[p.start,p.end]).entries()){
+    assert(Math.abs(edge-Date.parse(reference[i]))<=1000,'independently bracketed Swiss boundary '+i);
+  }
+  const end=periods[0].end;
+  assert.equal(signAt(end-1),11);
+  assert.equal(signAt(end),0);
+  assert.deepEqual(periodsFor(10,end,houses),[]);
+  assert.deepEqual(periodsFor(10,end+100*86400000,houses),[]);
+  assert.deepEqual(periodsFor(10,periods[1].start,houses),periods);
+  assert.equal(signAt(Date.UTC(2113,0,1)),null);
+  assert.deepEqual(periodsFor(10,NaN,houses),[]);
+  const localDay=zone=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,day:'2-digit'}).format(end);
+  assert.equal(localDay('UTC'),'02');
+  assert.equal(localDay('Europe/Kyiv'),'03');
+  const disputed=Date.parse('1995-06-02T04:59:30Z');
+  const dayFormat=zone=>new Intl.DateTimeFormat('en-GB',{timeZone:zone,dateStyle:'long'});
+  assert.match(boundaryLabel(disputed,dayFormat('America/Bogota'),'DE440s'),/^1 June 1995 \(DE440s 2 June 1995\)$/);
+  assert.equal(boundaryLabel(disputed,dayFormat('UTC'),'DE440s'),'2 June 1995');
 }
 
 module.exports=async function verifyLocalHoroscope(browser,base,profile,now){
@@ -51,6 +63,17 @@ module.exports=async function verifyLocalHoroscope(browser,base,profile,now){
       assert(!workers.some(url=>url.endsWith('/saturnperiods.js')),'rendering Today must not start the long Saturn scan');
       await details.locator('summary').click();
       await page.waitForFunction(()=>/2020.+2027.+\/.+2027.+2028/.test(document.querySelector('#nrRoute-today details[data-saturn-periods] [role=status]')?.textContent));
+      if(locale==='uk-UA'){
+        await page.evaluate(()=>{
+          const real=window.NRLocalContext;
+          window.NRLocalContext={...real,current:()=>({zone:'UTC',lat:51.48,lon:0,cityId:'greenwich'})};
+          window.dispatchEvent(new Event('nr:natal-tick'));
+        });
+        const utc=page.locator('#nrRoute-today details[data-saturn-periods*="|UTC|"]').first();
+        await utc.locator('summary').click();
+        await utc.getByRole('status').getByText(/2 червня 2027/).waitFor();
+        await page.evaluate(()=>window.__restoreLocal());
+      }
       assert(workers.some(url=>url.endsWith('/saturnperiods.js')),'use a dedicated worker');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no overflow at 320px');
       await page.evaluate(()=>{
