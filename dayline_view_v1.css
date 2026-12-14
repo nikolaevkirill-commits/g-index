@@ -119,9 +119,9 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
  background:linear-gradient(180deg,#08122459,#574e4c42 65%,#091424),url('SkyRhythm horizon.webp') center 82%/cover}
 .sr-time-stage::before,.sr-time-stage::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
 .sr-time-stage::before{background:linear-gradient(#08122470,transparent 80%);opacity:calc(1 - var(--sky-light,0))}
-.sr-time-stage::after{background:radial-gradient(ellipse at 50% 52%,#ff9942cc,transparent 65%);
- opacity:var(--sky-twilight,0);transform:translateX(var(--sun-shift,0%))}
-.sr-time-sun[data-clock-mode=playing] .sr-time-stage::after{will-change:opacity,transform}
+.sr-time-stage::after{background:radial-gradient(ellipse 70.71% 73.54% at calc(50% + var(--sun-shift,0%)) 52%,#ff9942cc,transparent 65%);
+ opacity:var(--sky-twilight,0)}
+.sr-time-sun[data-clock-mode=playing] .sr-time-stage::after{will-change:opacity}
 .sr-time-sun[data-clock-mode=playing] .sr-time-stage::before{will-change:opacity}
 .sr-time-stage [data-time-alt]{font-variant-numeric:tabular-nums}
 
