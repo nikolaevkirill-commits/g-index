@@ -55,7 +55,7 @@ const t=k=>T[k][ix()];
 const ord=n=>L()==='en'?n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th'):L()==='fr'?n+(n===1?'er':'e'):L()==='es'?n+'.º':String(n);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function slot(){
- try{if(typeof getSlotData==='function'&&typeof _activeSlot!=='undefined'){const d=getSlotData(_activeSlot);if(d?.date)return d}}catch{}
+ try{if(typeof getSlotData==='function'&&typeof _activeSlot!=='undefined'){const d=getSlotData(_activeSlot);return d?.date?d:null}}catch{}
  try{const d=JSON.parse(window.NRStorage?.get('personalData_0','null')||'null');if(d?.date)return d}catch{}
  return null;
 }
@@ -324,13 +324,14 @@ document.addEventListener('submit',e=>{
 function withBirthChart(ds,sky){
  const query=new URLSearchParams({lang:L()});
  if(new URLSearchParams(location.search).get('channel')==='play')query.set('channel','play');
+ const profile=typeof _activeSlot==='number' && [1,2].includes(_activeSlot)?'#profile-'+_activeSlot:'';
  const label=['Натальна карта','Birth chart','Carta natal','Thème natal'][ix()];
  const heading=['Персональний гороскоп','Personal horoscope','Horóscopo personal','Horoscope personnel'][ix()];
  const intro=['Традиційне тлумачення джйотіш за вашим натальним Місяцем. Для особистих періодів потрібен час народження.',
   'A traditional Jyotish reading based on your natal Moon. Birth time is needed for personal periods.',
   'Interpretación tradicional de Jyotish basada en tu Luna natal. La hora de nacimiento es necesaria para los períodos personales.',
   'Lecture traditionnelle du jyotish à partir de votre Lune natale. Les périodes personnelles nécessitent votre heure de naissance.'][ix()];
- return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="natal.html?'+esc(query.toString())+'">'+esc(label)+'</a></p>'+html(ds,sky)+daylightCard(ds)+'</section>';
+ return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="natal.html?'+esc(query.toString())+profile+'">'+esc(label)+'</a></p>'+html(ds,sky)+daylightCard(ds)+'</section>';
 }
 window.NRNatalSky={lines,html:withBirthChart,timelineTara};
 for(const e of ['nr:location','sr:place-changed'])window.addEventListener(e,()=>window.dispatchEvent(new Event('nr:natal-tick')));

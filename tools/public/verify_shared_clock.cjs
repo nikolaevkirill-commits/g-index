@@ -121,13 +121,28 @@ const server=http.createServer(async(req,res)=>{
    await today.locator('[data-time-now]').click();
    assert.equal(await sun.getAttribute('data-at'),start.toISOString());
    const play=today.locator('[data-time-play]');
-   await play.click();
-   await p.waitForFunction(()=>+document.querySelector('[data-sky-clock] input').value>=40);
-   const moving=await sun.getAttribute('data-at');
-   await play.click();
+   const playback=await play.evaluate(button=>new Promise(resolve=>{
+    let first=null;
+    function sample(event){
+     if(event.detail.mode!=='playing')return;
+     if(first===null){first=event.detail.at;return;}
+     if(event.detail.at<=first)return;
+     window.removeEventListener('sr:sky-time',sample);
+     button.click();
+     resolve({first,moving:event.detail.at,mode:window.SRSkyTime.snapshot().mode});
+    }
+    window.addEventListener('sr:sky-time',sample);button.click();
+   }));
+   assert.equal(playback.first,+start,'Play starts at the instant shown in Now mode');
+   assert.equal(playback.mode,'selected');
+   const moving=new Date(playback.moving).toISOString();
    const paused=await sun.getAttribute('data-at');
    await p.waitForTimeout(160);
    assert.equal(await sun.getAttribute('data-at'),paused);
+   const selectedLabel=await today.locator('[data-time-mode]').textContent();
+   const mode=selectedLabel.split(' · ')[0];
+   assert.ok(mode.length>0);
+   assert(!(await today.locator('[data-time-alt]').textContent()).includes(mode),'the picture must not duplicate the selected mode label');
    assert.notEqual(moving,start.toISOString());
    await play.click();
    await p.emulateMedia({reducedMotion:'reduce'});
@@ -135,6 +150,14 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(await today.locator('.sr-time-controls').getAttribute('data-mode'),'selected');
    await input(today,500);
    assert.notEqual(await sun.getAttribute('data-at'),paused);
+   await today.locator('[data-time-now]').click();
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   await p.waitForFunction(()=>!document.querySelector('[data-sky-clock] [data-time-play]').disabled);
+   await input(today,1000);
+   const endAt=await sun.getAttribute('data-at');
+   assert(await play.isDisabled(),'playback stops at the end of the local day');
+   await play.evaluate(button=>button.click());
+   assert.equal(await sun.getAttribute('data-at'),endAt);
    await today.locator('[data-time-now]').click();
    const lengths=[];
    for(const date of ['2026-03-29','2026-10-25']){
@@ -205,6 +228,9 @@ const server=http.createServer(async(req,res)=>{
   await p.waitForFunction(at=>location.hash==='#panch'&&SRSkyTime.snapshot().at===Date.parse(at),chosen);
   await p.evaluate(()=>fp434Go('today',false));
   await p.locator('[data-sky-clock] [data-time-open]').click({noWaitAfter:true});
+  const horizon=p.locator('[data-sky-live] .nr-sl-positions');
+  assert.equal(await horizon.evaluate(el=>el.open),false);
+  await horizon.locator('summary').click();
   await p.locator('[data-sky-live] .nr-sl-body[data-body=Sun]').waitFor();
   assert.match(await p.locator('#nrSkyLiveHeading').textContent(),/Києвом/);
   await c.close();

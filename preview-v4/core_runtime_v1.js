@@ -344,12 +344,21 @@ const fmtDate = d => new Date(d).toISOString().slice(0,10);
 // ще вчорашня, тому дашборд у цьому вікні показував учорашній день як "сьогодні".
 // todayKyivStr() — єдине джерело істини для "сьогодні", рахує в Europe/Kyiv напряму
 // (без хардкоду +3, через Intl — коректно і взимку/влітку).
+let lastKyivClockMs,lastKyivSecond,lastKyivDay;
 function todayKyivStr(){
+  const ms=Date.now(),second=Math.floor(ms/1000);
+  if(second===lastKyivSecond && ms>=lastKyivClockMs){
+    lastKyivClockMs=ms;
+    return lastKyivDay;
+  }
   try {
-    return NRCivilTime.dayKey(new Date());
+    const key=NRCivilTime.dayKey(ms,'Europe/Kyiv');
+    lastKyivClockMs=ms;lastKyivSecond=second;lastKyivDay=key;
+    return key;
   } catch(e) { globalThis.NRDiagnostics?.record('catch.41','recoverable');
-    const now = new Date();
-    return fmtDate(new Date(now.getTime() + _kyivFallbackOffsetHours(now) * 3600000));
+    lastKyivSecond=undefined;
+    const now=new Date(ms);
+    return fmtDate(new Date(ms + _kyivFallbackOffsetHours(now) * 3600000));
   }
 }
 // Kyiv civil-day helpers. Noon UTC keeps the calendar key stable across DST
@@ -2290,15 +2299,73 @@ function getEngineScore(dateObj){
     src: c.authority === 'expert_pdf' ? 'override' : 'consumer_source_formula'
   });
 }
+// Consumer data and historical state are updated synchronously. Only hidden DOM
+// views join this queue, and each renderer reads the current state when it runs.
+function createLegacyPlaybackRefresh(refresh) {
+  const pending = new Map();
+  let timer = null, collecting = false, flushing = false, playing = false;
+  let route = location.hash;
+  function run() {
+    timer = null;
+    collecting = true;
+    try { refresh(); } finally { collecting = false; }
+  }
+  function defer(id, paint) {
+    const node = document.getElementById(id);
+    if (!collecting || flushing || !playing || document.hidden ||
+        !node?.closest('details:not([open]),[hidden],[inert],.nr-route:not(.active)')) {
+      pending.delete(id);
+      return false;
+    }
+    pending.set(id,paint);
+    return true;
+  }
+  function flush() {
+    if (flushing) return;
+    flushing = true;
+    try {
+      // If a newer receipt already arrived, apply it before exposing any old view.
+      if (timer !== null) { clearTimeout(timer); run(); }
+      for (const [id,paint] of pending) {
+        pending.delete(id);
+        try { paint(); } catch(e) { globalThis.NRDiagnostics?.record('legacy.consumer_refresh.'+id,'recoverable'); }
+      }
+    } finally { flushing = false; }
+  }
+  window.addEventListener('gindex:consumer-ready', () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(run,50);
+  });
+  window.addEventListener('sr:sky-time', ({detail}) => {
+    const next = !document.hidden && detail?.mode === 'playing';
+    if (playing && (!next || location.hash !== route)) flush();
+    route = location.hash;
+    playing = next;
+  });
+  const onRoute = () => { if (playing || pending.size) flush(); route = location.hash; };
+  window.addEventListener('hashchange',onRoute);
+  window.addEventListener('popstate',onRoute);
+  window.addEventListener('beforeprint',flush);
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',() => { if (document.hidden) { playing = false; flush(); } });
+  function opening(details) {
+    if (!details || (!pending.size && timer === null)) return;
+    if (details.matches('.nr-legacy-details,.nr-advanced,.nr-research-gate') ||
+        [...pending.keys()].some(id => details.contains(document.getElementById(id)))) flush();
+  }
+  document.addEventListener('click', event => {
+    const details = event.target.closest?.('summary')?.parentElement;
+    if (details?.tagName === 'DETAILS' && !details.open) opening(details);
+  },true);
+  document.addEventListener('toggle', event => { if (event.target.open) opening(event.target); },true);
+  return {defer,flush};
+}
+var legacyPlaybackRefresh;
 if (typeof window !== 'undefined') {
   window.getEngineReferenceScore = getEngineReferenceScore;
-  let _legacySyncTimer = null;
-  window.addEventListener('gindex:consumer-ready', () => {
-    clearTimeout(_legacySyncTimer);
-    _legacySyncTimer = setTimeout(() => {
+  legacyPlaybackRefresh = createLegacyPlaybackRefresh(() => {
       const run = (name, fn) => { try { fn(); } catch(e){ globalThis.NRDiagnostics?.record('legacy.consumer_refresh.'+name,'recoverable'); } };
-      run('tick', () => { if (typeof _computeAiCache !== 'undefined') _computeAiCache.clear(); if (typeof renderCurrentPanel === 'function') renderCurrentPanel(); if (typeof syncHero === 'function') syncHero(); });
-      run('hero', () => { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(); });
+      run('tick', () => { if (typeof _computeAiCache !== 'undefined') _computeAiCache.clear(); if (typeof renderCurrentPanel === 'function') renderCurrentPanel(); });
       run('bulletin', () => { if (typeof renderHeroBulletin === 'function') renderHeroBulletin(); });
       run('3day', () => { if (typeof render3Day === 'function' && typeof last3D !== 'undefined' && last3D && Array.isArray(last3D.days) && last3D.days.length) render3Day(last3D); });
       run('week', () => { if (typeof renderWeekSummary === 'function') renderWeekSummary(); });
@@ -2306,9 +2373,8 @@ if (typeof window !== 'undefined') {
       run('provenance', () => { if (typeof renderProvenance === 'function') renderProvenance(); });
       run('disagreement', () => { if (typeof renderDisagreement === 'function') renderDisagreement(); });
       run('theme', () => { if (typeof renderDayTheme === 'function') renderDayTheme(); });
-      run('personal', () => { if (typeof renderPersonal === 'function') renderPersonal(); });
       run('sync', () => { if (typeof syncV702UI === 'function') syncV702UI(); });
-    }, 50);
+      run('hero', () => { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(); });
   });
 }
 function getEngineReferenceScore(dateObj){
@@ -2468,6 +2534,7 @@ function getEngineReferenceScore(dateObj){
   return snapshot;
 }
 function renderHeroBulletin(){
+  if (legacyPlaybackRefresh?.defer('heroBulletin',renderHeroBulletin)) return;
   const elB = el('heroBulletin');
   if(!elB) return;
   const entry = getEngineScore(new Date(todayKyivStr()+'T12:00:00Z'));
@@ -2838,6 +2905,7 @@ function renderScenarioCard(){
 // v88.0 F3: scroll+highlight target row у 27d table.
 // Глобальна (window-scoped) бо викликається з inline onclick у renderScenarioCard.
 window.scrollAndHighlight27d = function(ds){
+  legacyPlaybackRefresh?.flush();
   // Розкриваємо table27Wrap якщо було display:none (perfomance gate первинно ховає до compute)
   const wrap = document.getElementById('table27Wrap');
   if(wrap && wrap.style.display === 'none'){
@@ -2878,6 +2946,67 @@ function moonAgeDays_simple(date){
   const jd = toJD(date);
   const x = (jd - NEWMOON_EPOCH_JD) % SYNODIC;
   return (x + SYNODIC) % SYNODIC;
+}
+// Geocentric positions depend only on the exact TT instant. A receipt can change
+// the formula or its authority without invalidating these immutable positions.
+const calendarPositions=(()=>{
+ const memo=new Map(), pending=new Set(), jobs=new Map();
+ let worker=null,off=false,serial=0,hits=0;
+ function stop(){
+  off=true;
+  worker?.terminate();worker=null;
+  for(const job of jobs.values())clearTimeout(job.timer);
+  jobs.clear();pending.clear();
+ }
+ function receive({data}){
+  const job=jobs.get(data?.id);
+  if(!job)return;
+  const rows=data.result;
+  if(!Array.isArray(rows)||rows.length!==job.times.length||
+    !rows.every((p,i)=>Array.isArray(p)&&p.length===3&&p[0]===job.times[i]&&
+      p.slice(1).every(x=>Number.isFinite(x)&&x>=0&&x<360))){stop();return;}
+  clearTimeout(job.timer);jobs.delete(data.id);
+  for(const [tt,moon,sun] of rows){
+   pending.delete(tt);
+   memo.set(tt,{moon,sun});
+   if(memo.size>256)memo.delete(memo.keys().next().value);
+  }
+ }
+ function prepare(rows){
+  if(off||typeof Worker!=='function'||!rows?.length||jobs.size>=4)return;
+  try{
+   const times=[];
+   for(const row of rows.slice(0,40)){
+    if(!Number.isFinite(row?.date?.getTime?.()))continue;
+    for(const d of [sunriseUTC(row.date),noonUTC(row.date)]){
+     const jd=d.getTime()/86400000+2440587.5;
+     const tt=NRHistoricalTime.timeAtUtc((jd-2440587.5)*86400000).jdTT;
+     if(Number.isFinite(tt)&&!memo.has(tt)&&!pending.has(tt)){
+      times.push(tt);pending.add(tt);
+     }
+    }
+   }
+   if(!times.length)return;
+   if(!worker){
+    worker=new Worker('./ephemeris.js',{name:'SkyRhythm calendar'});
+    worker.onmessage=receive;worker.onerror=worker.onmessageerror=stop;
+   }
+   const id=++serial;
+   jobs.set(id,{times,timer:setTimeout(stop,15000)});
+   worker.postMessage({id,times});
+  }catch{stop();}
+ }
+ function get(tt){const item=memo.get(tt);if(item)hits++;return item;}
+ return {get,prepare,stats:()=>({hits,size:memo.size,pending:pending.size,off})};
+})();
+if(typeof window!=='undefined'&&typeof Worker==='function'){
+ const warmCalendar=()=>{
+  const first=new Date();
+  calendarPositions.prepare(Array.from({length:29},(_,i)=>({date:addDays(first,i-1)})));
+ };
+ window.addEventListener('gindex:consumer-ready',warmCalendar);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',warmCalendar,{once:true});
+ else setTimeout(warmCalendar,0);
 }
 function moonPhaseAngle(date){
   // v88.9.55-fp237 FIX-CRITICAL (аудит-раунд-23, підтверджено реальним тестом
@@ -3637,6 +3766,7 @@ function nextMorningPlanetParade(dateUTC){
 }
 
 function renderAstronomyEvents(dateUTC){
+  if (legacyPlaybackRefresh?.defer('eclipseEventMain',()=>renderAstronomyEvents(dateUTC))) return;
   const eclipseMain = el('eclipseEventMain');
   const eclipseSub = el('eclipseEventSub');
   const paradeMain = el('planetParadeMain');
@@ -3783,6 +3913,7 @@ function autoComputedExtras(dateUTC, kp=0){
 // Відповідає на питання «Яка головна ідея дня?» — одне речення.
 // Без LLM: виводиться детерміновано з Підсумковий бал score + тегів + панчанги.
 function renderDayTheme(){
+  if (legacyPlaybackRefresh?.defer('dayThemeCard',renderDayTheme)) return;
   const card = document.getElementById('dayThemeCard');
   if(!card) return;
   const today = todayKyivStr();
@@ -3848,6 +3979,7 @@ function getDynamicKpForDate_v889125(dateObj){
 window.getDynamicKpForDate_v889125 = getDynamicKpForDate_v889125;
 
 function renderWeekSummary(){
+  if (legacyPlaybackRefresh?.defer('weekSummaryBar',renderWeekSummary)) return;
   const bar = document.getElementById('weekSummaryBar');
   if(!bar) return;
   const today = new Date(todayKyivStr()+'T12:00:00Z');
@@ -4721,7 +4853,16 @@ function _formulaRowForInstant(dateTimeUTC){
 }
 function _computeAiFormula(dateTimeUTC, kp){
   let astro = null;
-  try { astro = _computeAiRaw(dateTimeUTC, kp); } catch(_e){ astro = null; } // phase/Bz/Vsw display only
+  try {
+    // Only these four display fields are consumed here. The historical model
+    // remains available through computeAiLegacyHistorical, outside the live path.
+    if(!Number.isFinite(dateTimeUTC?.getTime?.()))astro={phaseName:'?',phaseDeg:NaN,bzVal:null,vswVal:null};
+    else{
+      const phaseDeg=moonPhaseAngle(dateTimeUTC);
+      astro={phaseDeg,phaseName:phaseNameByAngle(phaseDeg),
+        bzVal:computeBzModifier(lastBz).val,vswVal:computeVswModifier(lastVsw).val};
+    }
+  } catch(_e){ astro = null; } // phase/Bz/Vsw display only
   const {ds, own, state} = _formulaRowForInstant(dateTimeUTC);
   const base = {phaseName: astro ? astro.phaseName : undefined, phaseDeg: astro ? astro.phaseDeg : undefined,
     bzVal: astro ? astro.bzVal : null, vswVal: astro ? astro.vswVal : null, horaEi: 0, snPen: 0, snPenShadow: 0,
@@ -5707,6 +5848,7 @@ function build27dComputed(rows, last3D){
 }
 
 function draw27dTable(){
+  if (legacyPlaybackRefresh?.defer('twentysevenContent',draw27dTable)) return;
   const tbody = document.getElementById('twentysevenContent');
   const todayStr = todayKyivStr();
   const filterVal = document.getElementById('sel27Filter').value;
@@ -5897,6 +6039,7 @@ function render27Day(rows, last3D){
   const tbody = document.getElementById('twentysevenContent');
   if(!rows||!rows.length){ tbody.innerHTML='<tr><td colspan="15" style="color: var(--muted)">Немає даних</td></tr>'; return; }
   _last27Rows = rows;
+  calendarPositions.prepare(rows);
   _27dComputed = build27dComputed(rows, last3D);
   draw27dTable();
   draw27Chart();
@@ -5999,6 +6142,7 @@ async function fetchDGDLast30(){
 }
 
 function renderComparePeriods(){
+  if (legacyPlaybackRefresh?.defer('comparePeriodsBlock',renderComparePeriods)) return;
   const wrap = document.getElementById('comparePeriodsBlock');
   if(!wrap) return;
 
@@ -6209,6 +6353,7 @@ function _ftGetVisibleData(){
 }
 
 function renderForwardTimeline(){
+  if (legacyPlaybackRefresh?.defer('forwardTimelineBlock',renderForwardTimeline)) return;
   const wrap = document.getElementById('forwardTimelineBlock');
   if(!wrap) return;
   if(!_27dComputed || !_27dComputed.length){ wrap.style.display='none'; return; }
@@ -12753,6 +12898,7 @@ function _renderHeroCause(g, kp) {
 // v87.47: Render 7-day G sparkline inside whyCard
 // Використовує _27dComputed (має всі 27 днів: сьогодні + 23 вперед + 3 назад-вчорашні через last3D)
 function _renderWhyTrend(){
+  if (legacyPlaybackRefresh?.defer('whyTrendBlock',_renderWhyTrend)) return;
   const block = document.getElementById('whyTrendBlock');
   const svg = document.getElementById('whyTrendSvg');
   const note = document.getElementById('whyTrendNote');
@@ -13551,6 +13697,7 @@ function enforcePanchFinalPriority(){
 
 // --- WHY BLOCK (decision-first) ---
 function syncPanchSummary(){
+  if (legacyPlaybackRefresh?.defer('panchSummaryLine',syncPanchSummary)) return;
   const pc=_lastPanchCtx;
   const s=el('panchSummaryLine');
   const piLine=el('panchPiLine');
@@ -13605,6 +13752,7 @@ function syncPanchSummary(){
 }
 
 function syncWhy(){
+  if (legacyPlaybackRefresh?.defer('decisionWhy',syncWhy)) return;
   const w=el('decisionWhy');
   if(!w) return;
   const pc=_lastPanchCtx;
@@ -13673,6 +13821,7 @@ function syncWhy(){
 // ═══ v79c G2: Day Plan Card ═══
 // ═══ Patch P: Personal context (always visible) ═══
 function syncPersonalContext(){
+  if (legacyPlaybackRefresh?.defer('personalContextMain',syncPersonalContext)) return;
   const main = el('personalContextMain');
   const sub = el('personalContextSub');
   if(!main||!sub) return;
@@ -13790,6 +13939,7 @@ function syncPersonalContext(){
 }
 
 function syncDayPlanCard(){
+  if (legacyPlaybackRefresh?.defer('dayPlanRows',syncDayPlanCard)) return;
   const box = el('dayPlanRows');
   if(!box) return;
   // v85: Build from state, not DOM-readback
@@ -13953,6 +14103,7 @@ function buildDashboardState(){
 // v87.90: Provenance ledger — повний журнал джерел сьогоднішньої оцінки
 // Чесна відповідь на аудиторську критику "stale fallback тихий, synthetic непомічений"
 function renderProvenance(){
+  if (legacyPlaybackRefresh?.defer('provenanceContent',renderProvenance)) return;
   const el = document.getElementById('provenanceContent');
   if(!el) return;
   const _ds = window.__dashState || {};
@@ -14109,6 +14260,7 @@ function renderProvenance(){
 // v87.90: Anti-action recommender — синтезує Tithi/Vara/Nakshatra/Yoga/Karana/Hora/Taara рекомендації
 // SHAP-style для дій: показує концентровано що робити і що уникати з усіх advice-таблиць
 function renderAntiAction(){
+  if (legacyPlaybackRefresh?.defer('antiActionContent',renderAntiAction)) return;
   const _el = document.getElementById('antiActionContent');
   if(!_el) return;
   // fp412: Jyotish is descriptive context only; Hero owns the verdict.
@@ -14249,6 +14401,7 @@ function renderAntiAction(){
 // v87.90: Model Disagreement Alert — показує LOW CONSENSUS коли різні моделі дають розкид
 // Аудиторська рекомендація: "model disagreement як окремий стан, не як дрібний tooltip"
 function renderDisagreement(){
+  if (legacyPlaybackRefresh?.defer('disagreementAlert',renderDisagreement)) return;
   const _alert = document.getElementById('disagreementAlert');
   if(!_alert) return;
   // fp412: explain provenance divergence only; never synthesize advice.
@@ -14523,6 +14676,7 @@ function renderIntraDayAlert(){
 // v87.90: Counterfactual Analyzer — "що якби?" ablation
 // SHAP-style для астрології: показує який компонент формує день, що якби був інакший
 function renderCounterfactual(){
+  if (legacyPlaybackRefresh?.defer('counterfactualContent',renderCounterfactual)) return;
   const _el = document.getElementById('counterfactualContent');
   if(!_el) return;
   const _ui = window.__uiState || {};
@@ -15494,6 +15648,8 @@ function _mod360(x){ return ((x % 360) + 360) % 360; }
 
 // ── calcSunLongitude(jde): Meeus Ch.25, точність ~0.01° ──────────────────────
 function calcSunLongitude(jde) {
+  const known=typeof calendarPositions==='undefined'?null:calendarPositions.get(jde);
+  if(known)return known.sun;
   const T  = (jde - 2451545.0) / 36525.0;
   const T2 = T * T;
   // Mean longitude L0, mean anomaly M (degrees)
@@ -15512,6 +15668,8 @@ function calcSunLongitude(jde) {
 }
 
 function calcMoonLongitude(jde) {
+  const known=typeof calendarPositions==='undefined'?null:calendarPositions.get(jde);
+  if(known)return known.moon;
   const T = (jde - 2451545.0) / 36525.0;
   const T2 = T * T, T3 = T2 * T, T4 = T3 * T;
 
@@ -15769,8 +15927,10 @@ function _horaSolarDay(dateUTC){
   }
   return null;
 }
-function calcHora(dateUTC) {
-  const day=_horaSolarDay(dateUTC);
+function calcHora(dateUTC, sequence) {
+  const cached=sequence?.day;
+  const day=cached && dateUTC.getTime()>=cached.rise && dateUTC.getTime()<cached.nextRise ? cached : _horaSolarDay(dateUTC);
+  if(sequence)sequence.day=day;
   if(!day)return {planet:null,end:'—',minLeft:0,unavailable:true};
   const now=dateUTC.getTime(), isDay=now<day.set;
   const start=isDay?day.rise:day.set, finish=isDay?day.set:day.nextRise;
@@ -15778,7 +15938,7 @@ function calcHora(dateUTC) {
   const slot=Math.min(11,Math.floor((now-start)/duration));
   const endMs=start+(slot+1)*duration;
   return {planet:HORA_ORDER[(day.firstIdx+(isDay?0:12)+slot)%7],
-    end:new Date(endMs).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}),
+    end:sequence ? sequence.format.format(endMs) : new Date(endMs).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}),
     minLeft:Math.ceil((endMs-now)/60000),endMs};
 }
 
@@ -15790,6 +15950,7 @@ function calcHora(dateUTC) {
 // (Меркурій-хора ще не закінчилась на момент початку слоту). Ця функція
 // проходить слот від початку до кінця, збираючи послідовність планет.
 function calcHoraSequence(startUTC, endUTC, maxEntries){
+  const sequence={format:new Intl.DateTimeFormat('uk-UA',{hour:'2-digit',minute:'2-digit'})};
   const seq = [];
   let cursor = new Date(startUTC.getTime());
   const endMs = endUTC.getTime();
@@ -15800,7 +15961,7 @@ function calcHoraSequence(startUTC, endUTC, maxEntries){
   // one-minute retry; that retry must not consume one of the requested slots.
   while (cursor.getTime() < endMs && seq.length < cap && guard < cap * 4 + 4) {
     guard++;
-    const hora = calcHora(cursor);
+    const hora = calcHora(cursor,sequence);
     if (!hora || !hora.planet) break;
     // v88.9.58-fp240 САМОАУДИТ-ФІКС: на межовому моменті (cursor точно
     // збігається з кінцем хори) calcHora повертає minLeft=0 для хори, що
@@ -15811,7 +15972,7 @@ function calcHoraSequence(startUTC, endUTC, maxEntries){
       cursor = new Date(cursor.getTime() + 60000);
       continue;
     }
-    seq.push({ planet: hora.planet, fromLocal: cursor.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}), endLocal: hora.end });
+    seq.push({ planet: hora.planet, fromLocal: sequence.format.format(cursor), endLocal: hora.end });
     const minLeftMs = hora.minLeft * 60000;
     const nextCursorMs = Number.isFinite(hora.endMs) ? hora.endMs : cursor.getTime() + minLeftMs;
     if (nextCursorMs <= cursor.getTime()) break; // захист від нескінченного циклу
@@ -15909,7 +16070,9 @@ function renderGaugeMoon(G, phaseDeg, kp, phaseName) {
   }
 
   // ── Анімація планет — подвійний rAF: 1й — layout reflow, 2й — offsetWidth вже коректний ──
-  requestAnimationFrame(() => requestAnimationFrame(() => renderPlanetAnimation(kp, phaseDeg, G, _lastPanchCtx, _lastAstroCtx)));
+  const paintPlanets=()=>renderPlanetAnimation(kp, phaseDeg, G, _lastPanchCtx, _lastAstroCtx);
+  if(!legacyPlaybackRefresh?.defer('gaugeMoonWrapTop',paintPlanets))
+    requestAnimationFrame(() => requestAnimationFrame(paintPlanets));
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -16019,9 +16182,59 @@ const PLANET_DEF = [
 // ORBIT_RADII обчислюються в renderPlanetAnimation залежно від W/H
 const ORBIT_RADII = [28, 46, 65, 85, 110, 132]; // запасний fallback
 
-let _planetAnimFrame = null;
-let _planetAnimTimer = null;
-let _planetLastPaint = 0;
+// The legacy canvases may be inside closed details. Layout observers deliver their
+// dimensions and viewport transitions even when no animation frame is running.
+function animateVisibleCanvas(canvas, paint) {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let nearby = false, width = 0, height = 0, frame = 0, lastPaint = null, disposed = false;
+  function ready() {
+    return !disposed && !document.hidden && nearby && width > 0 && height > 0;
+  }
+  function schedule() {
+    if (ready() && !frame) frame = requestAnimationFrame(tick);
+  }
+  function tick(ts) {
+    frame = 0;
+    if (!ready()) return;
+    if (lastPaint === null || ts - lastPaint >= 50) {
+      lastPaint = ts;
+      paint(ts, width);
+    }
+    if (!motion.matches) schedule();
+  }
+  function refresh() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    lastPaint = null;
+    schedule();
+  }
+  const intersection = new IntersectionObserver(([entry]) => {
+    if (nearby === entry.isIntersecting) return;
+    nearby = entry.isIntersecting;
+    refresh();
+  }, {rootMargin:'120px 0px'});
+  const size = new ResizeObserver(([entry]) => {
+    const box = entry.contentRect;
+    if (width === box.width && height === box.height) return;
+    width = box.width;
+    height = box.height;
+    refresh();
+  });
+  intersection.observe(canvas);
+  size.observe(canvas);
+  document.addEventListener('visibilitychange',refresh);
+  motion.addEventListener('change',refresh);
+  return () => {
+    disposed = true;
+    if (frame) cancelAnimationFrame(frame);
+    intersection.disconnect();
+    size.disconnect();
+    document.removeEventListener('visibilitychange',refresh);
+    motion.removeEventListener('change',refresh);
+  };
+}
+
+let stopPlanetAnimation;
 let _planetPhase = {};  // початкові кути планет
 
 function renderPlanetAnimation(kp, moonPhaseDeg, G, panchCtx, astroCtx) {
@@ -16169,11 +16382,7 @@ function renderPlanetAnimation(kp, moonPhaseDeg, G, panchCtx, astroCtx) {
     Saturn:  { norm: 'Дисципліна, витривал.',        retro: 'Виснаження, уповільнення',          eiNorm: 0,  eiRetro: -1 },
   };
 
-  if (_planetAnimFrame) cancelAnimationFrame(_planetAnimFrame);
-  if (_planetAnimTimer) clearTimeout(_planetAnimTimer);
-  _planetAnimFrame = null;
-  _planetAnimTimer = null;
-  _planetLastPaint = 0;
+  stopPlanetAnimation?.();
 
   // ── Швидкість анімації: базовий ACCEL ──
   // Меркурій (87.97 дні) = еталон. Всі інші пропорційно.
@@ -16182,35 +16391,10 @@ function renderPlanetAnimation(kp, moonPhaseDeg, G, panchCtx, astroCtx) {
 
   let t0 = null;
 
-  function draw(ts) {
-    // fp379: the planet canvas sits far below the fold. Do not spend a full
-    // animation frame on it until it is actually near the visible viewport.
-    const _view = canv.getBoundingClientRect();
-    // A closed legacy panel reports a zero-sized canvas at the origin.
-    const _nearViewport = _view.width > 0 && _view.height > 0 &&
-      _view.bottom >= -120 && _view.top <= window.innerHeight + 120;
-    if (document.hidden || !_nearViewport) {
-      _planetAnimFrame = null;
-      _planetAnimTimer = setTimeout(() => {
-        _planetAnimTimer = null;
-        if (!_planetAnimFrame) _planetAnimFrame = requestAnimationFrame(draw);
-      }, 500);
-      return;
-    }
-    // 20 fps is sufficient for this explanatory visual and avoids monopolising
-    // the main thread on slower phones.
-    if (_planetLastPaint && ts - _planetLastPaint < 50) {
-      _planetAnimFrame = requestAnimationFrame(draw);
-      return;
-    }
-    _planetLastPaint = ts;
+  function draw(ts, width) {
     if (!t0) t0 = ts;
     const dt = (ts - t0) / 1000; // секунди від старту
-    // v57: recalc W кожен кадр для підтримки повороту екрану
-    const _bcr2 = canv.getBoundingClientRect();
-    if (_bcr2.width > 10 && Math.abs(_bcr2.width - W) > 2) {
-      // Розмір змінився — рестарт з новими W/H
-      canv._justCreated = true;
+    if (width > 10 && Math.abs(width - W) > 2) {
       renderPlanetAnimation(kp, moonPhaseDeg, G, panchCtx, astroCtx);
       return;
     }
@@ -16566,13 +16750,8 @@ function renderPlanetAnimation(kp, moonPhaseDeg, G, panchCtx, astroCtx) {
       ctx.restore();
     }
 
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      _planetAnimFrame = null;
-      return;
-    }
-    _planetAnimFrame = requestAnimationFrame(draw);
   }
-  _planetAnimFrame = requestAnimationFrame(draw);
+  stopPlanetAnimation = animateVisibleCanvas(canv, draw);
 
   // ── Таблиця планетного впливу — рендериться ОДИН РАЗ (не в draw-loop) ──
   const legEl = document.getElementById('planetLegendTop');
@@ -17228,6 +17407,7 @@ function toggle27View(mode){
 }
 
 function draw27Chart(){
+  if (legacyPlaybackRefresh?.defer('chart27',draw27Chart)) return;
   if(!_27dComputed || !_27dComputed.length) return;
   const canvas = document.getElementById('chart27');
   if(!canvas) return;
@@ -17540,6 +17720,7 @@ function calcAllHoras(dateUTC) {
 }
 
 function renderHoraTimeline(dateUTC, kp, G) {
+  if (legacyPlaybackRefresh?.defer('horaTimeline',()=>renderHoraTimeline(dateUTC, kp, G))) return;
   const wrap = el('horaTimeline');
   const legend = el('horaLegend');
   const axis = el('horaAxis');
@@ -17646,6 +17827,7 @@ function toHHMM_utc(h) {
 // ========================= BEST ACTION TIME =========================
 // ========================= G DECOMPOSITION BAR =========================
 function renderGDecomp(G, kp, ai) {
+  if (legacyPlaybackRefresh?.defer('gDecompBlock',()=>renderGDecomp(G, kp, ai))) return;
   const block = document.getElementById('gDecompBlock');
   const bar   = document.getElementById('gDecompBar');
   const facts = document.getElementById('gDecompFactors');
@@ -17765,9 +17947,7 @@ function renderGDecomp(G, kp, ai) {
 
 // ─── G Flow Canvas v2 ────────────────────────────────────────────
 // Частинки течуть від кожного компонента → G (canvas 80px висота)
-let _gFlowAnimId = null;
-let _gFlowTimer = null;
-let _gFlowLastPaint = 0;
+let stopGFlowAnimation;
 let _gFlowState = {G:0, kp:0, ai:null, particles:[]};
 
 function _gFlowColor(val) {
@@ -17801,11 +17981,9 @@ function initGFlowParticles(kp, ai) {
   return {comps, particles};
 }
 
-function renderGFlowCanvas(G, kp, ai) {
-  const cv = document.getElementById('gFlowCanvas');
-  if(!cv) return;
+function renderGFlowCanvas(cv, width, G, kp, ai) {
   const H = 90;
-  const cw = Math.round(cv.getBoundingClientRect().width) || 460;
+  const cw = Math.max(1, Math.round(width));
   if(cv.width !== cw) cv.width = cw;
   if(cv.height !== H) cv.height = H;
   const W = cv.width;
@@ -17936,41 +18114,17 @@ function renderGFlowCanvas(G, kp, ai) {
 }
 
 function startGFlowAnimation(G, kp, ai) {
-  if(_gFlowAnimId) cancelAnimationFrame(_gFlowAnimId);
-  if(_gFlowTimer) clearTimeout(_gFlowTimer);
-  _gFlowAnimId = null;
-  _gFlowTimer = null;
-  _gFlowLastPaint = 0;
+  stopGFlowAnimation?.();
+  const canvas = document.getElementById('gFlowCanvas');
+  if (!canvas) return;
   _gFlowState = {G, kp, ai, ...initGFlowParticles(kp, ai)};
-  function loop(ts) {
-    const cv = document.getElementById('gFlowCanvas');
-    if (!cv) { _gFlowAnimId = null; return; }
-    const view = cv.getBoundingClientRect();
-    const nearViewport = view.bottom >= -120 && view.top <= window.innerHeight + 120;
-    if (document.hidden || !nearViewport) {
-      _gFlowAnimId = null;
-      _gFlowTimer = setTimeout(() => {
-        _gFlowTimer = null;
-        if (!_gFlowAnimId) _gFlowAnimId = requestAnimationFrame(loop);
-      }, 500);
-      return;
-    }
-    if (_gFlowLastPaint && ts - _gFlowLastPaint < 50) {
-      _gFlowAnimId = requestAnimationFrame(loop);
-      return;
-    }
-    _gFlowLastPaint = ts;
-    renderGFlowCanvas(_gFlowState.G, _gFlowState.kp, _gFlowState.ai);
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      _gFlowAnimId = null;
-      return;
-    }
-    _gFlowAnimId = requestAnimationFrame(loop);
-  }
-  _gFlowAnimId = requestAnimationFrame(loop);
+  stopGFlowAnimation = animateVisibleCanvas(canvas, (_ts, width) => {
+    renderGFlowCanvas(canvas, width, G, kp, ai);
+  });
 }
 
 function renderBestTime(dateUTC, kp, G, panchPCL) {
+  if (legacyPlaybackRefresh?.defer('bestTimeBlock',()=>renderBestTime(dateUTC, kp, G, panchPCL))) return;
   const wrap = document.getElementById('bestTimeBlock');
   const content = document.getElementById('bestTimeContent');
   if(!wrap || !content) return;
@@ -18569,6 +18723,7 @@ function renderMilRec(){ return ''; }
 function renderAviationSwxLine(){ return ''; }
 
 function renderProfileRec() {
+  if (legacyPlaybackRefresh?.defer('profileRec',renderProfileRec)) return;
   const el_ = document.getElementById('profileRec');
   if(!el_) return;
   if(_activeProfile === 'off') { el_.style.display='none'; return; }

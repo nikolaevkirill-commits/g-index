@@ -153,7 +153,17 @@ const ours=r=>inScene(r.target)||(r.removedNodes.length===0&&r.addedNodes.length
 // schedule another fit (above -> below -> above every 120 ms on compact screens).
 // A removed/replaced renderer node is disconnected and is still processed.
 const ownWeekMove=r=>{const nodes=[...r.addedNodes,...r.removedNodes];return nodes.length>0&&nodes.every(n=>n.nodeType===1&&n.isConnected&&n.matches('.nr-b-week,.nr-b-horizon-note,.nr-b-scroll-hint')&&n.parentElement===r.target)};
-const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)))return; // власні вставки сцен ігноруємо; видалення сцени чужим рендером — перемонтовуємо
+// Clock samples change throughout playback. The decorative scenes use the current
+// day and the weather feed; none of their inputs come from these clock panels.
+const clockPanel='[data-sky-clock],[data-sky-live],[data-sky-orrery],[data-moon-hero],[data-kp-pulse],.sr-p0-sky-preview,[data-sun-first-screen]';
+const clockSample=r=>(r.target.nodeType===1?r.target:r.target.parentElement)?.closest(clockPanel);
+const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)||clockSample(r)))return;
+  // Decorative layers depend on these two routes and the shared feed only.
+  if(!recs.some(r=>{
+    const el=r.target.nodeType===1?r.target:r.target.parentElement;
+    return el?.closest('#nrRoute-today,#nrRoute-panch,.nr-o-score')||
+      [...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('#nrRoute-today,#nrRoute-panch,.nr-o-score')||n.querySelector('#nrRoute-today,#nrRoute-panch,.nr-o-score')));
+  }))return; // власні вставки сцен ігноруємо; видалення сцени чужим рендером — перемонтовуємо
   if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mount();watchScores()})}if(document.querySelector('#nrRoute-today.active'))fitSoon();});
 
 /* ---------- Вхід екрана й зміна бала ---------- */
@@ -178,7 +188,7 @@ function watchScores(){document.querySelectorAll('.nr-o-score').forEach(s=>{cons
 
 function start(){if(start.done)return;start.done=true;try{mount()}catch(e){console.error('NRScenes mount',e)}if(!wrapRouter()){let n=0;const t=setInterval(()=>{if(wrapRouter()||++n>40)clearInterval(t)},100)}watchScores();
   mo.observe(document.body,{childList:true,subtree:true,characterData:true});
-  window.addEventListener('nr:locale',()=>{mount();navInd()});addEventListener('resize',navInd);addEventListener('online',mount);addEventListener('offline',mount);navInd();
+  window.addEventListener('gindex:consumer-ready',mount);window.addEventListener('nr:locale',()=>{mount();navInd()});addEventListener('resize',navInd);addEventListener('online',mount);addEventListener('offline',mount);navInd();
   const nav=document.getElementById('mobileNav');if(nav)new MutationObserver(navInd).observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current']});reduce.addEventListener?.('change',mount);
   setInterval(()=>{if(!document.hidden)mount()},60000);
 }

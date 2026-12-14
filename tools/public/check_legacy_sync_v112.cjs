@@ -6,6 +6,7 @@
 // scenario E runs with the current release registry (historical fixture values preserved): expert dates show the PDF decision in every feed state
 // (18.10 governance: expert decision > formula), all other dates keep the v112 rules.
 // usage: CHROME_PATH=... node tests/check_legacy_sync_v112.cjs <app_dir> <out.json>
+require('./Verify legacy playback refresh.cjs');
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const ROOT=process.argv[2],OUT=process.argv[3];
 const mime=f=>f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':f.endsWith('.png')?'image/png':'application/octet-stream';

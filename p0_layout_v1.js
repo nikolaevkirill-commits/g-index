@@ -340,9 +340,28 @@ function forecastOverview(root,ds){
  const chart=root.querySelector('[data-forecast-chart]');
  if(chart)chart.hidden=!graph;
 }
+const chipColors=new Map();
+function cssChipColor(value){
+ if(!chipColors.has(value)){
+  const style=document.createElement('span').style;
+  style.color=value;chipColors.set(value,style.color);
+ }
+ return chipColors.get(value);
+}
 function extras(root,ds){
  const route=root.dataset.overview;
- for(const btn of root.querySelectorAll('[data-day]')){const value=resolvedFor(btn.dataset.day).consumer;btn.dataset.scoreTone=SkyScore.scoreClass(value?.available?value.score:null);for(const number of btn.querySelectorAll('strong')){number.dataset.scoreTone=btn.dataset.scoreTone;/* FP569k: on a light «pressed» chip (week strip, calendar) the sign colour had 1.1:1 contrast; use dark ink there. */number.style.setProperty('color',btn.matches('[aria-pressed="true"]')&&btn.closest('#nrRoute-forecast nav.nr-b-week,.nr-o-days')?'#101429':SkyScore.color(value?.available?value.score:null),'important');number.setAttribute('aria-label',SkyScore.describe(value?.available?value.score:null));}}
+ for(const btn of root.querySelectorAll('[data-day]')){
+  const result=resolvedFor(btn.dataset.day).consumer,score=result?.available?result.score:null;
+  const tone=SkyScore.scoreClass(score),description=SkyScore.describe(score);
+  if(btn.dataset.scoreTone!==tone)btn.dataset.scoreTone=tone;
+  for(const number of btn.querySelectorAll('strong')){
+   if(number.dataset.scoreTone!==tone)number.dataset.scoreTone=tone;
+   const pressed=btn.matches('[aria-pressed="true"]')&&btn.closest('#nrRoute-forecast nav.nr-b-week,.nr-o-days');
+   const color=cssChipColor(pressed?'#101429':SkyScore.color(score));
+   if(number.style.color!==color||number.style.getPropertyPriority('color')!=='important')number.style.setProperty('color',color,'important');
+   if(number.getAttribute('aria-label')!==description)number.setAttribute('aria-label',description);
+  }
+ }
  if(route==='forecast')forecastOverview(root,ds);
  if(route!=='calendar')return;
  let box=root.querySelector('[data-p0-month]');if(!box){box=make('section','sr-p0-month');box.dataset.p0Month='';root.querySelector('.nr-o-hero').after(box);}
@@ -488,7 +507,7 @@ const driverLabel=x=>x.factor==='Kp'?'Геомагнітна складова':x
  const label=hero.querySelector(':scope > label');if(label){label.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=tr('Дата · Київ');});label.dataset.p0Date='';}
  // Keep the original accessible route heading, while removing duplicate visual chrome.
  const heading=root.querySelector('.nr-o-heading');if(heading&&heading.parentElement!==hero)hero.prepend(heading);
- for(const e of [...hero.children])if(!e.matches('[data-reference-title],[data-p0-date],[data-p0-moon],[data-p0-sentence],.nr-o-verdict,[data-p0-source],[data-today-forecast],[data-share-card],.sr-p0-accessible-heading,[data-placement="after-hero"]'))details.append(e);
+ for(const e of [...hero.children])if(!e.matches('[data-reference-title],[data-p0-date],[data-p0-moon],[data-p0-sentence],.nr-o-verdict,[data-day-verdict],[data-day-why],[data-p0-source],[data-today-forecast],[data-share-card],.sr-p0-accessible-heading,[data-placement="after-hero"]'))details.append(e);
  sentence.textContent=tr(sentence.textContent);chip.textContent=tr(chip.textContent);
  details.querySelector(':scope > summary').textContent=tr('Детально: джерела, розрахунок і календар');
  signals.querySelectorAll(':scope > button').forEach((b,i)=>b.textContent=tr(['Астрономія й NOAA','Панчанга','Оцінка дня'][i]));

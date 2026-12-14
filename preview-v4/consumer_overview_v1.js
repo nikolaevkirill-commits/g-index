@@ -354,7 +354,28 @@ function buttons(host,dates,active){
  if(existing.map(x=>x.dataset.day).join()!==dates.join()){
   host.replaceChildren(...dates.map(ds=>{const b=document.createElement('button');b.type='button';b.dataset.day=ds;return b;}));
  }
- for(const b of host.children){const ds=b.dataset.day,r=resolve(ds);b.setAttribute('aria-pressed',String(ds===active));const number=document.createElement('strong');number.className='nr-b-score-value';number.dataset.opKey=NRConsumerAuthority.present(r).opKey||'none';number.textContent=fmt(r.score);b.replaceChildren(document.createTextNode(dateLabel(ds)+' · '),number);b.setAttribute('aria-label',dateLabel(ds)+': '+fmt(r.score)+', '+states[r.state]);const outlook=r.kp_source==='NOAA_27day_outlook';b.dataset.horizon=outlook?'outlook':r.kp_source==='NOAA_3day_slots'?'short':'none';if(outlook){const label=({uk:'27-денний орієнтир NOAA',en:'NOAA 27-day outlook',es:'Perspectiva NOAA de 27 días',fr:'Tendance NOAA à 27 jours'})[window.NRLocale?.language||'uk'];b.append(document.createTextNode(' · '+({uk:'27 дн.',en:'27d',es:'27 d',fr:'27 j'})[window.NRLocale?.language||'uk']));b.title=label;b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+label)}else b.removeAttribute('title');}
+ for(const b of host.children){
+  const ds=b.dataset.day,r=resolve(ds),text=dateLabel(ds)+' · ',score=fmt(r.score);
+  const op=NRConsumerAuthority.present(r).opKey||'none',lang=window.NRLocale?.language||'uk';
+  const outlook=r.kp_source==='NOAA_27day_outlook',horizon=outlook?'outlook':r.kp_source==='NOAA_3day_slots'?'short':'none';
+  const title=outlook?({uk:'27-денний орієнтир NOAA',en:'NOAA 27-day outlook',es:'Perspectiva NOAA de 27 días',fr:'Tendance NOAA à 27 jours'})[lang]:'';
+  const suffix=outlook?' · '+({uk:'27 дн.',en:'27d',es:'27 d',fr:'27 j'})[lang]:'';
+  const aria=dateLabel(ds)+': '+score+', '+states[r.state]+(outlook?' · '+title:'');
+  let number=b.children[0];
+  if(!number?.matches('strong.nr-b-score-value')||b.childNodes[1]!==number||b.firstChild?.nodeType!==3||b.childNodes.length!==(outlook?3:2)||(outlook&&b.lastChild.nodeType!==3)){
+   number=document.createElement('strong');number.className='nr-b-score-value';
+   b.replaceChildren(document.createTextNode(text),number);
+   if(outlook)b.append(document.createTextNode(suffix));
+  }
+  if(b.firstChild.data!==text)b.firstChild.data=text;
+  if(outlook&&b.lastChild.data!==suffix)b.lastChild.data=suffix;
+  if(number.dataset.opKey!==op)number.dataset.opKey=op;
+  if(number.textContent!==score)number.textContent=score;
+  if(b.getAttribute('aria-pressed')!==String(ds===active))b.setAttribute('aria-pressed',String(ds===active));
+  if(b.getAttribute('aria-label')!==aria)b.setAttribute('aria-label',aria);
+  if(b.dataset.horizon!==horizon)b.dataset.horizon=horizon;
+  if(outlook){if(b.title!==title)b.title=title;}else if(b.hasAttribute('title'))b.removeAttribute('title');
+ }
 }
 function renderForecastTable(root,dates,ds){
  const lang=window.NRLocale?.language||'uk',t=({uk:['Дата','Оцінка','Kp макс.','Горизонт','3 дні','27 днів · орієнтир','Немає даних','Що змінилося від попереднього дня','Попередній день недоступний для порівняння.','Зміна оцінки: '],en:['Date','Score','Kp max','Horizon','3 days','27-day outlook','No data','Change from previous day','Previous day unavailable for comparison.','Score change: '],es:['Fecha','Puntuación','Kp máx.','Horizonte','3 días','Perspectiva de 27 días','Sin datos','Cambio respecto al día anterior','Día anterior no disponible para comparar.','Cambio de puntuación: '],fr:['Date','Score','Kp max','Horizon','3 jours','Tendance à 27 jours','Pas de données','Évolution depuis la veille','Jour précédent indisponible pour comparaison.','Variation du score : ']})[lang];
@@ -461,7 +482,42 @@ function snapshot(ds){
   factors:(own.factors||[]).map(f=>pick(f,['factor','value'])),
   scope:'Saved calculation inputs; not verified predictive accuracy. No personal notes or plans.'};
 }
-function update(next){if(next){rows=next;rememberForecast();}if(!mount())return;document.querySelectorAll('[data-overview]').forEach(render);window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
+// Keep the day overview (also read by Sky) and the authoritative rows current.
+// Calendar and Forecast only need their own view when visible or playback stops.
+const pendingViews=new Set();
+let clockPlaying=false;
+function refreshPendingViews(){
+ let rendered=false;
+ for(const root of pendingViews){
+  if(!root.isConnected){pendingViews.delete(root);continue;}
+  if(clockPlaying&&!root.closest('.nr-route.active'))continue;
+  pendingViews.delete(root);render(root);rendered=true;
+ }
+ if(rendered)document.dispatchEvent(new Event('nr:overview-rendered'));
+}
+window.addEventListener('sr:sky-time',event=>{
+ const playing=event.detail?.mode==='playing';
+ if(playing===clockPlaying)return;
+ clockPlaying=playing;
+ if(!playing)refreshPendingViews();
+});
+window.addEventListener('hashchange',refreshPendingViews);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)clockPlaying=false;
+});
+function update(next){
+ if(next){rows=next;rememberForecast();}
+ if(!mount())return;
+ for(const root of document.querySelectorAll('[data-overview]')){
+  // fp434Go sets the URL before updating the route classes.
+  if(clockPlaying&&root.dataset.overview!=='today'&&location.hash!=='#'+root.dataset.overview&&!root.closest('.nr-route.active')){
+   pendingViews.add(root);continue;
+  }
+  pendingViews.delete(root);render(root);
+ }
+ window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();
+ document.dispatchEvent(new Event('nr:overview-rendered'));
+}
 window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName};
 window.addEventListener('nr:locale',()=>update());
 window.addEventListener('nr:outcome',()=>update());

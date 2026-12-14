@@ -383,7 +383,42 @@ function snapshot(ds){
   factors:(own.factors||[]).map(f=>pick(f,['factor','value'])),
   scope:'Saved calculation inputs; not verified predictive accuracy. No personal notes or plans.'};
 }
-function update(next){if(next){rows=next;rememberForecast();}if(!mount())return;document.querySelectorAll('[data-overview]').forEach(render);window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
+// Keep the day overview (also read by Sky) and the authoritative rows current.
+// Calendar and Forecast only need their own view when visible or playback stops.
+const pendingViews=new Set();
+let clockPlaying=false;
+function refreshPendingViews(){
+ let rendered=false;
+ for(const root of pendingViews){
+  if(!root.isConnected){pendingViews.delete(root);continue;}
+  if(clockPlaying&&!root.closest('.nr-route.active'))continue;
+  pendingViews.delete(root);render(root);rendered=true;
+ }
+ if(rendered)document.dispatchEvent(new Event('nr:overview-rendered'));
+}
+window.addEventListener('sr:sky-time',event=>{
+ const playing=event.detail?.mode==='playing';
+ if(playing===clockPlaying)return;
+ clockPlaying=playing;
+ if(!playing)refreshPendingViews();
+});
+window.addEventListener('hashchange',refreshPendingViews);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)clockPlaying=false;
+});
+function update(next){
+ if(next){rows=next;rememberForecast();}
+ if(!mount())return;
+ for(const root of document.querySelectorAll('[data-overview]')){
+  // fp434Go sets the URL before updating the route classes.
+  if(clockPlaying&&root.dataset.overview!=='today'&&location.hash!=='#'+root.dataset.overview&&!root.closest('.nr-route.active')){
+   pendingViews.add(root);continue;
+  }
+  pendingViews.delete(root);render(root);
+ }
+ window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();
+ document.dispatchEvent(new Event('nr:overview-rendered'));
+}
 window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName};
 window.addEventListener('nr:locale',()=>update());
 window.addEventListener('nr:outcome',()=>update());

@@ -190,7 +190,8 @@ function updateTrack(t){
   cursor.hidden=followNow;
   if(!followNow){
    const a=Date.parse(data.start),b=Date.parse(data.end);
-   cursor.style.left=(MARKER_INSET+(bar.clientWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
+   const progress=(t-a)/(b-a);
+   cursor.style.left=`calc(${progress*100}% + ${MARKER_INSET*(1-2*progress)}px)`;
   }
  }
  for(const marker of bar.querySelectorAll('button[data-event-times]')){
@@ -548,6 +549,18 @@ function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');d
  document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();dialog.close();}},true);
  dialog.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select,textarea,summary')].filter(x=>x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 }
+let clockInView=true;
+function watchClockVisibility(){
+ const route=node.closest('.nr-route');
+ if(!route)return;
+ const refresh=()=>{if(route.classList.contains('active')&&!document.hidden)syncClock(window.SRSkyTime?.snapshot?.());};
+ new MutationObserver(refresh).observe(route,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',refresh);
+ if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
+  clockInView=entry.isIntersecting;
+  if(clockInView)refresh();
+ }).observe(node);
+}
 function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayline');node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2></h2><button type="button" data-settings></button></div><p data-place class="sr-dl-muted"></p><div class="sr-dl-story"><small data-kicker></small><p data-headline></p><p data-transition-name class="sr-dl-muted"></p><button type="button" data-explain></button></div><p data-status role="status"></p><div data-track></div><div data-axis></div><div class="sr-dl-actions"><button type="button" data-now></button><button type="button" data-share></button></div><label><span data-scrub-label></span><input type="range" min="0" max="999" value="0"></label><p data-moment tabindex="-1"></p><figure hidden><img width="720" height="480" decoding="async" loading="lazy" alt=""><figcaption><small></small><strong></strong><span></span></figcaption></figure><details data-events><summary></summary><ol></ol></details><details data-method><summary></summary><p data-artnote></p><p data-source></p><p data-convention></p></details><p data-scope class="sr-dl-muted"></p>';
 
  const civilSummary=create('section','sr-dl-civil');civilSummary.dataset.dlCivil='';civilSummary.hidden=true;
@@ -559,7 +572,7 @@ function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayl
  const precise=create('details','sr-dl-technical');precise.dataset.dlTechnical='';
  precise.append(create('summary'),q('[data-status]'),q('[data-track]'),q('[data-axis]'),q('.sr-dl-story'));
  q('[data-place]').after(loadStatus,civilSummary,periods,precise);
- root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();
+ root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();watchClockVisibility();
  q('[data-settings]').onclick=()=>settings(q('[data-settings]'));q('[data-explain]').onclick=()=>explain(currentEvent);q('[data-share]').onclick=share;q('[data-now]').onclick=()=>{followNow=true;previewAt=null;if(!syncing)try{window.SRSkyTime?.live?.()}catch(_){}minute=nowMinute();q('input[type=range]').value=minute;moment();};
  q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(markers).observe(q('[data-track]'));
  const closeDay=create('div','sr-dl-close-day');closeDay.setAttribute('translate','no');closeDay.append(create('p','',w(39)),button(w(20),()=>window.NRConsumerOverview.openOutcome()));root.append(closeDay);
@@ -650,11 +663,16 @@ function notify(){window.dispatchEvent(new Event('sr:dayline-ready'));}
 // FP569k: one time per screen. «Переглянути момент» and «Шлях Сонця» share SRSkyTime: moving either moves both.
 let syncing=false;
 function shareClock(){if(syncing||!data||data.status!=='available'||!window.SRSkyTime?.selectMoment)return;syncing=true;try{SRSkyTime.selectMoment(new Date(at()).toISOString())}finally{syncing=false}}
-window.addEventListener('sr:sky-time',e=>{const s=e.detail;if(syncing||!node||!s||data?.status!=='available')return;
+function syncClock(s){
+ if(syncing||!node||!s||data?.status!=='available'||document.hidden||!node.closest('.nr-route.active'))return;
+ if(s.mode==='playing'&&!clockInView)return;
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(s.mode==='now'){if(!followNow){followNow=true;previewAt=null;minute=nowMinute();q('input[type=range]').value=minute;moment();}return;}
  if(!(s.at>=start&&s.at<end))return; // another day: the panchanga-day slider keeps its own range
- syncing=true;try{selectPreview(s.at);}finally{syncing=false}});
+ if(!followNow&&previewAt===s.at)return;
+ syncing=true;try{selectPreview(s.at);}finally{syncing=false}
+}
+window.addEventListener('sr:sky-time',e=>syncClock(e.detail));
 function selectPreview(time){
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(!(time>=start&&time<end))return;
