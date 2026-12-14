@@ -1,5 +1,6 @@
 """Event-driven release verification: exact runtime bytes, no forecast rewriting."""
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import Request,urlopen
 import hashlib,json,os,time,concurrent.futures,subprocess
 from sync_packed_shell import packed_scripts
@@ -19,7 +20,7 @@ BASE=os.environ.get('PUBLIC_BASE_URL','https://nikolaevkirill-commits.github.io/
 def check(n):
  expected=hashlib.sha256(subprocess.check_output(['git','-C',str(ROOT),'show','HEAD:'+n])).hexdigest()
  try:
-  with urlopen(Request(BASE+n+'?release_sha='+expected,headers={'Cache-Control':'no-cache'}),timeout=20) as r:actual=hashlib.sha256(r.read()).hexdigest()
+  with urlopen(Request(BASE+quote(n,safe="/")+'?release_sha='+expected,headers={'Cache-Control':'no-cache'}),timeout=20) as r:actual=hashlib.sha256(r.read()).hexdigest()
   return {'path':n,'expected':expected,'actual':actual,'ok':expected==actual}
  except Exception as e:return {'path':n,'ok':False,'error':str(e)}
 def verify(timeout=180):
