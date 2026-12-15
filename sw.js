@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'preview-view-20261215';
+const CACHE_VERSION = 'rank-20261215';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -98,10 +98,10 @@ const SHELL_ASSETS = [
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
   './sky_time_v1.js?v=preview-view-20261215',
-  './sky_live_loader_v1.js?v=clock-cache-20261215',
-  './sky_live_v1.js?v=clock-cache-20261215',
+  './sky_live_loader_v1.js?v=rank-20261215',
+  './sky_live_v1.js?v=rank-20261215',
   './sky_ovation_v1.js?v=1',
-  './moon_gl_v1.js?v=stable-size-20261215',
+  './moon_gl_v1.js?v=rank-20261215',
   './sky_evening_v1.js?v=sky-playback-20261214',
   './share_card_v1.js?v=fp569r-design',
   './glossary_v1.js?v=fp577-reveal',
@@ -198,7 +198,7 @@ const SHELL_ASSETS = [
   './saturnperiods.js?v=20261213-verified-transits',
   './day_verdict_v1.js?v=audit-noaa-20261215',
   './space_scene_gl_v1.js?v=fp569r-noaa-locales',
-  './space_scene_v1.js?v=audit-noaa-20261215',
+  './space_scene_v1.js?v=rank-20261215',
   './earth_bluemarble_v1.webp?v=fp569q',
   './week_ahead_v1.js?v=language-20261215',
   './moon_month_v1.js?v=fp569h-p8',

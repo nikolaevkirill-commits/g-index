@@ -107,7 +107,7 @@ function chips(m){
   const g=gOf(m.kp0);
   const summary=g?tx('Сьогодні можлива буря G','A storm is possible today: G',"Hoy es posible una tormenta G","Une tempête est possible aujourd’hui, niveau G")+g:
    m.kp0>=4?tx('Сьогодні можливі збурення','Disturbances are possible today',"Hoy puede haber perturbaciones","Des perturbations sont possibles aujourd’hui"):tx('На сьогодні прогнозують спокійний стан','Today’s forecast is calm',"Hoy se prevé calma","Le calme est prévu aujourd’hui");
-  out.push({icon:'◉',k:tx('Прогноз на сьогодні','Today’s forecast',"Pronóstico de hoy","Prévisions du jour"),v:summary,details:tx('Максимум Kp ','Maximum Kp ',"Kp máximo ","Kp maximal ")+num(m.kp0,2)+tx(' · поріг бурі Kp 5',' · storm threshold Kp 5'," · umbral de tormenta Kp 5"," · seuil de tempête Kp 5"),tone:g?'storm':m.kp0>=4?'watch':'calm'});
+  out.push({icon:'◉',k:tx('Прогноз на сьогодні','Today’s forecast',"Pronóstico de hoy","Prévisions du jour"),v:summary,details:tx('Максимум Kp ','Maximum Kp ',"Kp máximo ","Kp maximal ")+num(m.kp0,2)+tx(' · поріг бурі Kp 5− (4,67)',' · storm threshold Kp 5− (4.67)'," · umbral de tormenta Kp 5− (4,67)"," · seuil de tempête Kp 5− (4,67)"),tone:g?'storm':m.kp0>=4?'watch':'calm'});
  }
  if(m.cme.length){
   const at=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{timeZone:ZONE,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(m.cme[0].arrival_utc));

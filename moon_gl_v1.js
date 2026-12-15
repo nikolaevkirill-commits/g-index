@@ -38,7 +38,7 @@ function program(gl){
  finally{for(const sh of shaders)gl.deleteShader(sh);}
 }
 function sunVector(phaseAngle,limb){const i=phaseAngle*Math.PI/180,t=(((limb%360)+360)%360)*Math.PI/180;return [-Math.sin(i)*Math.sin(t),Math.sin(i)*Math.cos(t),Math.cos(i)];}
-function draw(canvas,{phaseAngle,limb,size=132,earthshine=1}={}){
+function draw(canvas,{phaseAngle,limb,size=132,earthshine=1,playing=false}={}){
  if(!canvas||typeof canvas.getContext!=='function'||!Number.isFinite(phaseAngle)||phaseAngle<0||phaseAngle>180||!Number.isFinite(limb)||!Number.isFinite(size)||size<16||size>512||!Number.isFinite(earthshine)||earthshine<0||earthshine>1)return false;
  let st=states.get(canvas);
  try{
@@ -48,7 +48,8 @@ function draw(canvas,{phaseAngle,limb,size=132,earthshine=1}={}){
    canvas.addEventListener('webglcontextrestored',()=>{st.lost=false;st.failed=false;st.resources=null;canvas.dispatchEvent(new CustomEvent('nr:moon-gl',{bubbles:true,detail:{state:'restored'}}));});
   }
   const {gl}=st;if(st.lost||st.failed||gl.isContextLost())return false;
-  if(!st.resources)st.resources=program(gl);
+  const initializing=!st.resources;
+  if(initializing)st.resources=program(gl);
   const r=st.resources,dpr=Math.min(2,Math.max(1,Number(window.devicePixelRatio)||1)),px=Math.round(size*dpr);
   if(canvas.width!==px||canvas.height!==px){canvas.width=px;canvas.height=px;}const cssSize=size+'px';
   if(canvas.style.width!==cssSize)canvas.style.width=cssSize;
@@ -56,7 +57,14 @@ function draw(canvas,{phaseAngle,limb,size=132,earthshine=1}={}){
   gl.viewport(0,0,px,px);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(r.pr);
   gl.bindBuffer(gl.ARRAY_BUFFER,r.buf);gl.enableVertexAttribArray(r.loc);gl.vertexAttribPointer(r.loc,2,gl.FLOAT,false,0,0);
   gl.uniform3fv(r.s,sunVector(phaseAngle,limb));gl.uniform1f(r.e,earthshine);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)return false;
+  if(gl.isContextLost())return false;
+  // A synchronous GPU readback per tick stalls playback. Check at setup, during playback
+  // at least twice per second of drawing, and on every exact selection or stop.
+  const now=performance.now();
+  if(initializing||!playing||now-(st.checkedAt??-Infinity)>=500){
+   st.checkedAt=now;
+   if(gl.getError()!==gl.NO_ERROR)return false;
+  }
   canvas.dataset.phaseAngle=phaseAngle.toFixed(4);canvas.dataset.limb=limb.toFixed(4);return true;
  }catch(_){if(st)st.failed=true;return false;}
 }

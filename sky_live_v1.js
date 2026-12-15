@@ -204,21 +204,19 @@ function horizonSummary(c,summary){
  // Reconcile the visible list by body. A direction change must not rebuild the entire summary.
  const list=summary?.querySelector('.nr-sl-above');
  if(list&&up.length){
-  const existing=new Map(Array.from(list.children,n=>[n.dataset.lookBody,n]));
-  let cursor=list.firstElementChild;
-  for(const body of up){
-   let row=existing.get(body);
+  // Rows have no interactive children. Update each altitude rank in place, including its identity.
+  while(list.childElementCount>up.length)list.lastElementChild.remove();
+  for(const [rank,body] of up.entries()){
+   let row=list.children[rank];
    if(!row){
-    row=document.createElement('li');row.dataset.lookBody=body;
+    row=document.createElement('li');
     row.append(document.createElement('strong'),document.createElement('span'));
+    list.append(row);
    }
-   existing.delete(body);
+   if(row.dataset.lookBody!==body)row.dataset.lookBody=body;
    writeText(row.firstElementChild,name(body));
    writeText(row.lastElementChild,description(body));
-   if(row!==cursor)list.insertBefore(row,cursor);
-   cursor=row.nextElementSibling;
   }
-  for(const row of existing.values())row.remove();
   writeText(summary.firstElementChild,words.up+' · '+guide.look);
   writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
   summaryContent.delete(summary);
@@ -334,7 +332,19 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 @media(max-width:400px){.nr-sl{padding:12px}.nr-sl .sr-time-controls{padding:6px 10px}.nr-sl .sr-time-controls button{padding-inline:7px}.nr-sl .nr-sl-sky{margin-top:4px}}
 .nr-sl-foot{margin:.5rem 0 0;font-size:.78rem;opacity:.8}.nr-sl-noloc{margin:0;font-size:.92rem}`;
 let host=null,retry=null,last=null,moonCanvas=null,updateControls;
-let moonInView=true,moonObserver;
+let moonInView=true,moonObserver,footObserver,footVisible=true;
+function watchFoot(foot){
+ footObserver?.disconnect();footVisible=true;
+ if(!window.IntersectionObserver)return;
+ footObserver=new IntersectionObserver(entries=>{
+  const entry=entries.at(-1);
+  if(entry.target!==foot||!foot.isConnected)return;
+  const refresh=!footVisible&&entry.isIntersecting;
+  footVisible=entry.isIntersecting;
+  if(refresh&&active())render();
+ });
+ footObserver.observe(foot);
+}
 function watchMoon(box){
  moonObserver?.disconnect();moonInView=true;
  if(!window.IntersectionObserver)return;
@@ -359,7 +369,7 @@ function drawMoon(c){
  if(!moonCanvas){moonCanvas=document.createElement('canvas');moonCanvas.className='nr-sl-moon-gl';moonCanvas.setAttribute('role','img');}
  if(moonCanvas.parentElement!==box)svg.after(moonCanvas);
  if(moonCanvas.getAttribute('aria-label')!==label)moonCanvas.setAttribute('aria-label',label);
- const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152});
+ const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152,playing:host.dataset.clockMode==='playing'});
  if(ok){moonCanvas.dataset.at=c.time.toISOString();if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
 }
 const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMedia('(prefers-reduced-data:reduce)');
@@ -391,7 +401,8 @@ function mount(){
 let ovationModule, ovationLoad;
 function showOvation(s,c){
  const panel=host.querySelector('[data-local-ovation]');
- panel.hidden=s.mode!=='now'||!c.loc;
+ const hide=s.mode!=='now'||!c.loc;
+ if(panel.hidden!==hide)panel.hidden=hide;
  if(panel.hidden)return;
  if(ovationModule){
   ovationModule.updatePanel(panel,c.loc,s.zone,lang(),dataReduced.matches||navigator.connection?.saveData,sync);
@@ -487,6 +498,7 @@ function render(state){
  <div data-aurora-content></div>
  <p class="nr-sl-foot"></p>`;
   content.dataset.sig=sig;
+  watchFoot(content.querySelector('.nr-sl-foot'));
   watchMoon(content.querySelector('.nr-sl-moonbox'));
   content.querySelector('.nr-sl-positions')?.addEventListener('toggle',e=>{
    if(e.currentTarget.open&&host.dataset.clockMode==='playing')render();
@@ -510,7 +522,7 @@ function render(state){
  writeText(content.querySelector('.nr-sl-moonbox>small'),c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
  const aurora=content.querySelector('[data-aurora-content]'),forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
- writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+t+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
+ if(footVisible||s.mode!=='playing')writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+t+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
  drawMoon(c);
 }
 function sync(){
