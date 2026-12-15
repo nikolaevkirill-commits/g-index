@@ -43,7 +43,7 @@ try{for(const lang of ['uk','en']){
  assert.ok(windows.every((x,i)=>x.end-x.start===10800000&&(i===0||x.start===windows[i-1].end)&&x.times.every(t=>t>=x.start&&t<x.end)));n++;
  assert.equal(windows.filter(x=>x.current).length,1);n++;
  assert.equal(await periods.locator('.sr-dl-period-tara').count(),0);
- assert.match(await periods.locator('[data-dl-personal-note]').textContent(),uk?/Додай дані народження/:/Add birth details/);n++;
+ assert.match(await periods.locator('[data-dl-personal-note]').textContent(),uk?/додайте дані про народження в розділі «Для тебе»/:/Enter your birth details in “For you”/);n++;
  await p.evaluate(()=>{
   localStorage.setItem('personalData_0',JSON.stringify({date:'1990-06-15',time:'14:20',utcOff:4,tz:'Europe/Kyiv'}));
   window.dispatchEvent(new Event('nr:natal'));
@@ -64,7 +64,7 @@ try{for(const lang of ['uk','en']){
   window.dispatchEvent(new Event('nr:natal'));
  });
  assert.equal(await periods.locator('.sr-dl-period-tara').count(),0);
- assert.match(await periods.locator('[data-dl-personal-note]').textContent(),uk?/Уточни час народження/:/Add your birth time/);n++;
+ assert.match(await periods.locator('[data-dl-personal-note]').textContent(),uk?/Уточніть час народження/:/Enter your birth time/);n++;
  await p.evaluate(()=>{localStorage.removeItem('personalData_0');window.dispatchEvent(new Event('nr:natal'));});
  if(process.env.FP569O_EVIDENCE&&uk){
   await daySummary.screenshot({path:path.join(process.env.FP569O_EVIDENCE,'dayline_plain_390.png')});
@@ -95,10 +95,10 @@ try{for(const lang of ['uk','en']){
   await p.keyboard.press('Escape');
   await line.locator('[data-dl-next]').click();
   assert.ok((await dlg.locator('h2').textContent()).includes(upcoming.label),'viewing an old event must not replace the next event');
-  await dlg.getByRole('button',{name:'Переглянути цей момент'}).click();
+  await dlg.getByRole('button',{name:'Показати на шкалі часу'}).click();
   assert.equal(await p.evaluate(()=>SRSkyTime.snapshot().at),Date.parse(upcoming.at),'preview must use the exact transition');
   assert.equal(await p.locator('[data-time-sun]').getAttribute('data-at'),upcoming.at,'Sun and event preview share the same instant');
-  assert.match(await line.locator('[data-moment]').textContent(),/^Вибраний час.*Місячний день:.*Сузір’я Місяця:/);
+  assert.match(await line.locator('[data-moment]').textContent(),/^Вибраний час.*Місячний день:.*Накшатра:/);
   assert.equal(await line.locator('.sr-dl-preview-cursor').getAttribute('hidden'),null);
   assert.equal(await line.locator('.sr-dl-now').count(),1);
   const legendOpen=()=>legend.evaluate(el=>el.closest('details').open);

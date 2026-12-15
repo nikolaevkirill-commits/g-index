@@ -13,7 +13,7 @@ const PLAIN={uk:{tithi:'Новий місячний день',nakshatra:'Нов�
 const plainSet=()=>PLAIN[window.NRLocale?.language]||PLAIN.uk;
 const plainKind=k=>plainSet()[k]||k,plainMore=n=>plainSet().more(n);
 // Short marker names (the bubble is ~9 em wide at 200 % text); the full name is in the legend, the next-transition line and the dialog.
-const SHORT={uk:{tithi:'Місячний день',nakshatra:'Сузір’я Місяця',yoga:'Йога дня',karana:'Пів місячного дня'},en:{tithi:'Lunar day',nakshatra:'Moon’s star',yoga:'Day yoga',karana:'Half lunar day'},es:{tithi:'Día lunar',nakshatra:'Estrella lunar',yoga:'Yoga del día',karana:'Medio día lunar'},fr:{tithi:'Jour lunaire',nakshatra:'Étoile lunaire',yoga:'Yoga du jour',karana:'Demi-jour lunaire'}};
+const SHORT={uk:{tithi:'Місячний день',nakshatra:'Накшатра',yoga:'Йога дня',karana:'Пів місячного дня'},en:{tithi:'Lunar day',nakshatra:'Nakshatra',yoga:'Day yoga',karana:'Half lunar day'},es:{tithi:'Día lunar',nakshatra:'Nakshatra',yoga:'Yoga del día',karana:'Medio día lunar'},fr:{tithi:'Jour lunaire',nakshatra:'Nakshatra',yoga:'Yoga du jour',karana:'Demi-jour lunaire'}};
 const shortKind=k=>(SHORT[window.NRLocale?.language]||SHORT.uk)[k]||plainKind(k);
 
 const cache=new Map(),failed=new Set(),KEY='srDayLinePreferencesV1';
