@@ -354,6 +354,13 @@ function paintNextSky(panel,s,loc){
  const city=placeLabel(loc);
  button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
+let stageVisible=true;
+const stageObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ const entry=entries.at(-1);
+ if(!entry||!today?.contains(entry.target))return;
+ stageVisible=entry.isIntersecting;
+ if(stageVisible&&playing&&today.closest('.nr-route.active'))renderToday(snapshot());
+}):null;
 function renderToday(s){
  const loc=s.loc, panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
@@ -377,25 +384,28 @@ function renderToday(s){
    chartKey=key;
   }
   const alt=sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
-  const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
-  const marker=svg.querySelector('[data-time-sun]');
-  if(!sunMotion)marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
-  followSolarPath(marker,s);
-  marker.toggleAttribute("data-motion-path",!!sunMotion);
-  marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
-  const stage=panel.querySelector('.sr-time-stage');
-  if(stage.style.getPropertyValue('--sky-light')!==daylight.toFixed(3))stage.style.setProperty('--sky-light',daylight.toFixed(3));
-  if(stage.style.getPropertyValue('--sky-twilight')!==twilight.toFixed(3))stage.style.setProperty('--sky-twilight',twilight.toFixed(3));
-  if(twilight>0||s.mode!=='playing')stage.style.setProperty('--sun-shift',(100*x/390-50).toFixed(2)+'%');
-
-  // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
-  const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
-   if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
   try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
+  if(stageVisible||s.mode!=='playing'){
+   const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
+   const marker=svg.querySelector('[data-time-sun]');
+   if(!sunMotion)marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
+   followSolarPath(marker,s);
+   marker.toggleAttribute("data-motion-path",!!sunMotion);
+   marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
+   const stage=panel.querySelector('.sr-time-stage');
+   const shade=stage.querySelector('.sr-time-shade'),glow=stage.querySelector('.sr-time-glow');
+   shade.style.opacity=String(Math.max(0,1-daylight-.75*twilight));
+   glow.style.opacity=String(twilight);
+   if(twilight>0||s.mode!=='playing')glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
+
+   // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
+   const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
+    if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
+   svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
+  }
   writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
   writeAttribute(panel,'data-clock-mode',s.mode);
-  svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
   text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
  }catch{
@@ -420,7 +430,8 @@ function mount(){
  if(!overview)return;
  today=document.createElement('section');today.className='sr-time-sun';today.dataset.skyClock='';today.dataset.placement='after-hero';
  today.setAttribute('translate','no');today.setAttribute('aria-labelledby','srTimeSunTitle');
- today.innerHTML='<div class="sr-time-stage"><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
+ today.innerHTML='<div class="sr-time-stage"><span aria-hidden="true" class="sr-time-shade"></span><span aria-hidden="true" class="sr-time-glow"></span><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
+ stageVisible=true;stageObserver?.disconnect();stageObserver?.observe(today.querySelector('.sr-time-stage'));
  today.querySelector('[data-time-open]').onclick=e=>{if(!place())exampleChosen=true;const at=e.currentTarget.dataset.at;if(at)selectMoment(at);window.fp434Go('panch',true);};
  updateControls=controls(today);
  // FP569d: verdict and score come first (owner decision 01.11); the Sun clock follows the day overview card.
