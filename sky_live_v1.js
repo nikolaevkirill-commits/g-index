@@ -198,13 +198,39 @@ const observingCopy=[
 ];
 const direction=az=>DIRECTIONS[li()][Math.round(az/45+8)%8];
 const summaryContent=new WeakMap();
-function horizonSummary(c){
+function horizonSummary(c,summary){
  const words=plainSky[li()],guide=observingCopy[li()];
  const up=BODIES.filter(body=>c.hz[body].altitude>0).sort((a,b)=>c.hz[b].altitude-c.hz[a].altitude);
- const rows=up.map(body=>{
+ // Reconcile the visible list by body. A direction change must not rebuild the entire summary.
+ const list=summary?.querySelector('.nr-sl-above');
+ if(list&&up.length){
+  const existing=new Map(Array.from(list.children,n=>[n.dataset.lookBody,n]));
+  let cursor=list.firstElementChild;
+  for(const body of up){
+   let row=existing.get(body);
+   if(!row){
+    row=document.createElement('li');row.dataset.lookBody=body;
+    row.append(document.createElement('strong'),document.createElement('span'));
+   }
+   existing.delete(body);
+   writeText(row.firstElementChild,name(body));
+   writeText(row.lastElementChild,description(body));
+   if(row!==cursor)list.insertBefore(row,cursor);
+   cursor=row.nextElementSibling;
+  }
+  for(const row of existing.values())row.remove();
+  writeText(summary.firstElementChild,words.up+' · '+guide.look);
+  writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
+  summaryContent.delete(summary);
+  return null;
+ }
+ function description(body){
   const {azimuth,altitude}=c.hz[body];
   const height=altitude<15?guide.low:altitude>=45?guide.high:'';
-  return '<li data-look-body="'+body+'"><strong>'+esc(name(body))+'</strong><span>'+esc([direction(azimuth),height].filter(Boolean).join(' · '))+'</span></li>';
+  return [direction(azimuth),height].filter(Boolean).join(' · ');
+ }
+ const rows=up.map(body=>{
+  return '<li data-look-body="'+body+'"><strong>'+esc(name(body))+'</strong><span>'+esc(description(body))+'</span></li>';
  }).join('');
  const above=rows?'<ul class="nr-sl-above">'+rows+'</ul>':'<p class="nr-sl-none">'+esc(words.none)+'</p>';
  const safety=up.includes('Sun')?' '+guide.sunCare:'';
@@ -424,8 +450,8 @@ function render(state){
  let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
  const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
  const summary=host.querySelector('.nr-sl-summary');
- const nextSummary=c.loc?horizonSummary(c):'';
- if(summaryContent.get(summary)!==nextSummary){
+ const nextSummary=c.loc?horizonSummary(c,s.mode==='playing'?summary:null):'';
+ if(nextSummary!==null&&summaryContent.get(summary)!==nextSummary){
   summary.innerHTML=nextSummary;
   summaryContent.set(summary,nextSummary);
  }
