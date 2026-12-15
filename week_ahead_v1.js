@@ -16,7 +16,7 @@ const T={
  icsNote:['Дата за Drik Panchang для Києва. На бал SkyRhythm не впливає.','Date per Drik Panchang for Kyiv. Does not affect the SkyRhythm score.','Fecha según Drik Panchang para Kyiv. No afecta la puntuación de SkyRhythm.','Date selon Drik Panchang pour Kyiv. Sans effet sur le score SkyRhythm.'],
  week:['Тиждень · оцінки за Києвом','Week · scores by Kyiv date','Semana · puntuaciones por fecha de Kyiv','Semaine · scores selon la date à Kyiv'],
  weekNote:['Підсумковий бал кожного дня; ◆ — подія календаря Drik. Далекі дні — орієнтир.','Final score for each day; ◆ — a Drik calendar event. Later days are an outlook.','Puntuación final de cada día; ◆ — evento del calendario Drik. Los días lejanos son orientativos.','Score final de chaque jour ; ◆ — événement du calendrier Drik. Les jours lointains sont indicatifs.'],
- open:['Прогноз →','Forecast →','Pronóstico →','Prévision →'],
+ open:['Увесь прогноз →','Full forecast →','Pronóstico completo →','Toutes les prévisions →'],
  events:['Події тижня','Events this week','Eventos de la semana','Événements de la semaine'],
  localEventsNote:['Фази Місяця подано за місцевим часом. Для обраного місця дати обрядів не підтверджено.','Moon phases use local time. Observance dates for this location are unverified.','Las fases lunares se muestran en hora local. Las fechas rituales de este lugar no están verificadas.','Les phases lunaires sont en heure locale. Les dates rituelles de ce lieu restent à confirmer.'],
  noMoon:['Цього тижня немає головних фаз Місяця.','No principal Moon phase this week.','No hay fases lunares principales esta semana.','Aucune phase lunaire principale cette semaine.'],

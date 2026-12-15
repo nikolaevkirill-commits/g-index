@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'visible-20261215';
+const CACHE_VERSION = 'language-review-20261215';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -98,8 +98,8 @@ const SHELL_ASSETS = [
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
   './sky_time_v1.js?v=frames-20261215',
-  './sky_live_loader_v1.js?v=frames-20261215',
-  './sky_live_v1.js?v=frames-20261215',
+  './sky_live_loader_v1.js?v=language-20261215',
+  './sky_live_v1.js?v=language-20261215',
   './sky_ovation_v1.js?v=1',
   './moon_gl_v1.js?v=fp569n-integrated',
   './sky_evening_v1.js?v=sky-playback-20261214',
@@ -118,16 +118,16 @@ const SHELL_ASSETS = [
   './personal_dayline_model.js?v=fp572-natal',
   './personal_dayline_activity.js',
   './personal_dayline_factors.js',
-  './personal_dayline_scene.js',
+  './personal_dayline_scene.js?v=language-20261215',
   './personal_dayline_election.js',
   './personal_dayline_snapshot.js',
   './personal_dayline_ui.js',
   './meeus_core_v1.js',
   './ephemeris.js',
   './lunar_core_v1.js?v=fp572-lunar-display',
-  './dayline_view_v1.js?v=sky-playback-20261214',
+  './dayline_view_v1.js?v=language-20261215',
   './dayline_view_v1.css',
-  './dayline_i18n_v1.js',
+  './dayline_i18n_v1.js?v=language-20261215',
   './dayline_adapter_v1.js?v=fp572-lunar',
   './dayline_async_v1.js?v=fp573-offline',
   './dayline_worker_v1.js?v=fp573-offline',
@@ -154,14 +154,14 @@ const SHELL_ASSETS = [
   './classic.html',
   './preview-v4/desktop_v1.css?v=d1',
   './preview-v4/atlas_motion.css?v=v7-2',
-  './preview-v4/consumer_overview_v1.js?v=playback-overview-20261214',
+  './preview-v4/consumer_overview_v1.js?v=language-review-20261215',
   './preview-v4/core_runtime_v1.js?v=visible-20261215',
   './preview-v4/design_candidate.css?v=v7-3',
   './preview-v4/design_candidate.js',
   './preview-v4/design_scale.js?v=watch-heroes-20261214',
   './preview-v4/locale_bridge_v1.js?v=sky-playback-20261214',
-  './preview-v4/locale_overview_v1.js?v=fp573-terms',
-  './preview-v4/product_shell_v1.js?v=receipt-paint-20261214',
+  './preview-v4/locale_overview_v1.js?v=language-review-20261215',
+  './preview-v4/product_shell_v1.js?v=language-review-20261215',
   './preview-v4/design_b/integration.css?v=v7-2',
   './preview-v4/design_b/palette/palette.css?v=v7-2',
   './preview-v4/design_b/palette/palette.js',
@@ -194,26 +194,26 @@ const SHELL_ASSETS = [
   './preview-v4/sky_scene_v1.css?v=fp569r-reaudit',
   './preview-v4/app_today_v1.js?v=frames-20261215',
   './preview-v4/app_today_v1.css?v=app1',
-  './natal_sky_v1.js?v=profile-motion-20261214',
+  './natal_sky_v1.js?v=language-20261215',
   './saturnperiods.js?v=20261213-verified-transits',
   './day_verdict_v1.js?v=verdict-stable-20261214',
   './space_scene_gl_v1.js?v=fp569r-noaa-locales',
   './space_scene_v1.js?v=fp573-compact',
   './earth_bluemarble_v1.webp?v=fp569q',
-  './week_ahead_v1.js?v=week-visible-20261214',
+  './week_ahead_v1.js?v=language-20261215',
   './moon_month_v1.js?v=fp569h-p8',
   './kp_threshold_v1.js?v=fp569f-global',
   './day_verdict_v1.css?v=dv5',
   './shared_day_v1.js?v=sd1',
 
   './design-b17.html',
-  './preview-b17/consumer_overview_v1.js?v=playback-overview-20261214',
+  './preview-b17/consumer_overview_v1.js?v=language-review-20261215',
   './preview-b17/design_candidate.css',
   './preview-b17/design_candidate.js',
   './preview-b17/design_scale.js',
   './preview-b17/locale_bridge_v1.js?v=fp569r-release',
-  './preview-b17/locale_overview_v1.js?v=fp573-terms',
-  './preview-b17/product_shell_v1.js?v=sky-overview-20261214',
+  './preview-b17/locale_overview_v1.js?v=language-review-20261215',
+  './preview-b17/product_shell_v1.js?v=language-review-20261215',
   './preview-b17/design_b/integration.css',
   './preview-b17/design_b/assets/field-lines.svg',
   './preview-b17/design_b/assets/icon-forecast.svg',
@@ -241,7 +241,7 @@ const SHELL_ASSETS = [
   './index.html',
   './theme_moon.webp',
   './locale_core_v1.js?v=fp569r-release',
-  './locale_overview_v1.js?v=fp573-terms',
+  './locale_overview_v1.js?v=language-review-20261215',
   './locale_bridge_v1.js?v=fp569r-release',
   './panchanga_reference_check_v1.json',
   './play_channel.js',
@@ -251,8 +251,8 @@ const SHELL_ASSETS = [
   './product_render_queue_v1.js',
   './moon_phase_v1.js',
   './expert_start_advice_v1.js?v=1',
-  './p0_layout_v1.js?v=layout-stable-20261214',
-  './three_day_forecast_v1.js?v=fp577-natal-strip',
+  './p0_layout_v1.js?v=language-review-20261215',
+  './three_day_forecast_v1.js?v=language-review-20261215',
   './forecast_day_timeline_v1.js?v=fp573-day-strip',
   './p0_layout_v1.css',
   './wow_reviewed_v1.css',
@@ -269,7 +269,7 @@ const SHELL_ASSETS = [
   './push_client_v1.js',
   './core_runtime_v1.js?v=visible-20261215',
   './mobile_navigation_v1.js',
-  './product_shell_v1.js?v=sky-overview-20261214',
+  './product_shell_v1.js?v=language-review-20261215',
   './plan_calendar_v1.js',
   './native_reminder_v1.js',
   './native_reminder_ui_v1.js',
@@ -281,7 +281,7 @@ const SHELL_ASSETS = [
   './notification_runtime_v1.js',
   './transition_runtime_v1.js',
   './transition_client_v1.js',
-  './consumer_overview_v1.js?v=playback-overview-20261214',
+  './consumer_overview_v1.js?v=language-review-20261215',
   './calendar_context_v1.js',
   './consumer_overview_v1.css',
   './local_storage_v1.js',
@@ -313,12 +313,12 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': '6cdcfc1f2a646c9db4b5fc7f46987bf2f70abfe6802af0a8e36ba847446a4e05',
-  './product_shell_v1.js': 'd6c724facb919839ed026090a218c81cdb83149bd7f403242355f82738085ace',
+  './preview-v4/product_shell_v1.js': 'b237614efcca817171b58ddc5c87459a75175bae5bd1b6ec7a56cbca046acd8b',
+  './product_shell_v1.js': 'c2c308c7a20f1d80513b9f6d604c38b1443748e301696259f433bb2b690e32ef',
   './core_runtime_v1.js': 'a1ed2c53abff90da49521de2f21b0ca0141f1c90f9130c43bf3907fef9d55136',
-  './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
+  './locale_overview_v1.js': '4adb3a43974aed2bc2bb87a24bfa5a46bd5f2aae20c00312864819d633828283',
   './preview-v4/core_runtime_v1.js': '83273ad3a93492843e76134522a02c6cf9ad5f849edf6bbc503623dbb9f9a777',
-  './preview-v4/locale_overview_v1.js': '29e5777f1501f7d3030309a93d4c57bae7414c6d91cf07a872730f73d3daf36c',
+  './preview-v4/locale_overview_v1.js': '75e07d4ad29bbe9202a7e9e75ea746f99721dde7ae2615403c17a117dd7de633',
 });
 const CAN_UNPACK_SHELL = typeof DecompressionStream === 'function';
 const packedShellScripts = new Map();
@@ -539,7 +539,7 @@ self.addEventListener('fetch', (event) => {
 // `push`/`notificationclick` listeners, so a background delivery could be
 // silently discarded and a notification click could not open the relevant
 // dashboard block.
-importScripts('./consumer_authority_v1.js', './dayline_i18n_v1.js', './transition_runtime_v1.js', './notification_runtime_v1.js');
+importScripts('./consumer_authority_v1.js', './dayline_i18n_v1.js?v=language-20261215', './transition_runtime_v1.js', './notification_runtime_v1.js');
 NRNotificationRuntime.install(self);
 
 self.addEventListener("message",event=>{if(event.data?.type==="SR_TRANSITION_CAPABILITY")event.ports?.[0]?.postMessage({schema:SRTransitionRuntime.VERSION});});
