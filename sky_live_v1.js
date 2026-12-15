@@ -242,11 +242,11 @@ const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:in
 .nr-sl>[data-live-content]{display:contents}
 #nrRoute-panch .nr-sl>.sr-time-controls{order:-2;margin:0;padding:10px 12px;border-color:#506880;background:#101d31}
 .nr-sl>.nr-sl-summary{order:-1;margin:0}
-.nr-sl-top{order:-3;display:grid;align-items:end;min-height:clamp(174px,32vw,235px);position:relative;isolation:isolate;overflow:hidden;border:1px solid #566e87;border-radius:17px;background:#122338 url('SkyRhythm horizon.webp') center 84%/cover no-repeat}
+.nr-sl-top{order:-3;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;min-height:clamp(174px,32vw,235px);position:relative;isolation:isolate;overflow:hidden;border:1px solid #566e87;border-radius:17px;background:#122338 url('SkyRhythm horizon.webp') center 84%/cover no-repeat}
 .nr-sl-top::before,.nr-sl-top::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
 .nr-sl-top::before{background:linear-gradient(180deg,#09152719 12%,#091527a8 60%,#070e19ee 100%)}
 .nr-sl-top::after{background:linear-gradient(180deg,#426a8a75,transparent 72%);opacity:var(--sky-light,0)}
-.nr-sl-lights{padding:8px 10px 12px}
+.nr-sl-lights{min-width:0;padding:8px 10px 12px;overflow-wrap:anywhere}
 .nr-sl .nr-sl-lights :is(.nr-sl-suncard,.nr-sl-moonbox){border:0;background:transparent;align-self:end;color:#f4f7fc;padding:2px 4px}
 .nr-sl .nr-sl-lights .nr-sl-moonbox :is(canvas,svg){width:clamp(78px,19vw,114px)!important;height:auto!important;aspect-ratio:1}
 .nr-sl .nr-sl-lights small{color:#dbe6f3}
@@ -259,7 +259,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-lights:has(.nr-sl-moonbox:only-child){grid-template-columns:1fr}
 .nr-sl-suncard,.nr-sl .nr-sl-moonbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;border:1px solid #526c95;border-radius:14px;background:#101e36;padding:6px;text-align:center;font-size:.85rem}
 .nr-sl-suncard b,.nr-sl-moonbox>span{font-weight:650}
-.nr-sl-suncard small,.nr-sl-moonbox small{font-size:.73rem;line-height:1.25;color:#c9d5ed}
+.nr-sl-suncard small,.nr-sl-moonbox small{max-width:100%;font-size:.73rem;line-height:1.25;color:#c9d5ed}
 .nr-sl-sun-height{display:block;width:62px;height:65px;overflow:visible}
 .nr-sl-sun-height path{stroke:#99b0d2;stroke-dasharray:3 2}
 .nr-sl-sun-halo{fill:#ffb640;opacity:.3}.nr-sl-sun-dot{fill:#ffda7c;stroke:#fff1bd}
@@ -280,7 +280,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl.nr-sl-motion[data-clock-mode=playing] .nr-sl-body{transition:transform 72ms linear}
 .nr-sl .nr-sl-air{fill:rgb(29 91 154 / calc(.16 + .58 * var(--sky-light,0)))}
 .nr-sl .nr-sl-moonbox{background:radial-gradient(ellipse at 50% 28%,#344267,#111a32 72%)}
-.nr-sl .nr-sl-moonbox small{max-width:16rem}
+.nr-sl .nr-sl-moonbox small{max-width:min(100%,16rem)}
 .nr-sl-body.is-mercury{--planet:#bfc6d3}.nr-sl-body.is-venus{--planet:#ffd1a5}.nr-sl-body.is-mars{--planet:#ff8d70}.nr-sl-body.is-jupiter{--planet:#ffbf86}.nr-sl-body.is-saturn{--planet:#ead98d}
 @media (prefers-reduced-motion:reduce){.nr-sl-body{transition:none!important}}
 .nr-sl-aurora{margin:.6rem 0 0;font-size:.92rem}.nr-sl-aurora span,.nr-sl-aurora small{display:block;opacity:.85;font-size:.82rem}
