@@ -2882,7 +2882,7 @@ html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation
 <script src="score_semantics_v1.js"></script>
 <script src="consumer_authority_v1.js"></script>
 <script src="forecast_journal_v1.js"></script>
-<style data-inline-source="consumer_overview_v1.css" data-css-sha256="1915076abd9b5183aeb69078e1f07de60e34ff30a350d707ddc1b2d674806075">
+<style data-inline-source="consumer_overview_v1.css" data-css-sha256="11655d0535f13a3cb9b39f06b5c3f7eb9fb2bfe59b596792cbc445bfc59f1f43">
 .nr-overview{color-scheme:light dark;--o-bg:light-dark(#f7faf9,#101b20);--o-fg:light-dark(#163c35,#e5f4ef);background:var(--o-bg);color:var(--o-fg);padding:clamp(1rem,3vw,2rem);border-radius:1.25rem;font:1rem/1.6 system-ui;max-width:52rem;margin:0 auto 1rem;overflow-wrap:anywhere}
 .nr-overview *{box-sizing:border-box}.nr-overview header span{font-size:.75rem;letter-spacing:.05em}.nr-overview h2{font-size:1.8rem;line-height:1.2;margin:.5rem 0 1.4rem}.nr-overview h3{font-size:1.2rem}.nr-overview h4{margin:.8rem 0}.nr-overview label{display:block}.nr-overview select{display:block;width:100%;background:var(--o-bg);color:var(--o-fg);border:1px solid currentColor;padding:.6rem;font:inherit;min-height:44px;border-radius:.5rem}.nr-o-state{margin-top:1rem;font-size:.9rem}.nr-o-score{font-size:4rem;font-weight:650;line-height:1.2;margin:.7rem 0}.nr-overview button{min-width:44px;min-height:44px;padding:.5rem;background:var(--o-bg);color:var(--o-fg);border:1px solid currentColor;border-radius:.6rem;font:inherit;cursor:pointer}.nr-overview button[aria-pressed=true]{background:light-dark(#164d41,#b7e7d8);color:light-dark(white,#10251f)}.nr-overview :focus-visible{outline:3px solid light-dark(#1969b0,#7cc5ff);outline-offset:3px}.nr-o-next,.nr-o-days{display:grid;gap:.55rem;grid-template-columns:repeat(3,minmax(44px,1fr));margin:1rem 0}.nr-o-days{grid-template-columns:repeat(auto-fit,minmax(5rem,1fr))}.nr-overview summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}.nr-overview details{border-top:1px solid currentColor;margin-top:.6rem}.nr-o-provenance,.nr-o-boundary{font-size:.875rem}.nr-o-provenance{margin:1.2rem 0}.nr-o-factors p{display:flex;justify-content:space-between;gap:1rem}.nr-o-factors p strong{white-space:nowrap}.nr-legacy-details{margin:1rem 0}.nr-legacy-details>summary{min-height:44px;padding:.7rem}.nr-legacy-details:not([open])>:not(summary){display:none}
 .nr-overview header{position:static;inset:auto;z-index:auto;width:auto;max-width:none;min-height:0;height:auto;margin:0;padding:0;background:transparent;color:inherit;box-shadow:none;border:0;display:block;backdrop-filter:none}.nr-overview p,.nr-overview h2,.nr-overview h3,.nr-overview h4{color:inherit}.nr-overview .nr-o-score{color:inherit}
@@ -2966,9 +2966,9 @@ body.fp434-app .card:not(#heroCard):not(#nowCard){background:var(--nr-panel)!imp
 
 /* Original thematic scenery; decorative only, never a data visualization. */
 body.fp434-app{--nr-scene:url('theme_moon.webp');--nr-glass:light-dark(rgba(255,253,248,.94),rgba(8,19,32,.88));--nr-glass-soft:light-dark(rgba(255,253,248,.86),rgba(8,19,32,.72));--nr-scene-left:light-dark(rgba(255,253,248,.97),rgba(5,13,24,.91));--nr-scene-right:light-dark(rgba(255,253,248,.35),rgba(5,13,24,.12));background-image:linear-gradient(light-dark(rgba(246,243,235,.72),rgba(5,12,22,.38)),light-dark(rgba(246,243,235,.87),rgba(5,12,22,.78))),var(--nr-scene)!important;background-size:cover!important;background-position:center top!important;background-attachment:fixed!important}
-body.fp434-app:has(#nrRoute-panch.active),body.fp434-app:has(#nrRoute-concept.active){--nr-scene:url('theme_panchanga.webp')}
-body.fp434-app:has(#nrRoute-forecast.active),body.fp434-app:has(#nrRoute-categories.active),body.fp434-app:has(#nrRoute-more.active),body.fp434-app:has(#nrRoute-expert.active){--nr-scene:url('theme_forecast.webp')}
-body.fp434-app:has(#nrRoute-plan.active),body.fp434-app:has(#nrRoute-reports.active),body.fp434-app:has(#nrRoute-profile.active),body.fp434-app:has(#nrRoute-match.active){--nr-scene:url('theme_journal.webp')}
+body.fp434-app[data-sr-route="panch"],body.fp434-app[data-sr-route="concept"]{--nr-scene:url('theme_panchanga.webp')}
+body.fp434-app[data-sr-route="forecast"],body.fp434-app[data-sr-route="categories"],body.fp434-app[data-sr-route="more"],body.fp434-app[data-sr-route="expert"]{--nr-scene:url('theme_forecast.webp')}
+body.fp434-app[data-sr-route="plan"],body.fp434-app[data-sr-route="reports"],body.fp434-app[data-sr-route="profile"],body.fp434-app[data-sr-route="match"]{--nr-scene:url('theme_journal.webp')}
 body.fp434-app header,body.fp434-app #mobileNav{background:var(--nr-glass)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body.fp434-app main#mainContent,body.fp434-app #fp434Shell,body.fp434-app .nr-route{background:transparent!important}
 body.fp434-app .nr-overview{background:var(--nr-glass-soft);box-shadow:0 16px 45px #0002}
@@ -3070,7 +3070,7 @@ html body :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-o-verdict 
 <script src="consumer_overview_v1.js?v=language-review-20261215" defer></script>
 <script src="locale_bridge_v1.js?v=fp569r-release" defer></script>
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
-<link rel="preload" as="script" href="./product_shell_v1.js?v=language-review-20261215">
+<link rel="preload" as="script" href="./product_shell_v1.js?v=route-paint-20261215">
 <link rel="preload" as="script" href="./onboarding_v1.js">
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
@@ -7674,7 +7674,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="./plan_calendar_v1.js"></script>
 <script src="./native_reminder_v1.js"></script>
 <script defer src="./native_reminder_ui_v1.js"></script>
-<script id="fp435FullRedesignRouter" src="./product_shell_v1.js?v=language-review-20261215"></script>
+<script id="fp435FullRedesignRouter" src="./product_shell_v1.js?v=route-paint-20261215"></script>
 
 <!-- ═══ ONBOARDING v65 ═══════════════════════════════════ -->
 <div id="onboardOverlay" style="display:none;position:fixed;inset:0;z-index:20000;
@@ -7862,7 +7862,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="festival_evidence_v1.js" defer></script>
 <script src="festival_astronomy_adapter_v1.js" defer></script>
 <script src="festival_decision_view_v1.js" defer></script>
-<style data-inline-source="dayline_view_v1.css" data-css-sha256="20bd2fff04f2f02650f74e5037721ae34fc2a5c477b9d00f574d08baa1f63d60">
+<style data-inline-source="dayline_view_v1.css" data-css-sha256="64e98426b41507634824ae60f2776300375e9cc8ef73570de7adb29972e75337">
 /* DayLine uses the same Nocturne tokens as the native shell. */
 .sr-dayline,.sr-dl-dialog{--dl-bg:#131d30;--dl-surface:#19243a;--dl-text:#f3efe6;--dl-muted:#c4cede;--dl-line:#65728a;--dl-accent:#f0cc87;--dl-day:#536784;--dl-night:#0c1220;color:var(--dl-text);background:var(--dl-bg);border:1px solid var(--dl-line);border-radius:18px;padding:20px;font:15px/1.6 system-ui,sans-serif;overflow-wrap:anywhere;color-scheme:dark}
 .nr-overview .sr-dayline :is(h2,h3,p,li,label,summary,small){color:var(--dl-text)!important}.nr-overview .sr-dayline h2{font:28px/1.2 Georgia,serif!important;margin:0!important;display:block!important}.sr-dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.sr-dayline [data-place]{margin:3px 0 16px!important}.sr-dayline .sr-dl-muted,.sr-dl-dialog .sr-dl-muted{color:var(--dl-muted)!important;font-size:12px!important}
@@ -7904,7 +7904,7 @@ html.wow body #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline [data-t
 html body #nrRoute-panch > .sr-orrery{background:radial-gradient(ellipse at 50% 42%,#18364a,#091626 75%);border:1px solid #465e73}
 html body #nrRoute-panch > .sr-orrery canvas{background:transparent}
 html body #nrRoute-panch > .sr-orrery .sr-or-list{padding:12px;border-top:1px solid #53697f}
-html body:has(#nrRoute-panch.active)::before,html body:has(#nrRoute-today.active)::before{animation:none!important}
+html body[data-sr-route="panch"]::before,html body[data-sr-route="today"]::before{animation:none!important}
 .sr-time-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sr-time-title h2{font:600 20px/1.2 'Literata',Georgia,serif;margin:0;color:inherit}
 .sr-time-title small{font-size:12px}
@@ -8325,6 +8325,6 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 <script src="moon_month_v1.js?v=fp569h-p8" defer></script>
 <script src="kp_threshold_v1.js?v=fp569f-global" defer></script>
 <script src="sky_time_v1.js?v=frames-20261215" defer></script>
-<script src="sky_live_loader_v1.js?v=language-reflow-20261215" defer></script>
+<script src="sky_live_loader_v1.js?v=route-paint-20261215" defer></script>
 </body>
 </html>

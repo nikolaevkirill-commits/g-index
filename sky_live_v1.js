@@ -405,7 +405,6 @@ function render(state){
   :SRSkyTime.cityLabel(c.loc)||['Ваше місце','Your location','Tu ubicación','Votre emplacement'][li()];
  if(placeLabel.textContent!==city)placeLabel.textContent=city;
  const light=SRSkyTime.light(c.hz.Sun?.altitude??-18).toFixed(3);
- if(host.style.getPropertyValue('--sky-light')!==light)host.style.setProperty('--sky-light',light);
  updateControls(s);
  writeText(host.querySelector('[data-live-place]'),['Місце','Place','Lugar','Lieu'][li()]);
  const zone=s.zone,pct=Math.round(c.fraction*100),t=SRSkyTime.timeText(s.at,zone);
@@ -456,6 +455,10 @@ function render(state){
   });
   const details=content.querySelector('.nr-sl-positions');if(horizonWasOpen&&details)details.open=true;
   const credit=window.SRP0Layout?.cosmosCredit?.();if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
+ }
+ // Keep inherited lighting local to the two painted surfaces.
+ for(const surface of content.querySelectorAll('.nr-sl-top,.nr-sl-air')){
+  if(surface.style.getPropertyValue('--sky-light')!==light)surface.style.setProperty('--sky-light',light);
  }
  if(c.loc){
   updateSun(content.querySelector('.nr-sl-suncard'),c);

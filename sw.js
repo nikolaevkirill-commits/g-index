@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'nakshatra-label-20261215';
+const CACHE_VERSION = 'route-paint-20261215';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -98,8 +98,8 @@ const SHELL_ASSETS = [
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
   './sky_time_v1.js?v=frames-20261215',
-  './sky_live_loader_v1.js?v=language-reflow-20261215',
-  './sky_live_v1.js?v=language-reflow-20261215',
+  './sky_live_loader_v1.js?v=route-paint-20261215',
+  './sky_live_v1.js?v=route-paint-20261215',
   './sky_ovation_v1.js?v=1',
   './moon_gl_v1.js?v=fp569n-integrated',
   './sky_evening_v1.js?v=sky-playback-20261214',
@@ -118,7 +118,7 @@ const SHELL_ASSETS = [
   './personal_dayline_model.js?v=fp572-natal',
   './personal_dayline_activity.js',
   './personal_dayline_factors.js',
-  './personal_dayline_scene.js?v=language-reflow-20261215',
+  './personal_dayline_scene.js?v=route-paint-20261215',
   './personal_dayline_election.js',
   './personal_dayline_snapshot.js',
   './personal_dayline_ui.js',
@@ -161,7 +161,7 @@ const SHELL_ASSETS = [
   './preview-v4/design_scale.js?v=watch-heroes-20261214',
   './preview-v4/locale_bridge_v1.js?v=sky-playback-20261214',
   './preview-v4/locale_overview_v1.js?v=language-review-20261215',
-  './preview-v4/product_shell_v1.js?v=language-review-20261215',
+  './preview-v4/product_shell_v1.js?v=route-paint-20261215',
   './preview-v4/design_b/integration.css?v=v7-2',
   './preview-v4/design_b/palette/palette.css?v=v7-2',
   './preview-v4/design_b/palette/palette.js',
@@ -193,7 +193,7 @@ const SHELL_ASSETS = [
   './preview-v4/sky_scene_v1.js?v=fp572-sky',
   './preview-v4/sky_scene_v1.css?v=fp569r-reaudit',
   './preview-v4/app_today_v1.js?v=frames-20261215',
-  './preview-v4/app_today_v1.css?v=app1',
+  './preview-v4/app_today_v1.css?v=route-paint-20261215',
   './natal_sky_v1.js?v=language-20261215',
   './saturnperiods.js?v=20261213-verified-transits',
   './day_verdict_v1.js?v=verdict-stable-20261214',
@@ -213,7 +213,7 @@ const SHELL_ASSETS = [
   './preview-b17/design_scale.js',
   './preview-b17/locale_bridge_v1.js?v=fp569r-release',
   './preview-b17/locale_overview_v1.js?v=language-review-20261215',
-  './preview-b17/product_shell_v1.js?v=language-review-20261215',
+  './preview-b17/product_shell_v1.js?v=route-paint-20261215',
   './preview-b17/design_b/integration.css',
   './preview-b17/design_b/assets/field-lines.svg',
   './preview-b17/design_b/assets/icon-forecast.svg',
@@ -269,7 +269,7 @@ const SHELL_ASSETS = [
   './push_client_v1.js',
   './core_runtime_v1.js?v=visible-20261215',
   './mobile_navigation_v1.js',
-  './product_shell_v1.js?v=language-review-20261215',
+  './product_shell_v1.js?v=route-paint-20261215',
   './plan_calendar_v1.js',
   './native_reminder_v1.js',
   './native_reminder_ui_v1.js',
@@ -313,8 +313,8 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': 'b237614efcca817171b58ddc5c87459a75175bae5bd1b6ec7a56cbca046acd8b',
-  './product_shell_v1.js': 'c2c308c7a20f1d80513b9f6d604c38b1443748e301696259f433bb2b690e32ef',
+  './preview-v4/product_shell_v1.js': '3ee649f67a87dcd0bbaa6090f9ef6ba3a5738ce37e451fac75bf248f4bbc75f3',
+  './product_shell_v1.js': '16a2cee80137b299f9bcf9aeef0d9bb982efe5d2afb59d5938046ffeb6d57be5',
   './core_runtime_v1.js': 'a1ed2c53abff90da49521de2f21b0ca0141f1c90f9130c43bf3907fef9d55136',
   './locale_overview_v1.js': '4adb3a43974aed2bc2bb87a24bfa5a46bd5f2aae20c00312864819d633828283',
   './preview-v4/core_runtime_v1.js': '83273ad3a93492843e76134522a02c6cf9ad5f849edf6bbc503623dbb9f9a777',
