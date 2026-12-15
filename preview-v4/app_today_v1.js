@@ -2,6 +2,56 @@
    Інші модулі переставляють свої блоки під час рендеру, тому порядок відновлюється після кожної зміни
    складу секції (до відмальовування, без мерехтіння). */
 (()=>{'use strict';
+// The same versioned script serves as a classic worker. No blob URL or extra shell asset.
+if(typeof document==='undefined'){
+ importScripts('../astronomy-engine-2.1.19.min.js');
+ const surface=new OffscreenCanvas(1,1);
+ self.onmessage=({data})=>{
+  const state=heroSkyState(data.snap,data.level,self.Astronomy);
+  if(!state){self.postMessage(null);return;}
+  drawHeroSky(surface,state,data.t,data.size);
+  const bitmap=surface.transferToImageBitmap();
+  self.postMessage(bitmap,[bitmap]);
+ };
+ return;
+}
+const scriptURL=document.currentScript?.src;
+let painter,painting,queued,failed=false,epoch=0;
+function stopPainting(){epoch++;queued=null;}
+function background(job){
+ if(failed||!scriptURL||!window.Worker||!window.OffscreenCanvas)return false;
+ if(painting){queued=job;return true;}
+ const fallback=()=>{
+  failed=true;painter?.terminate();painter=null;
+  const retry=queued||painting||job;
+  queued=painting=null;
+  if(retry.epoch===epoch)syncHeroSkySoon(retry.root);
+ };
+ try{
+  if(!painter){
+   painter=new Worker(scriptURL);
+   painter.onerror=painter.onmessageerror=fallback;
+   painter.onmessage=({data:image})=>{
+    if(!image){fallback();return;}
+    const current=painting;
+    try{
+     const {root,canvas}=current;
+     if(current.epoch===epoch&&canvas.isConnected&&heroActive(root)&&HERO_SKY.visible){
+      if(canvas.width!==image.width)canvas.width=image.width;
+      if(canvas.height!==image.height)canvas.height=image.height;
+      const g=canvas.getContext('2d');
+      g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
+      canvas.hidden=false;
+     }
+    }catch{fallback();return;}finally{image.close();}
+    painting=null;
+    const next=queued;queued=null;
+    if(next&&next.epoch===epoch)background(next);
+   };
+  }
+  painting=job;painter.postMessage(job.payload);return true;
+ }catch{fallback();return false;}
+}
 const ORDER=[':scope > .nr-o-hero',':scope > .sr-expert-caution',':scope > [data-space-scene=today][data-tone=storm]:is([data-level="3"],[data-level="4"],[data-level="5"])',':scope > .sr-time-sun',':scope > [data-space-scene=today]:not([data-tone=storm]:is([data-level="3"],[data-level="4"],[data-level="5"]))',':scope > .sr-dayline',':scope > [data-week-strip]',':scope > [data-p0-signals]',':scope > [data-today-more]',':scope > .nr-o-weather-brief','[data-sky-now]',':scope > .nr-o-journey',':scope > [data-day-you]',':scope > [data-p0-details]'];
 // FP573: G3–G5 keep the full space-weather card above the Sun clock (NOAA scale: satellite navigation and HF radio
 // problems start at G3). Watch and G1–G2 get one line inside the day card; the full card follows the Sun clock.
@@ -9,7 +59,7 @@ const ALERT_MORE={uk:'Детально ↓',en:'Details ↓',es:'Detalles ↓',f
 let heroSkyPending=0;
 function heroActive(root){return !document.hidden&&!!root.closest('.nr-route.active');}
 function syncHeroSkySoon(root){
- if(!heroActive(root)){cancelAnimationFrame(heroSkyPending);heroSkyPending=0;cancelAnimationFrame(HERO_SKY.raf);return;}
+ if(!heroActive(root)){stopPainting();cancelAnimationFrame(heroSkyPending);heroSkyPending=0;cancelAnimationFrame(HERO_SKY.raf);return;}
  if(heroSkyPending)return;heroSkyPending=requestAnimationFrame(()=>{heroSkyPending=0;try{syncHeroSky(root);}catch(_){}});}
 function syncAlert(root){
  const hero=root.querySelector(':scope > .nr-o-hero'),scene=root.querySelector(':scope > [data-space-scene=today]');
@@ -45,14 +95,12 @@ function watchHero(hero,root){
  });
  HERO_SKY.observer.observe(hero);
 }
-function heroSkyState(){
- const A=window.Astronomy,snap=window.SRSkyTime?.snapshot?.();if(!A||!snap?.loc)return null;
+function heroSkyState(snap,level,A){
+ if(!A||!snap?.loc)return null;
  const at=new Date(snap.mode==='now'?Date.now():snap.at),loc=snap.loc,obs=new A.Observer(loc.lat,loc.lon,loc.elevation||0);
  const pos=body=>{const eq=A.Equator(body,at,obs,true,true),h=A.Horizon(at,obs,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth};};
  let sun,moon,phase,illum;
  try{sun=pos('Sun');moon=pos('Moon');phase=A.MoonPhase(at);illum=A.Illumination('Moon',at).phase_fraction;}catch(_){return null;}
- const scene=document.querySelector('#nrRoute-today [data-space-scene=today]');
- const level=Number(scene?.dataset.level)||0;
  return {at:+at,sun,moon,phase,illum,level};
 }
 function skyColours(alt){
@@ -63,8 +111,8 @@ function skyColours(alt){
  if(alt<8)return ['#1f3a78','#5a6fae','#e3a77a'];
  return ['#173a7a','#3d6fb3','#86b3df'];
 }
-function drawHeroSky(canvas,state,t){
- const r=window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
+function drawHeroSky(canvas,state,t,size){
+ const r=size||window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect(),dpr=size?.dpr||Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
  if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);}
  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  const band=Math.min(H,300),horizon=band*0.88,c=skyColours(state.sun.alt);
@@ -114,7 +162,17 @@ function syncHeroSky(root){
  if(!HERO_SKY.visible)return;
  let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
- const state=heroSkyState();if(!state){canvas.hidden=true;return;}
+ const snap=window.SRSkyTime?.snapshot?.();
+ const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
+ if(snap?.mode==='playing'&&snap.loc&&!heroMotionReduced&&!failed){
+  const {width,height}=window.SRSkyTime.canvasSize?.(canvas)||canvas.getBoundingClientRect();
+  const size={width,height,dpr:Math.min(2,window.devicePixelRatio||1)};
+  const {at,mode,loc}=snap;
+  if(width&&height&&background({epoch,root,canvas,payload:{snap:{at,mode,loc},level,size,t:performance.now()}}))return;
+ }
+ // A seek, stop or end must win over every outstanding worker frame.
+ stopPainting();
+ const state=heroSkyState(snap,level,window.Astronomy);if(!state){canvas.hidden=true;return;}
  if(canvas.hidden)canvas.hidden=false;
  const reduce=heroMotionReduced||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
  const animate=!reduce&&(state.sun.alt<-6||state.level>0);

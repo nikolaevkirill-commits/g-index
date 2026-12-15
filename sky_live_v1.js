@@ -277,16 +277,16 @@ const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:in
 #nrRoute-panch .nr-sl>.sr-time-controls{order:-2;margin:0;padding:10px 12px;border-color:#506880;background:#101d31}
 .nr-sl>.nr-sl-summary{order:-1;margin:0}
 .nr-sl-top{order:-3;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;min-height:clamp(174px,32vw,235px);position:relative;isolation:isolate;overflow:hidden;border:1px solid #566e87;border-radius:17px;background:#122338 url('SkyRhythm horizon.webp') center 84%/cover no-repeat}
-.nr-sl-top::before,.nr-sl-top::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+.nr-sl-top::before,.nr-sl-light{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
 .nr-sl-top::before{background:linear-gradient(180deg,#09152719 12%,#091527a8 60%,#070e19ee 100%)}
-.nr-sl-top::after{background:linear-gradient(180deg,#426a8a75,transparent 72%);opacity:var(--sky-light,0)}
+.nr-sl-light{background:linear-gradient(180deg,#426a8a75,transparent 72%);opacity:0}
 .nr-sl-lights{min-width:0;padding:8px 10px 12px;overflow-wrap:anywhere}
 .nr-sl .nr-sl-lights :is(.nr-sl-suncard,.nr-sl-moonbox){border:0;background:transparent;align-self:end;color:#f4f7fc;padding:2px 4px}
 .nr-sl .nr-sl-lights .nr-sl-moonbox :is(canvas,svg){width:clamp(78px,19vw,114px)!important;height:auto!important;aspect-ratio:1}
 .nr-sl .nr-sl-lights small{color:#dbe6f3}
 @media(prefers-contrast:more){.nr-sl-top::before{background:#091527bb}}
-@media(forced-colors:active){.nr-sl-top{background:Canvas}.nr-sl-top::before,.nr-sl-top::after{display:none}.nr-sl .nr-sl-lights :is(.nr-sl-suncard,.nr-sl-moonbox),.nr-sl .nr-sl-lights small{color:CanvasText}}
-@media(prefers-reduced-motion:no-preference){.nr-sl-motion[data-clock-mode=playing] .nr-sl-top::after{transition:opacity 120ms linear}}
+@media(forced-colors:active){.nr-sl-top{background:Canvas}.nr-sl-top::before,.nr-sl-light{display:none}.nr-sl .nr-sl-lights :is(.nr-sl-suncard,.nr-sl-moonbox),.nr-sl .nr-sl-lights small{color:CanvasText}}
+@media(prefers-reduced-motion:no-preference){.nr-sl-motion[data-clock-mode=playing] .nr-sl-light{will-change:opacity;transition:opacity 120ms linear}}
 .nr-sl-map{min-width:0}.nr-sl-map .nr-sl-chart-note{margin:4px 0 0}
 body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-lights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
@@ -362,9 +362,10 @@ function drawMoon(c){
  const label=moonLight(Math.round(k*100));
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
  svg.dataset.fraction=k.toFixed(6);svg.dataset.limb=c.limb.toFixed(3);svg.dataset.rx=rx.toFixed(3);
+ const showSvg=()=>{
  svg.querySelector('g').setAttribute('transform','rotate('+deg(Math.atan2(-Math.cos(th),-Math.sin(th))).toFixed(2)+')');
  svg.querySelector('path').setAttribute('d',`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`);
- const showSvg=()=>{if(svg.style.display)svg.style.display='';if(moonCanvas&&!moonCanvas.hidden)moonCanvas.hidden=true;};
+ if(svg.style.display)svg.style.display='';if(moonCanvas&&!moonCanvas.hidden)moonCanvas.hidden=true;};
  if((host.dataset.clockMode==='playing'&&!moonInView)||!window.NRMoonGL||navigator.connection?.saveData||dataReduced.matches){showSvg();return;}
  if(!moonCanvas){moonCanvas=document.createElement('canvas');moonCanvas.className='nr-sl-moon-gl';moonCanvas.setAttribute('role','img');}
  if(moonCanvas.parentElement!==box)svg.after(moonCanvas);
@@ -480,7 +481,7 @@ function render(state){
  if(content.dataset.sig!==sig){
   const horizonWasOpen=content.querySelector('.nr-sl-positions')?.open;
  content.innerHTML=`
- <div class="nr-sl-top">
+ <div class="nr-sl-top"><span aria-hidden="true" class="nr-sl-light"></span>
   <div class="nr-sl-lights">${c.loc?sunCard():''}
    <div class="nr-sl-moonbox">
     ${moonSvg(152)}<span></span>
@@ -506,14 +507,15 @@ function render(state){
   const details=content.querySelector('.nr-sl-positions');if(horizonWasOpen&&details)details.open=true;
   const credit=window.SRP0Layout?.cosmosCredit?.();if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
  }
- // Keep inherited lighting local to the two painted surfaces.
- for(const surface of content.querySelectorAll('.nr-sl-top,.nr-sl-air')){
-  if(surface.style.getPropertyValue('--sky-light')!==light)surface.style.setProperty('--sky-light',light);
- }
+ // Keep the animated opacity on its own layer, outside the inherited style tree.
+ const overlay=content.querySelector('.nr-sl-light');
+ if(overlay.style.opacity!==light)overlay.style.opacity=light;
  if(c.loc){
   updateSun(content.querySelector('.nr-sl-suncard'),c);
   const details=content.querySelector('.nr-sl-positions');
   if(s.mode!=='playing'||details.open){
+   const air=content.querySelector('.nr-sl-air');
+   if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
    updateSky(content.querySelector('.nr-sl-sky'),c);
    updateList(content.querySelector('.nr-sl-list'),c);
   }
