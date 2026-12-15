@@ -36,6 +36,24 @@ for(const file of ['core_runtime_v1.js','preview-v4/core_runtime_v1.js']){
  assert.equal(drawn,1);
  commit();tick();nodes.peer=nodes.visible;commit();tick();assert.equal(drawn,2);
  pause();assert.equal(drawn,2);
+ // Exercise the real state commit and deferred paint, including superseded receipts.
+ const from=src.indexOf('function renderPanchanga(dateUTC){');
+ const to=src.indexOf('\n}',from);
+ assert(from>=0&&to>from);
+ const cards=[],chips=[];
+ Object.assign(context,{computePanchangaState:date=>({ctx:{date},pclOnly:date}),todayKyivStr:()=>'2026-11-01',
+   _userLat:50,_userLon:30,renderPanchangaCard:state=>cards.push(state.ctx.date),
+   renderHeroAstroLayer:()=>chips.push(context._lastPanchCtx.date)});
+ vm.runInNewContext(src.slice(from,to+2),context);
+ nodes.panchCard=nodes.older;
+ context.legacyPlaybackRefresh=context.createLegacyPlaybackRefresh(()=>context.renderPanchanga(receipt));
+ play();commit();tick();commit();tick();
+ assert.equal(context._lastPanchCtx.pclTotal,receipt);
+ assert.deepEqual(chips,[receipt-1,receipt]);
+ assert.deepEqual(cards,[]);
+ pause();assert.deepEqual(cards,[receipt]);
+ nodes.panchCard=nodes.visible;play();commit();tick();
+ assert.deepEqual(cards,[receipt-1,receipt]);pause();
  assert(src.includes("legacyPlaybackRefresh?.defer('twentysevenContent',draw27dTable)"));
  assert(src.includes("window.scrollAndHighlight27d = function(ds){\n  legacyPlaybackRefresh?.flush();")||src.includes("window.scrollAndHighlight27d = function(ds){\r\n  legacyPlaybackRefresh?.flush();"));
 }

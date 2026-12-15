@@ -9081,7 +9081,9 @@ function renderPanchanga(dateUTC){
   if (_lastPanchCtx) {_lastPanchCtx._kyivDateKey = todayKyivStr();_lastPanchCtx._geoKey=String(_userLat)+','+String(_userLon);}
   // v85b-F4: expose raw panchanga total (ns+ts+ys+ks+rahu) for verdict sync
   if (_lastPanchCtx) _lastPanchCtx.pclTotal = state.pclOnly;
-  renderPanchangaCard(state);
+  // Keep the context and astro chip current. Coalesce only hidden card paints.
+  const paintCard = () => renderPanchangaCard(state);
+  if (!legacyPlaybackRefresh?.defer('panchCard',paintCard,['panchDate','panchGrid','panchNote','panchBestTime'])) paintCard();
   // v88.7.16: re-render hero Astro chip ПІСЛЯ оновлення _lastPanchCtx.
   // Раніше: chip рендерився після loadEngineScores (init), коли _lastPanchCtx міг бути
   // null або stale. На boundary днях (~46% часу) chip показував frozen engine tithi
