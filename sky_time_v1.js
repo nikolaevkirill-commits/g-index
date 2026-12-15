@@ -141,7 +141,8 @@ function toggle(){
  if(from>=s.end-1)return;
  selected=from;playing=true;
  const started=performance.now();
- let previous=-Infinity;
+ // notify below already paints the starting instant. An rAF timestamp may precede the click.
+ let previous=started;
  function step(now){
   if(!allowed()){stop();notify();return;}
   const next=Math.min(s.end-1,from+(now-started)*length/PLAY_MS);
@@ -350,6 +351,7 @@ function renderToday(s){
   const marker=svg.querySelector('[data-time-sun]');
   if(!sunMotion)marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
   followSolarPath(marker,s);
+  marker.toggleAttribute("data-motion-path",!!sunMotion);
   marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
   const stage=panel.querySelector('.sr-time-stage');
   if(stage.style.getPropertyValue('--sky-light')!==daylight.toFixed(3))stage.style.setProperty('--sky-light',daylight.toFixed(3));

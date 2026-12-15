@@ -54,6 +54,27 @@ for(const file of ['core_runtime_v1.js','preview-v4/core_runtime_v1.js']){
  pause();assert.deepEqual(cards,[receipt]);
  nodes.panchCard=nodes.visible;play();commit();tick();
  assert.deepEqual(cards,[receipt-1,receipt]);pause();
+ // Browser queue: show pause before hidden work, drain incrementally,
+ // flush on demand, cancel old callbacks on restart and keep latest receipt.
+ const frames=[];events.requestAnimationFrame=fn=>frames.push(fn);
+ let latest=0;const seen=[];
+ const browserQueue=context.createLegacyPlaybackRefresh(()=>{
+   const value=++latest;
+   for(const id of ['older','peer']){
+     const draw=()=>seen.push(id+value);
+     if(!browserQueue.defer(id,draw))draw();
+   }
+ });
+ nodes.peer=nodes.older;
+ const frame=()=>{for(const fn of frames.splice(0))fn();};
+ play();commit();tick();pause();assert.deepEqual(seen,[]);
+ frame();tick();assert.deepEqual(seen,[]);
+ frame();tick();assert.deepEqual(seen,['older1']);
+ frame();tick();assert.deepEqual(seen,['older1','peer1']);
+ play();commit();tick();pause();frame();play();frame();tick();assert.equal(seen.length,2);
+ commit();tick();pause();frame();
+ handlers.get('toggle')({target:{open:true,matches:()=>true}});
+ frame();tick();assert.deepEqual(seen,['older1','peer1','older3','peer3']);
  assert(src.includes("legacyPlaybackRefresh?.defer('twentysevenContent',draw27dTable)"));
  assert(src.includes("window.scrollAndHighlight27d = function(ds){\n  legacyPlaybackRefresh?.flush();")||src.includes("window.scrollAndHighlight27d = function(ds){\r\n  legacyPlaybackRefresh?.flush();"));
 }

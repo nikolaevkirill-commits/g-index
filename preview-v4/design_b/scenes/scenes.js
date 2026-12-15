@@ -155,7 +155,7 @@ const ours=r=>inScene(r.target)||(r.removedNodes.length===0&&r.addedNodes.length
 const ownWeekMove=r=>{const nodes=[...r.addedNodes,...r.removedNodes];return nodes.length>0&&nodes.every(n=>n.nodeType===1&&n.isConnected&&n.matches('.nr-b-week,.nr-b-horizon-note,.nr-b-scroll-hint')&&n.parentElement===r.target)};
 // Clock samples change throughout playback. The decorative scenes use the current
 // day and the weather feed; none of their inputs come from these clock panels.
-const clockPanel='[data-sky-clock],[data-sky-live],[data-sky-orrery],[data-moon-hero],[data-kp-pulse],.sr-p0-sky-preview,[data-sun-first-screen]';
+const clockPanel='[data-sky-clock],[data-sky-live],[data-sky-orrery],[data-moon-hero],[data-kp-pulse],.sr-p0-sky-preview,[data-sun-first-screen],.sr-dayline [data-dl-civil],.sr-dayline [data-moment],.sr-dayline [data-solar-profile]';
 const clockSample=r=>(r.target.nodeType===1?r.target:r.target.parentElement)?.closest(clockPanel);
 const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)||clockSample(r)))return;
   // Decorative layers depend on these two routes and the shared feed only.

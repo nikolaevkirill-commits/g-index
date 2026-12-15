@@ -86,7 +86,7 @@ function renderWeatherBrief(root,status,full){
 }
 
 
-function kpLine(own,tr){const kp=own?.kp_input?.kp;if(!Number.isFinite(kp))return '';const g=kp>=9?5:kp>=8?4:kp>=7?3:kp>=6?2:kp>=5?1:0;const src=own.kp_source==='NOAA_27day_outlook'?tr(' · NOAA outlook від ')+String(own.kp_input.issued_at||'').slice(0,10):tr(' · NOAA 3-годинний прогноз');return '<small data-kp-line>'+esc(tr('Kp макс. ')+String(Number(kp.toFixed(2)))+' (G'+g+')'+src)+'</small>';}
+function kpLine(own,tr){const kp=own?.kp_input?.kp;if(!Number.isFinite(kp))return '';const g=globalThis.NRThreeDayForecast.noaaG(kp);const src=own.kp_source==='NOAA_27day_outlook'?tr(' · NOAA outlook від ')+String(own.kp_input.issued_at||'').slice(0,10):tr(' · NOAA 3-годинний прогноз');return '<small data-kp-line>'+esc(tr('Kp макс. ')+String(Number(kp.toFixed(2)))+' (G'+g+')'+src)+'</small>';}
 
 function evidenceCopy(){return ({
  uk:['Розрахунок за формулою','Експертна оцінка','збігаються','Оцінку встановлено експертним джерелом · складові — у деталях','Розрахунок за формулою джерела','Актуальна оцінка недоступна','Сума внесків (до перетворення)','оцінка формули','недоступна','Сума внесків збігається із сумою, збереженою в джерелі. Це перевірка арифметики; вона не підтверджує повноту переліку.','Сума внесків не збігається із сумою джерела або сума джерела відсутня; потрібна перевірка.','Складові відсутні або містять нечислові значення.','Усі надані внески'],
@@ -132,8 +132,11 @@ function settings(){
  if(document.getElementById('nrThemeChoice'))return;
  const host=document.getElementById('nrRoute-profile');if(!host)return;
  const box=document.createElement('section');box.className='nr-overview nr-o-settings';
- box.innerHTML='<h1 tabindex="-1">Налаштування</h1><label for="nrThemeChoice">Оформлення</label><select id="nrThemeChoice"><option value="auto">Як у системі</option><option value="light">Світле</option><option value="dark">Темне</option></select><p role="status" id="nrThemeStatus"></p><p>Мова інтерфейсу: українська.<br>Дати моделі та час планів: Europe/Kyiv. Часовий пояс пристрою: <span id="nrDeviceZone"></span>. Місцева доба може відрізнятися.</p><h2>Ваші дані</h2><p>Записи залишаються на цьому пристрої. Збережіть копію перед очищенням.</p><div class="nr-o-actions"><button type="button" data-export>Експортувати дані</button><button type="button" data-clear>Очистити мої дані</button></div>';
- host.prepend(box);box.querySelector('#nrDeviceZone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ box.innerHTML='<h1 tabindex="-1">Налаштування</h1><label for="nrThemeChoice">Оформлення</label><select id="nrThemeChoice"><option value="auto">Як у системі</option><option value="light">Світле</option><option value="dark">Темне</option></select><p role="status" id="nrThemeStatus"></p><p>Мова інтерфейсу: українська.<br>Дати моделі та час планів: Europe/Kyiv. Часовий пояс пристрою: <span id="nrDeviceZone"></span>.<span data-zone-warning> Місцева доба може відрізнятися.</span></p><h2>Ваші дані</h2><p>Записи залишаються на цьому пристрої. Збережіть копію перед очищенням.</p><div class="nr-o-actions"><button type="button" data-export>Експортувати дані</button><button type="button" data-clear>Очистити мої дані</button></div>';
+ host.prepend(box);const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const kyiv=zone==='Europe/Kyiv'||zone==='Europe/Kiev';
+ box.querySelector('#nrDeviceZone').textContent=kyiv?'Europe/Kyiv':zone;
+ if(kyiv)box.querySelector('[data-zone-warning]').remove();
  box.querySelector('[data-export]').onclick=()=>window.fp450ExportLocalData?.();
  box.querySelector('[data-clear]').onclick=()=>window.fp450ClearLocalData?.();
  let saved='dark';try{saved=localStorage.getItem('gindex_theme')||'dark'}catch(e){window.NRDiagnostics?.record('ui.theme_read','recoverable')}

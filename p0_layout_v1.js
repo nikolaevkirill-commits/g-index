@@ -439,7 +439,8 @@ function expertCaution(root,ds,resolved){
  const label=['Трактування експерта','Expert interpretation','Interpretación experta','Interprétation experte'][i],note=['Загальний бал не означає однакової оцінки для всіх справ. Це застереження не змінює бал; вплив на реальні події не підтверджений.','The overall score does not rate every activity equally. This caution does not change the score; an effect on real events has not been established.','La puntuación general no valora por igual todas las actividades. Esta advertencia no cambia la puntuación; no se ha demostrado un efecto en hechos reales.','La note globale ne vaut pas pour toutes les activités de la même façon. Cette réserve ne change pas la note ; un effet sur les événements réels n’est pas établi.'][i];
  const summary=make('summary','');
  const category=newStarts?['За дописом Таніти · лише для нових справ','From Tanita’s post · new starts only','Según Tanita · solo para proyectos nuevos','Selon Tanita · uniquement pour les nouveaux projets'][i]:label;
- const title=(newStarts?.title||texts[ds])[i];
+ const title=ds==='2026-11-01'&&!newStarts?
+  ['Експерт радить відкласти важливі фінансові рішення','The expert suggests postponing major financial decisions','El experto aconseja aplazar las decisiones financieras importantes','L’expert conseille de reporter les décisions financières importantes'][i]:(newStarts?.title||texts[ds])[i];
  const dateText=new Intl.DateTimeFormat(window.NRLocale?.locale||['uk-UA','en-GB','es-ES','fr-FR'][i],{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(ds+'T12:00:00Z'));
  summary.append(make('small','',category+' · '+dateText),document.createTextNode(' '),make('strong','',title));
  if(newStarts&&resolved.available&&resolved.score===0){

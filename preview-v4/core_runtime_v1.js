@@ -2322,7 +2322,30 @@ function createLegacyPlaybackRefresh(refresh) {
     pending.set(id,{paint,related});
     return true;
   }
+  let drainGeneration=0;
+  function afterPause(){
+    // Only hidden DOM remains. Present the pause first, then paint one panel
+    // per turn. A foreground action always has synchronous priority.
+    if (!window.requestAnimationFrame || document.hidden) { flush(); return; }
+    const generation=++drainGeneration;
+    function schedule(){
+      if (!pending.size || playing || generation!==drainGeneration) return;
+      window.requestAnimationFrame(()=> {
+        if (generation!==drainGeneration || playing || !pending.size) return;
+        setTimeout(()=>{
+          if (generation!==drainGeneration || playing || !pending.size) return;
+          if (timer!==null || document.hidden || route!==location.hash) { flush(); return; }
+          const [id,{paint}]=pending.entries().next().value;
+          pending.delete(id);
+          try { paint(); } catch(e) { globalThis.NRDiagnostics?.record('legacy.consumer_refresh.'+id,'recoverable'); }
+          schedule();
+        },0);
+      });
+    }
+    window.requestAnimationFrame(schedule);
+  }
   function flush() {
+    drainGeneration++;
     if (flushing) return;
     flushing = true;
     try {
@@ -2340,9 +2363,12 @@ function createLegacyPlaybackRefresh(refresh) {
   });
   window.addEventListener('sr:sky-time', ({detail}) => {
     const next = !document.hidden && detail?.mode === 'playing';
-    if (playing && (!next || location.hash !== route)) flush();
+    const paused=playing && !next;
+    if (location.hash !== route || (paused && detail?.mode !== 'selected')) flush();
+    else if (next && !playing) drainGeneration++;
     route = location.hash;
     playing = next;
+    if (paused && pending.size) afterPause();
   });
   const onRoute = () => { if (playing || pending.size) flush(); route = location.hash; };
   window.addEventListener('hashchange',onRoute);
@@ -4870,7 +4896,10 @@ function _computeAiFormula(dateTimeUTC, kp){
   const base = {phaseName: astro ? astro.phaseName : undefined, phaseDeg: astro ? astro.phaseDeg : undefined,
     bzVal: astro ? astro.bzVal : null, vswVal: astro ? astro.vswVal : null, horaEi: 0, snPen: 0, snPenShadow: 0,
     eclipseUnverified: false, formulaSource: 'source_formula', formulaDate: ds, formulaState: state || 'missing'};
-  if(!own){
+  const malformed=own&&(!Array.isArray(own.factors)||own.factors.some(f=>!f||typeof f.factor!=='string'||!f.factor.trim()||!Number.isFinite(_finiteFormulaNumber(f.value)))||
+    ['Moon','Eclipse','Kp'].some(key=>own.factors.filter(f=>f.factor===key).length>1));
+  if(malformed)base.formulaState='invalid';
+  if(!own||malformed){
     return Object.assign(base, {Ai: NaN, AiNoDst: NaN, Li: NaN, Mi: NaN, ei: NaN, eiBase: NaN, Pi: NaN, Di: NaN,
       lTip: 'Немає розрахунку основної формули на цю дату', mTip: '', eTip: '', pTip: '', diTip: '',
       explain: 'ΣAᵢ недоступна: немає рядка основної формули для '+(ds||'дати')+'. Відсутність не дорівнює нулю.', formulaFactors: []});
@@ -5131,7 +5160,7 @@ function kpBandLabel(k){
   if (ki <= 1) return 'Спокійно';
   if (ki <= 3) return 'Нестійкий';
   if (ki === 4) return 'Активний';
-  const g = ki - 4;
+  const g = globalThis.NRThreeDayForecast.noaaG(k);
   const names = ['','Мінорний','Помірний','Сильний','Дуже сильний','Екстремальний'];
   return `Шторм G${g} (${names[g]})`;
 }
@@ -5201,6 +5230,19 @@ function kpToApInterp(kp) {
   kp = _finiteFormulaNumber(kp);
   if (!isFinite(kp)) return NaN;
   kp = Math.max(0, Math.min(9, kp));
+  // GFZ table 3 uses thirds. The same Kp bin may arrive as .3/.33/⅓
+  // or ⅔/.67/.7. Clamp the legacy interpolation to that bin throughout
+  // the rounding interval so increasing the input never decreases ap.
+  const index = Math.round(kp * 3);
+  const [rounded, ap] = GFZ_AP_TABLE[index];
+  const lower = Math.min(rounded, index / 3), upper = Math.max(rounded, index / 3);
+  if (kp >= lower - 1e-9 && kp <= upper + 1e-9) return ap;
+  const between = (kp - Math.floor(kp)) * 3;
+  if (between > 1 && between < 2) {
+    const base = Math.floor(kp) * 3;
+    const start = GFZ_AP_TABLE[base + 1][1], end = GFZ_AP_TABLE[base + 2][1];
+    return Math.round(start + (between - 1) * (end - start));
+  }
   for (let i = 0; i < GFZ_AP_TABLE.length - 1; i++) {
     const [kp0, ap0] = GFZ_AP_TABLE[i];
     const [kp1, ap1] = GFZ_AP_TABLE[i + 1];
@@ -5566,7 +5608,7 @@ function _fillPlaceholderDays(target3D, t27R){
             d._filledFrom = 'noaa-27d';
             delete d._needsFill;
             const apEntry = target3D.predictedAp.find(p => fmtDate(p.date) === targetStr);
-            if(apEntry) apEntry.Ap = isFinite(r27Entry.Ap) ? r27Entry.Ap : kpToApInterp(r27Entry.kpMax);
+            if(apEntry) apEntry.Ap = Number.isFinite(r27Entry.Ap) ? r27Entry.Ap : null;
             if(window._DEBUG) console.log('[v88.7.6 fill] '+targetStr+' з 27-day Kp='+r27Entry.kpMax);
           }
         }
@@ -5591,7 +5633,7 @@ function _fillPlaceholderDays(target3D, t27R){
       delete d._needsFill;
       const targetStr = fmtDate(d.date);
       const apEntry = target3D.predictedAp.find(p => fmtDate(p.date) === targetStr);
-      if(apEntry) apEntry.Ap = kpToApInterp(_kpFallback);
+      if(apEntry) apEntry.Ap = null; // A single Kp cannot supply a daily Ap.
       if(window._DEBUG) console.log('[v88.7.6 fill] synthetic '+targetStr+' Kp='+_kpFallback);
     }
   }
@@ -6678,6 +6720,17 @@ function badgeForK(k){
 let lastWWV=null, last3D=null, _last27Rows=null, _lastKpObsJson=null;
 let _lastPanchCtx=null, _lastAstroCtx=null; // для планетної анімації
 
+// Only a dated Ap or a full series of eight ap slots belongs in the daily field.
+function dailyApForUTC(feed,now){
+  const day=+startUTC(now);
+  const row=feed?.predictedAp?.find(r=>+r.date===day);
+  if(!Number.isFinite(row?.Ap)||row.Ap<0||row.Ap>400)return null;
+  const d=feed.days?.find(r=>+r.date===day);
+  if(!d||d._synthetic)return null;
+  if(d._filledFrom==='noaa-27d')return {Ap:row.Ap,source:'NOAA 27-day'};
+  if(d.forecastSlotCount!==8)return null;
+  return {Ap:row.Ap,source:'NOAA Kp · 8 × 3 h'};
+}
 function renderCurrentPanel(){
   const nowUTC = new Date();
 
@@ -6818,8 +6871,10 @@ function renderCurrentPanel(){
   }catch(e){ globalThis.NRDiagnostics?.record('catch.130','recoverable');  console.error('extras:', e); }
   // Science bar — окремий try щоб завжди оновлювався
   try{
-    const apVal = (lastWWV && typeof lastWWV.aNow==='number') ? lastWWV.aNow
-      : (last3D && last3D.predictedAp && last3D.predictedAp[0] ? last3D.predictedAp[0].Ap : NaN);
+    const apDaily=dailyApForUTC(last3D,nowUTC);
+    const apVal=apDaily?.Ap??NaN;
+    const origin=document.getElementById('sciAp')?.nextElementSibling;
+    if(origin?.classList.contains('sci-src'))origin.textContent=apDaily?.source||'';
     const snVal = window._lastWolfSn ? window._lastWolfSn.sn : null;
     const f107Val = window._lastF107 || null;
     updateScienceBar(kUse != null ? kUse : NaN, apVal, snVal, ai, ai.phaseName || phaseNameByAngle(lunarPhaseDeg), lunarPhaseDeg, f107Val);
@@ -6884,27 +6939,17 @@ function paintCurrentPanel(nowUTC,kUse,ai,G,_csInline){
     regEl.textContent = rg.t;
   } else { regEl.style.display='none'; }
 
-  // 3) Ap (факт або найближчий прогноз)
-  const today0 = startUTC(nowUTC);
-  let apFallback = null;
-  if (last3D && Array.isArray(last3D.predictedAp) && last3D.predictedAp.length){
-    apFallback = last3D.predictedAp.slice().sort(
-      (a,b)=> Math.abs(a.date - today0) - Math.abs(b.date - today0)
-    )[0];
-  }
-  const apEl = el('nowAp');
-  if (lastWWV && typeof lastWWV.aNow==='number'){
-    const a = lastWWV.aNow;
-    apEl.className = 'pill hint';
-    apEl.setAttribute('tabindex','0');
-    apEl.innerHTML = `Ap ≈ ${a}<span class="hint-pop">${escapeHtml(apTooltip(a,false))}</span>`;
-  } else if (apFallback) {
+  // 3) Ap for this UTC day, without a nearest-date substitution.
+  const apFallback=dailyApForUTC(last3D,nowUTC);
+  const apEl=el('nowAp');
+  if(apFallback){
     const a = apFallback.Ap;
     apEl.className = 'pill hint';
     apEl.setAttribute('tabindex','0');
     apEl.innerHTML = `Ap (прогноз) ${a}<span class="hint-pop">${escapeHtml(apTooltip(a,true))}</span>`;
   } else {
     apEl.className = 'pill';
+    apEl.removeAttribute('tabindex');
     apEl.textContent = 'Ap —';
   }
 
@@ -18545,7 +18590,7 @@ function updateScienceBar(kp, ap, sn, ai, phaseName, phaseDeg, f107) {
       kpEl.title = '';
     }
   }
-  if(isFinite(ap))  _el('sciAp').textContent = ap;
+  _el('sciAp').textContent = Number.isFinite(ap)?ap:'—';
   if(sn != null)    _el('sciSn').textContent = sn;
   // F10.7 Solar Flux
   if(f107 != null && isFinite(f107)){

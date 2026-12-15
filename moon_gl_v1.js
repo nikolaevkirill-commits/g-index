@@ -50,7 +50,9 @@ function draw(canvas,{phaseAngle,limb,size=132,earthshine=1}={}){
   const {gl}=st;if(st.lost||st.failed||gl.isContextLost())return false;
   if(!st.resources)st.resources=program(gl);
   const r=st.resources,dpr=Math.min(2,Math.max(1,Number(window.devicePixelRatio)||1)),px=Math.round(size*dpr);
-  if(canvas.width!==px||canvas.height!==px){canvas.width=px;canvas.height=px;}canvas.style.width=canvas.style.height=size+'px';
+  if(canvas.width!==px||canvas.height!==px){canvas.width=px;canvas.height=px;}const cssSize=size+'px';
+  if(canvas.style.width!==cssSize)canvas.style.width=cssSize;
+  if(canvas.style.height!==cssSize)canvas.style.height=cssSize;
   gl.viewport(0,0,px,px);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(r.pr);
   gl.bindBuffer(gl.ARRAY_BUFFER,r.buf);gl.enableVertexAttribArray(r.loc);gl.vertexAttribPointer(r.loc,2,gl.FLOAT,false,0,0);
   gl.uniform3fv(r.s,sunVector(phaseAngle,limb));gl.uniform1f(r.e,earthshine);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);

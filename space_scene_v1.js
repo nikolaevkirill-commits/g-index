@@ -55,7 +55,7 @@ function inputs({sw,fc},now){
  return {today,days,wind:windObservations(sw,now),flares:fresh?.flares,cme:fresh?.cme};
 }
 // --- plain classifications (NOAA conventions; thresholds are the published scale, not ours) ---
-const gOf=kp=>kp>=9?5:kp>=8?4:kp>=7?3:kp>=6?2:kp>=5?1:0;
+const gOf=kp=>globalThis.NRThreeDayForecast.noaaG(kp);
 const G_NAME={uk:['','слабка','помірна','сильна','дуже сильна','екстремальна'],en:['','minor','moderate','strong','severe','extreme'],es:['','leve','moderada','fuerte','severa','extrema'],fr:['','faible','modérée','forte','sévère','extrême']};
 function flareWord(cls){const c=String(cls||'')[0];return c==='X'?tx('сильний','strong',"intensa","forte"):c==='M'?tx('середній','medium',"moderada","modérée"):tx('слабкий','weak',"débil","faible")}
 function model(d,now){

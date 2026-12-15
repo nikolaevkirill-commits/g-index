@@ -5,9 +5,9 @@
 let loading=false;
 function load(){
  if(document.hidden||location.hash.split('?')[0]!=='#panch'||loading||window.NRSkyLive)return;
- loading=true;const s=document.createElement('script');s.src='sky_live_v1.js?v=route-paint-20261215';s.defer=true;
+ loading=true;const s=document.createElement('script');s.src='sky_live_v1.js?v=north-20261215';s.defer=true;
  s.onerror=()=>{loading=false;s.remove();};document.head.append(s);
- const gl=document.createElement('script');gl.src='moon_gl_v1.js?v=fp569n-integrated';gl.defer=true;gl.onload=()=>window.NRSkyLive?.render();document.head.append(gl);
+ const gl=document.createElement('script');gl.src='moon_gl_v1.js?v=stable-size-20261215';gl.defer=true;gl.onload=()=>window.NRSkyLive?.render();document.head.append(gl);
 }
 window.addEventListener('hashchange',load);window.addEventListener('sr:sky-time',load);document.addEventListener('visibilitychange',load);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load);else load();

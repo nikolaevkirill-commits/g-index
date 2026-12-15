@@ -55,7 +55,7 @@ function build(r,ds){
  const signal=window.SRP0Layout?.signalData(c,row);
  const short=signal?.source==='NOAA_3day_slots',outlook=signal?.source==='NOAA_27day_outlook';
  const kp=short||outlook?signal.kp:null;
- if(short&&kp>=5)care.push(t('storm_check')+' G'+Math.min(5,Math.floor(kp)-4));
+ if(short&&globalThis.NRThreeDayForecast.noaaG(kp)>0)care.push(t('storm_check')+' G'+globalThis.NRThreeDayForecast.noaaG(kp));
  // why
  const why=[];
  if(c.available){
@@ -67,7 +67,7 @@ function build(r,ds){
   }
  }
  why.push([t('calendar'),good.length?good.join(', '):avoid.includes(t('newStarts'))?t('avoid').replace(/:$/,'').toLowerCase()+': '+t('newStarts'):t('calendar_none')]);
- const kpText=kp===null?t('kp_none'):'Kp '+new Intl.NumberFormat(L(),{maximumFractionDigits:2}).format(kp)+' · '+(outlook?t('kp_outlook'):kp>=5?t('kp_storm'):kp>=4?t('kp_active'):t('kp_quiet'));
+ const kpText=kp===null?t('kp_none'):'Kp '+new Intl.NumberFormat(L(),{maximumFractionDigits:2}).format(kp)+' · '+(outlook?t('kp_outlook'):globalThis.NRThreeDayForecast.noaaG(kp)>0?t('kp_storm'):kp>=4?t('kp_active'):t('kp_quiet'));
  why.push([short?t('kp_short'):t('kp'),kpText]);
  const ev=sky?[...sky.intervals,...sky.events].filter(x=>x.reading&&x.reading.intensity>=3&&(x.start||x.at).kyiv_date<=ds&&ds<=(x.end||x.at).kyiv_date)[0]:null;
  if(ev)why.push([t('sky'),(ev.reading.text[L()]||ev.reading.text.en).replace(/:.*$/,'')+' ('+t('sky_note')+')']);

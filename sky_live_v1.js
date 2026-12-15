@@ -110,6 +110,7 @@ function skySvg(){
  for(const b of BODIES)s+=`<g class="nr-sl-body is-${b.toLowerCase()}" data-body="${b}"><line x1="0" y1="0" stroke="currentColor" stroke-opacity=".4"/>${bodySymbol(b)}<text>${esc(name(b))}</text></g>`;
  return s+'</svg>';
 }
+const wrapFrames=new WeakMap();
 function updateSky(chart,c){
  chart.dataset.at=c.time.toISOString();
  const W=360,H=180;
@@ -133,7 +134,16 @@ function updateSky(chart,c){
   const dx=right?-gap:gap;
   line.setAttribute('x2',dx);line.setAttribute('y2',dy-3);
   text.setAttribute('x',dx);text.setAttribute('y',dy);text.setAttribute('text-anchor',right?'end':'start');
-  if(wrap){void dot.getBoundingClientRect();dot.style.removeProperty('transition');}
+  if(wrap){
+   // Paint the north crossing without interpolating across the entire map.
+   // Avoid a synchronous layout for each planet. The latest crossing owns cleanup.
+   cancelAnimationFrame(wrapFrames.get(dot));
+   wrapFrames.set(dot,requestAnimationFrame(()=>{
+    wrapFrames.set(dot,requestAnimationFrame(()=>{
+     dot.style.removeProperty('transition');wrapFrames.delete(dot);
+    }));
+   }));
+  }
  }
 }
 function selectKp(live,snapshot,now=Date.now(),online=navigator.onLine){
@@ -338,7 +348,9 @@ function mount(){
  const route=document.getElementById('nrRoute-panch'),scene=route?.querySelector(':scope > [data-sky]');
  if(!route||!scene||typeof window.Astronomy==='undefined')return false;
  if(!document.getElementById('nrSkyLiveStyle')){const s=document.createElement('style');s.id='nrSkyLiveStyle';s.textContent=STYLE;document.head.append(s);}
- host=document.createElement('section');host.className='nr-card nr-sl';host.dataset.skyLive='';host.setAttribute('translate','no');scene.before(host);
+ host=document.createElement('section');host.className='nr-card nr-sl';host.dataset.skyLive='';host.setAttribute('translate','no');// The weather module may have mounted before this lazy script.
+ const weather=route.querySelector(':scope > [data-space-scene=sky]');
+ (weather&&weather.compareDocumentPosition(scene)&Node.DOCUMENT_POSITION_FOLLOWING?weather:scene).before(host);
  const heading=document.createElement('h2');heading.id='nrSkyLiveHeading';host.setAttribute('aria-labelledby',heading.id);
  const header=document.createElement('div');header.className='sr-dl-head nr-sl-header';
  const placeButton=document.createElement('button');placeButton.type='button';placeButton.dataset.livePlace='';

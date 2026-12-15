@@ -541,8 +541,13 @@
  };
  function plainCopy(){return plainWords[root.NRLocale?.language]||plainWords.uk;}
  function fill(text,vars){return Object.keys(vars).reduce((s,k)=>s.split('{'+k+'}').join(String(vars[k])),text);}
- function kpClass(kp){return kp>=5?'storm':kp>=4?'active':kp>=3?'unsettled':'quiet';}
- function stormLevel(row){const g=/^G([1-5])$/.exec(row?.scale||'');return g?Number(g[1]):row&&row.kp>=5?Math.min(5,Math.floor(row.kp)-4):0;}
+ function kpClass(kp){return noaaG(kp)>0?'storm':kp>=4?'active':kp>=3?'unsettled':'quiet';}
+ // NOAA display scale. Keep user alert thresholds and raw Kp untouched.
+ function noaaG(kp){
+  if(!Number.isFinite(kp)||kp<0||kp>9)return null;
+  return kp===9?5:Math.max(0,Math.min(4,Math.round(kp)-4));
+ }
+ function stormLevel(row){const g=/^G([1-5])$/.exec(row?.scale||'');return g?Number(g[1]):(noaaG(row?.kp)??0);}
  function tithiText(n,p,lang){
   if(n===15)return p.full;if(n===30)return p.newMoon;
   return fill(p.tithiDay,{k:((n-1)%15)+1,p:n<=15?p.waxing:p.waning});
@@ -737,7 +742,7 @@
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
   stripPanchanga(ds,loc).then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
  }
- const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
+ const api=Object.freeze({noaaG,tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
  root.NRThreeDayForecast=api;
 })(globalThis);

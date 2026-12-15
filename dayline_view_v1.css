@@ -35,7 +35,7 @@ html.wow body #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline [data-t
  radial-gradient(ellipse at var(--sun-x) 54%,rgb(255 170 69 / calc(.63 * var(--sky-twilight))) 0%,transparent 57%),
  linear-gradient(180deg,rgb(8 18 36 / calc(.63 - .28 * var(--sky-light))),rgb(87 78 76 / calc(.10 + .16 * var(--sky-light))) 65%,#091424 100%),
  url('SkyRhythm horizon.webp') center 62%/cover}
-@media(prefers-reduced-motion:no-preference){html.sr-sky-motion:not(.nr-design-motion-off) .sr-time-sun[data-clock-mode=playing] [data-time-sun]{transition:transform 72ms linear}}
+@media(prefers-reduced-motion:no-preference){html.sr-sky-motion:not(.nr-design-motion-off) .sr-time-sun[data-clock-mode=playing] [data-time-sun]:not([data-motion-path]){transition:transform 72ms linear}}
 html body #nrRoute-panch > .sr-orrery{background:radial-gradient(ellipse at 50% 42%,#18364a,#091626 75%);border:1px solid #465e73}
 html body #nrRoute-panch > .sr-orrery canvas{background:transparent}
 html body #nrRoute-panch > .sr-orrery .sr-or-list{padding:12px;border-top:1px solid #53697f}
@@ -118,7 +118,7 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 .sr-time-stage{position:relative;isolation:isolate;overflow:hidden;
  background:linear-gradient(180deg,#08122459,#574e4c42 65%,#091424),url('SkyRhythm horizon.webp') center 82%/cover}
 .sr-time-stage::before,.sr-time-stage::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
-.sr-time-stage::before{background:linear-gradient(#08122470,transparent 80%);opacity:calc(1 - var(--sky-light,0))}
+.sr-time-stage::before{background:linear-gradient(180deg,#060e27a8,#091534e6 73%,#071021a8);opacity:clamp(0,calc(1 - var(--sky-light,0) - .75 * var(--sky-twilight,0)),1)}
 .sr-time-stage::after{background:radial-gradient(ellipse 70.71% 73.54% at calc(50% + var(--sun-shift,0%)) 52%,#ff9942cc,transparent 65%);
  opacity:var(--sky-twilight,0)}
 .sr-time-sun[data-clock-mode=playing] .sr-time-stage::after{will-change:opacity}
