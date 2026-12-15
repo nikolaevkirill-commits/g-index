@@ -171,13 +171,22 @@ try{for(const [locale,rm] of [['uk-UA','no-preference'],['en-GB','no-preference'
  const measured=day+'T09:30:00Z';
  forecast.generated_at=measured;
  const kp=forecast.days[day].channels.source_formula.kp_input;
- Object.assign(kp,{source:'NOAA_3day_slots',kp:4.67,retrieved_at:measured,fallback:false,kp_synthetic:false});
+
  await c.route('**/consumer_cloud/forecast.json*',route=>route.fulfill({json:forecast}));
  weatherOverride={...WEATHER_DOC,generated_at:measured};
  await p.setViewportSize({width:320,height:844});
+ // NOAA Kp 4+ remains active and 5- begins G1. Check the same geometry on both sides.
+ for(const [value,tone] of [[4.67,'storm'],[4.33,'watch']]){
+ // A same-URL #today navigation can stay within the previous document.
+ await p.goto('about:blank');
+ Object.assign(kp,{source:'NOAA_3day_slots',kp:value,retrieved_at:measured,fallback:false,kp_synthetic:false});
  await p.goto('http://127.0.0.1:'+srv.address().port+'/index.html?channel=play#today',{waitUntil:'domcontentloaded',timeout:120000});
- const watch=p.locator('[data-space-scene=today][data-tone=watch]');
+ const watch=p.locator('[data-space-scene=today][data-tone='+tone+']');
  await watch.waitFor({timeout:60000});
+ assert.equal(await watch.getAttribute('data-level'),tone==='storm'?'1':'0');
+ const forecastText=await watch.locator('.sr-space-forecast').innerText();
+ if(tone==='storm')assert.match(forecastText,/G1\b/);
+ else assert.doesNotMatch(forecastText,/G[1-5]/);
  const layout=await watch.evaluate(e=>{
   const rect=selector=>e.querySelector(selector).getBoundingClientRect();
   const badge=rect('.sr-space-badge'),wind=rect('.sr-space-wind-label'),legend=rect('.sr-space-legend');
@@ -192,7 +201,8 @@ try{for(const [locale,rm] of [['uk-UA','no-preference'],['en-GB','no-preference'
    overflow:document.documentElement.scrollWidth>innerWidth};
  });
  assert.deepEqual(layout,{separate:true,contained:true,aboveStage:true,nearHero:true,overflow:false});
- res.push({weather:'watch 320 px',...layout});
+ res.push({weather:tone+' 320 px',...layout});
+ }
  assert.deepEqual(errors,[]);await c.close();}
 finally{await b.close();srv.close()}
 console.log(JSON.stringify(res));console.log('PASS sky scene: 4 languages, reduced motion, missing data, score unchanged; Today order and Sky now card');})().catch(e=>{console.error(e.stack);process.exit(1)});

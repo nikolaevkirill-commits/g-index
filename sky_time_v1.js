@@ -267,13 +267,20 @@ function nextSkyEvent(loc,now){
  return event;
 }
 
-let previewCache;
+let previewCache,previewVisible=true;
+const previewObserver=window.IntersectionObserver?new IntersectionObserver(entries=>{
+ const entry=entries.at(-1);
+ previewVisible=entry.isIntersecting;
+ if(previewVisible&&playing&&firstSky?.isConnected&&today?.closest('.nr-route.active'))renderToday(snapshot());
+}):null;
 function renderFirstSky(s,orbit,x,y){
  if(s.mode==='playing'&&previewCache?.panel===today&&firstSky?.isConnected&&!firstSky.hidden&&
     firstSky.parentNode===previewCache.parent&&previewCache.orbit===orbit&&previewCache.loc===placeLabel(s.loc)&&
     previewCache.lang===language()&&previewCache.zone===s.zone&&previewCache.button.isConnected&&largeDuringPlayback!==null){
   const {circle,button,time}=previewCache;
   const iso=new Date(s.at).toISOString(),label=timeText(s.at,s.zone);
+  // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
+  if(!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
   circle.setAttribute('cx',x);circle.setAttribute('cy',y);
   button.dataset.at=iso;time.dateTime=iso;text(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
@@ -284,6 +291,7 @@ function renderFirstSky(s,orbit,x,y){
  if(!hero||!narrowScreen){if(firstSky)firstSky.hidden=true;return;}
  if(!firstSky?.isConnected){
   firstSky=document.createElement('section');
+  previewObserver?.disconnect();previewVisible=true;previewObserver?.observe(firstSky);
   firstSky.className='sr-p0-sky-preview';
   firstSky.dataset.placement='after-hero';
   firstSky.setAttribute('translate','no');
