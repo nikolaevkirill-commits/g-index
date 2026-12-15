@@ -14,6 +14,9 @@ const cities=[
 ['tokyo',['Токіо','Tokyo','Tokio','Tokyo'],35.6762,139.6503,'Asia/Tokyo'],
 ['sao-paulo',['Сан-Паулу','São Paulo','São Paulo','São Paulo'],-23.5505,-46.6333,'America/Sao_Paulo']
 ];
+const narrowQuery=matchMedia('(max-width:600px)');
+let narrowScreen=narrowQuery.matches;
+narrowQuery.addEventListener('change',e=>{narrowScreen=e.matches;});
 const DAY=86400000, PLAY_MS=16000, STEP_MS=72;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const reducedData=matchMedia('(prefers-reduced-data: reduce)');
@@ -257,7 +260,7 @@ function nextSkyEvent(loc,now){
 
 function renderFirstSky(s,orbit,x,y){
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
- if(!hero||!matchMedia('(max-width:600px)').matches){if(firstSky)firstSky.hidden=true;return;}
+ if(!hero||!narrowScreen){if(firstSky)firstSky.hidden=true;return;}
  if(!firstSky?.isConnected){
   firstSky=document.createElement('section');
   firstSky.className='sr-p0-sky-preview';
@@ -300,7 +303,7 @@ function renderFirstSky(s,orbit,x,y){
  time.dateTime=button.dataset.at;
  text(time,eventTime);
  text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
- button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
+ writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
 
 function paintNextSky(panel,s,loc){
@@ -316,12 +319,12 @@ function paintNextSky(panel,s,loc){
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
  const line=document.createElement('small');line.className='sr-time-next';line.append(short,time,long);
  button.append(line);
- button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);button.dataset.at=time.dateTime;
+ button.toggleAttribute('data-p0-next-sky',!narrowScreen);button.dataset.at=time.dateTime;
  const city=placeLabel(loc);
  button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
 function renderToday(s){
- const loc=place(true), panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
+ const loc=s.loc, panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
   if(chartKey!==key){
    solarPath=Array.from({length:73},(_,i)=>{
@@ -349,13 +352,13 @@ function renderToday(s){
   followSolarPath(marker,s);
   marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
   const stage=panel.querySelector('.sr-time-stage');
-  stage.style.setProperty('--sky-light',daylight.toFixed(3));
-  stage.style.setProperty('--sky-twilight',twilight.toFixed(3));
+  if(stage.style.getPropertyValue('--sky-light')!==daylight.toFixed(3))stage.style.setProperty('--sky-light',daylight.toFixed(3));
+  if(stage.style.getPropertyValue('--sky-twilight')!==twilight.toFixed(3))stage.style.setProperty('--sky-twilight',twilight.toFixed(3));
   stage.style.setProperty('--sun-shift',(100*x/390-50).toFixed(2)+'%');
 
   // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
   const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
-   if(inDay){const nx=X((n-s.start)/(s.end-s.start));nowG.setAttribute('transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
+   if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
   try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
   writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
@@ -590,12 +593,15 @@ function state(){
  for(const b of BODIES){try{const lon=norm(L.bodyLongitude(at,b));const later=norm(L.bodyLongitude(at+6*3600000,b));let d=later-lon;if(d>180)d-=360;if(d<-180)d+=360;out.push({body:b,lon,retro:b!=='Sun'&&b!=='Moon'&&d<0});}catch(_){return null;}}
  return {at,bodies:out};
 }
+const labelWidths=new Map();
+document.fonts?.addEventListener?.('loadingdone',()=>labelWidths.clear());
 function compactLabels(items,g,w,width,height){
  const pad=4,gap=5,labelHeight=17;
  g.font='600 11px system-ui';
  const labels=items.map(item=>{
   const text=w.names[item.body]+(item.retro?' R':'');
-  return {item,text,width:Math.ceil(g.measureText(text).width)+2*pad};
+  if(!labelWidths.has(text))labelWidths.set(text,Math.ceil(g.measureText(text).width)+2*pad);
+  return {item,text,width:labelWidths.get(text)};
  }).sort((a,b)=>a.item.p.y-b.item.p.y);
  const groups=[labels.slice(0,3),labels.slice(3)];
  groups.forEach((group,side)=>{

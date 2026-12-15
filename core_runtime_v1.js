@@ -2308,14 +2308,16 @@ function createLegacyPlaybackRefresh(refresh) {
     collecting = true;
     try { refresh(); } finally { collecting = false; }
   }
-  function defer(id, paint) {
+  function defer(id, paint, related = [], eligible = true) {
     const node = document.getElementById(id);
-    if (!collecting || flushing || !playing || document.hidden ||
-        !node?.closest('details:not([open]),[hidden],[inert],.nr-route:not(.active)')) {
+    const hidden = 'details:not([open]),[hidden],[inert],.nr-route:not(.active)';
+    if (!eligible || !collecting || flushing || !playing || document.hidden ||
+        related.some(key => { const el = document.getElementById(key); return el && !el.closest(hidden); }) ||
+        !node?.closest(hidden)) {
       pending.delete(id);
       return false;
     }
-    pending.set(id,paint);
+    pending.set(id,{paint,related});
     return true;
   }
   function flush() {
@@ -2324,7 +2326,7 @@ function createLegacyPlaybackRefresh(refresh) {
     try {
       // If a newer receipt already arrived, apply it before exposing any old view.
       if (timer !== null) { clearTimeout(timer); run(); }
-      for (const [id,paint] of pending) {
+      for (const [id,{paint}] of pending) {
         pending.delete(id);
         try { paint(); } catch(e) { globalThis.NRDiagnostics?.record('legacy.consumer_refresh.'+id,'recoverable'); }
       }
@@ -2349,7 +2351,7 @@ function createLegacyPlaybackRefresh(refresh) {
   function opening(details) {
     if (!details || (!pending.size && timer === null)) return;
     if (details.matches('.nr-legacy-details,.nr-advanced,.nr-research-gate') ||
-        [...pending.keys()].some(id => details.contains(document.getElementById(id)))) flush();
+        [...pending].some(([id,job]) => [id,...job.related].some(key => details.contains(document.getElementById(key))))) flush();
   }
   document.addEventListener('click', event => {
     const details = event.target.closest?.('summary')?.parentElement;
@@ -2371,8 +2373,9 @@ if (typeof window !== 'undefined') {
       run('provenance', () => { if (typeof renderProvenance === 'function') renderProvenance(); });
       run('disagreement', () => { if (typeof renderDisagreement === 'function') renderDisagreement(); });
       run('theme', () => { if (typeof renderDayTheme === 'function') renderDayTheme(); });
+      const previousVerdict = window.__heroVerdictDisplay;
       run('sync', () => { if (typeof syncV702UI === 'function') syncV702UI(); });
-      run('hero', () => { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(); });
+      run('hero', () => { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(previousVerdict !== window.__heroVerdictDisplay ? window.__heroVerdictDisplay : null); });
   });
 }
 function getEngineReferenceScore(dateObj){
@@ -6689,6 +6692,139 @@ function renderCurrentPanel(){
     if(isFinite(_lsKp)) kUse = _lsKp;
   }
 
+  // 4) ΣAᵢ — v26.2: беремо з 3-day для консистентності (той самий результат що в таблиці)
+  let ai;
+  const todayStr3d = fmtDate(nowUTC);
+  if(last3D && Array.isArray(last3D.days)){
+    const todayRow = last3D.days.find(d => fmtDate(d.date) === todayStr3d);
+    if(todayRow){
+      // v87.30 A2-full: Hero використовує ai для ПОТОЧНОГО моменту (реальний hora-слот + real-time Panchanga),
+      // а не noon-UTC як раніше (A2-lite). Це дає користувачу ΣAᵢ, який відповідає зараз.
+      // noon-ai паралельно рахується для diff-disclosure ("Δ vs полудень") в tooltip.
+      // 27-day таблиця, compare periods, персональні slots — залишаються на noon (stable contract).
+      // v37.9: для поточного стану використовуємо kNow, не kpMax — щоб eᵢ відповідав реальному Kp зараз
+      const kNowForAi = (lastWWV && isFinite(lastWWV.kNow)) ? lastWWV.kNow : (isFinite(kUse) ? kUse : null);
+      ai = computeAi(nowUTC, kNowForAi);
+      // v87.33: aiNoon рахуємо для того самого дня, що `nowUTC`, а не `todayRow.date` —
+      // на межі доби todayRow може бути ВЧОРА (3-day forecast ще не оновив), тоді diff misleading.
+      try{
+        const aiNoon = computeAi(sunriseUTC(nowUTC), kNowForAi);
+        ai._noonDelta = {
+          Ai: Math.round((ai.Ai - aiNoon.Ai) * 10) / 10,
+          ei: Math.round((ai.ei - aiNoon.ei) * 10) / 10,
+          horaEi: Math.round(((ai.horaEi||0) - (aiNoon.horaEi||0)) * 10) / 10,
+          noonAi: aiNoon.Ai
+        };
+      }catch(e){ globalThis.NRDiagnostics?.record('catch.124','recoverable');  ai._noonDelta = null; }
+      ai._isNowBased = true;
+    }
+  }
+  if(!ai){
+    // v87.30: fallback теж на nowUTC (не noonUTC) для консистентної семантики Hero
+    ai = computeAi(nowUTC, isFinite(kUse) ? kUse : null);
+    try{
+      const aiNoon = computeAi(sunriseUTC(nowUTC), isFinite(kUse) ? kUse : null);
+      ai._noonDelta = {
+        Ai: Math.round((ai.Ai - aiNoon.Ai) * 10) / 10,
+        ei: Math.round((ai.ei - aiNoon.ei) * 10) / 10,
+        horaEi: Math.round(((ai.horaEi||0) - (aiNoon.horaEi||0)) * 10) / 10,
+        noonAi: aiNoon.Ai
+      };
+    }catch(e){ globalThis.NRDiagnostics?.record('catch.125','recoverable');  ai._noonDelta = null; }
+    ai._isNowBased = true;
+  }
+  const G = (kUse!=null ? kpDayTerm(kUse) : NaN) + ai.Ai; // Ai вже включає Di (A3)
+  // v64: C-score inline — compute early so we can use in badge
+  const _kpSrcInline = lastWWV && isFinite(lastWWV.kNow) ? 'obs'
+    : (last3D && (last3D.days||[]).length) ? '3d'
+    : (_last27Rows && _last27Rows.length) ? '27d' : 'syn';
+  // v87.17 A5 fix: guarantee freshnessBadge reflects actual state before computeCScore reads it
+  try { if (typeof _renderFreshnessState === 'function') _renderFreshnessState(); } catch(e){ globalThis.NRDiagnostics?.record('catch.126','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+  const _csInline = computeCScore(kUse, _lastKpObsJson, ai, G, _kpSrcInline);
+  // ─── v80: delta computation (cScore DOM writes removed — data in __uiState) ───
+  try {
+    const yesterday = new Date(todayKyivStr()+'T12:00:00Z'); yesterday.setUTCDate(yesterday.getUTCDate()-1);
+    const yKey = 'gPrev_' + yesterday.toISOString().slice(0,10);
+    const todayKey = 'gPrev_' + todayKyivStr();
+    if(isFinite(G) && ai){
+      const snap = JSON.stringify({ G: +G.toFixed(2), kp: +(kUse||0).toFixed(2), Li: ai.Li, Mi: ai.Mi, ei: ai.ei, Pi: ai.Pi });
+      try { localStorage.setItem(todayKey, snap); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.90','recoverable'); } // v88.8.35-fp56-P8
+    }
+    const yRaw = localStorage.getItem(yKey);
+    if(yRaw && isFinite(G) && ai){
+      let ySnap = null;
+      try { ySnap = JSON.parse(yRaw); } catch(e){ globalThis.NRDiagnostics?.record('catch.127','recoverable');  ySnap = { G: parseFloat(yRaw) }; }
+      const yG = ySnap.G;
+      if(isFinite(yG)){
+        const dG = G - yG;
+        if(window.__uiState) window.__uiState.delta = dG;
+      }
+    }
+  } catch(e){ globalThis.NRDiagnostics?.record('catch.128','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+
+  // ── Probability Layer v68 ────────────────────────────────────────────────
+  if(isFinite(G)){
+    const _probNow = calcProbabilityLayer({G, csConf:_csInline.conf, horizon:'now'});
+    // v78: renderNowProbability removed (hidden DOM); data kept for pipeline
+    window._probNow = _probNow;
+  }
+
+  updateDataTimestamp(lastWWV && lastWWV.whenText ? lastWWV.whenText : null);
+  // lunar_phase_deg: береться з ai.phaseDeg (computeAi вже рахує moonPhaseAngle)
+  // Експортуємо глобально — для forecast_engine v18.5 інтеграції
+  const lunarPhaseDeg = isFinite(ai.phaseDeg) ? ai.phaseDeg : (moonPhaseAngle(nowUTC) + 360) % 360;
+  window._lunarPhaseDeg = lunarPhaseDeg; // forecast_engine: predict(kp, tags, prev_kp, prev_score, date, lunar_phase_deg)
+
+  // v80: __uiState — decoupled source of truth (replaces DOM-relay)
+  window.__uiState = {
+    gNow: isFinite(G) ? G : NaN,
+    kpNow: kUse,
+    ai: ai,
+    gCat: classifyG(isFinite(G) ? G : 0),
+    conf: _csInline.conf,
+    confPct: _csInline.pct,
+    confReasons: _csInline.drivers || [], // v87.90 fix: функція повертає drivers, не reasons
+    confGrade: _csInline.gradeLabel,
+    confCol: _csInline.gradeCol,
+    freshness: null,       // set by _renderFreshnessState
+    stamp: fmtLocal(new Date()),
+    lunarPhaseDeg: lunarPhaseDeg,
+    phaseName: ai.phaseName || phaseNameByAngle(lunarPhaseDeg),
+  };
+
+
+  // Commit time slots and notifications even when the legacy panel is closed.
+  try { renderDayForecast(last3D, kUse, ai); }
+  catch(e){ globalThis.NRDiagnostics?.record('legacy.day_slots','recoverable'); }
+  try { window.GIndexSound?.checkCritical(G); }
+  catch(e){ globalThis.NRDiagnostics?.record('legacy.sound','recoverable'); }
+  const paint = () => paintCurrentPanel(nowUTC,kUse,ai,G,_csInline);
+  // Missing values still need to clear text used by legacy fallback readers.
+  if (!legacyPlaybackRefresh?.defer('nowG',paint,
+      ['nowKp','nowRegime','nowAp','nowSn','nowAi','nowTag','nowGcat','nearNote','nowEffLabel'],Number.isFinite(G)&&Number.isFinite(kUse))) paint();
+  try{
+    renderGaugeMoon(G, lunarPhaseDeg, kUse!=null?kUse:0, ai.phaseName || phaseNameByAngle(lunarPhaseDeg));
+  }catch(e){ globalThis.NRDiagnostics?.record('catch.129','recoverable');  console.error('gauge:', e); }
+
+  // Hora таймлайн + найкращий час + Co-Star + Science bar + Profile
+  try{
+    renderHoraTimeline(nowUTC, kUse != null ? kUse : 0, G);
+    renderAstronomyEvents(nowUTC);
+    renderBestTime(nowUTC, kUse != null ? kUse : 0, G, 0);
+    renderGDecomp(G, kUse, ai);
+    renderProfileRec();
+  }catch(e){ globalThis.NRDiagnostics?.record('catch.130','recoverable');  console.error('extras:', e); }
+  // Science bar — окремий try щоб завжди оновлювався
+  try{
+    const apVal = (lastWWV && typeof lastWWV.aNow==='number') ? lastWWV.aNow
+      : (last3D && last3D.predictedAp && last3D.predictedAp[0] ? last3D.predictedAp[0].Ap : NaN);
+    const snVal = window._lastWolfSn ? window._lastWolfSn.sn : null;
+    const f107Val = window._lastF107 || null;
+    updateScienceBar(kUse != null ? kUse : NaN, apVal, snVal, ai, ai.phaseName || phaseNameByAngle(lunarPhaseDeg), lunarPhaseDeg, f107Val);
+  }catch(e){ globalThis.NRDiagnostics?.record('catch.131','recoverable');  console.error('scibar:', e); }
+}
+
+function paintCurrentPanel(nowUTC,kUse,ai,G,_csInline){
   // 2) Бейдж Kp + tooltip + δKp тренд
   const nowKpEl = el('nowKp');
   if(kUse!=null){
@@ -6780,47 +6916,6 @@ function renderCurrentPanel(){
     snEl.innerHTML = `Sn <strong style="${snCls}">${sn}</strong>${provisional?' (попер.)':''} <span class="muted" style="font-size:11px">${dateStr}${delivery}</span>`;
   }
 
-  // 4) ΣAᵢ — v26.2: беремо з 3-day для консистентності (той самий результат що в таблиці)
-  let ai;
-  const todayStr3d = fmtDate(nowUTC);
-  if(last3D && Array.isArray(last3D.days)){
-    const todayRow = last3D.days.find(d => fmtDate(d.date) === todayStr3d);
-    if(todayRow){
-      // v87.30 A2-full: Hero використовує ai для ПОТОЧНОГО моменту (реальний hora-слот + real-time Panchanga),
-      // а не noon-UTC як раніше (A2-lite). Це дає користувачу ΣAᵢ, який відповідає зараз.
-      // noon-ai паралельно рахується для diff-disclosure ("Δ vs полудень") в tooltip.
-      // 27-day таблиця, compare periods, персональні slots — залишаються на noon (stable contract).
-      // v37.9: для поточного стану використовуємо kNow, не kpMax — щоб eᵢ відповідав реальному Kp зараз
-      const kNowForAi = (lastWWV && isFinite(lastWWV.kNow)) ? lastWWV.kNow : (isFinite(kUse) ? kUse : null);
-      ai = computeAi(nowUTC, kNowForAi);
-      // v87.33: aiNoon рахуємо для того самого дня, що `nowUTC`, а не `todayRow.date` —
-      // на межі доби todayRow може бути ВЧОРА (3-day forecast ще не оновив), тоді diff misleading.
-      try{
-        const aiNoon = computeAi(sunriseUTC(nowUTC), kNowForAi);
-        ai._noonDelta = {
-          Ai: Math.round((ai.Ai - aiNoon.Ai) * 10) / 10,
-          ei: Math.round((ai.ei - aiNoon.ei) * 10) / 10,
-          horaEi: Math.round(((ai.horaEi||0) - (aiNoon.horaEi||0)) * 10) / 10,
-          noonAi: aiNoon.Ai
-        };
-      }catch(e){ globalThis.NRDiagnostics?.record('catch.124','recoverable');  ai._noonDelta = null; }
-      ai._isNowBased = true;
-    }
-  }
-  if(!ai){
-    // v87.30: fallback теж на nowUTC (не noonUTC) для консистентної семантики Hero
-    ai = computeAi(nowUTC, isFinite(kUse) ? kUse : null);
-    try{
-      const aiNoon = computeAi(sunriseUTC(nowUTC), isFinite(kUse) ? kUse : null);
-      ai._noonDelta = {
-        Ai: Math.round((ai.Ai - aiNoon.Ai) * 10) / 10,
-        ei: Math.round((ai.ei - aiNoon.ei) * 10) / 10,
-        horaEi: Math.round(((ai.horaEi||0) - (aiNoon.horaEi||0)) * 10) / 10,
-        noonAi: aiNoon.Ai
-      };
-    }catch(e){ globalThis.NRDiagnostics?.record('catch.125','recoverable');  ai._noonDelta = null; }
-    ai._isNowBased = true;
-  }
   const aiWrap = el('nowAi');
   aiWrap.style.display = 'inline-flex';
   // v87.30 A2-full: якщо ai для ПОТОЧНОГО моменту, показати diff vs полудень у tooltip
@@ -6849,7 +6944,6 @@ function renderCurrentPanel(){
   // 5) G (інтегральний індикатор) + ПІДКАЗКА СКЛАДУ
   // v26: G = 2 − Kp + ΣAᵢ (єдина формула скрізь). M_DST та F10.7 — лише індикатори у Science Bar.
   const dstMod = computeDstModifier(); // залишається для Science Bar
-  const G = (kUse!=null ? kpDayTerm(kUse) : NaN) + ai.Ai; // Ai вже включає Di (A3)
   const gCls = classForG(G);
   const gTipLines = [
     gTooltipText('Kp', (kUse!=null ? kUse : NaN), ai),
@@ -6879,13 +6973,6 @@ function renderCurrentPanel(){
       _gTrendHtml = ` <span style="font-size:13px;color:${_tcol};vertical-align:middle;opacity:0.9" title="G-\u0442\u0440\u0435\u043d\u0434: Kp ${_dkp>0?'+':''}${_dkp.toFixed(1)} \u0437\u0430 3h">${_tarr}</span>`;
     }
   }
-  // v64: C-score inline — compute early so we can use in badge
-  const _kpSrcInline = lastWWV && isFinite(lastWWV.kNow) ? 'obs'
-    : (last3D && (last3D.days||[]).length) ? '3d'
-    : (_last27Rows && _last27Rows.length) ? '27d' : 'syn';
-  // v87.17 A5 fix: guarantee freshnessBadge reflects actual state before computeCScore reads it
-  try { if (typeof _renderFreshnessState === 'function') _renderFreshnessState(); } catch(e){ globalThis.NRDiagnostics?.record('catch.126','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
-  const _csInline = computeCScore(kUse, _lastKpObsJson, ai, G, _kpSrcInline);
   const _cCol = _csInline.gradeCol;
   const _cHtml = isFinite(G)
     ? ` <span style="font-size:11px;font-weight:500;color:${_cCol};opacity:0.85;letter-spacing:.01em" title="C-score: впевненість моделі ${_csInline.pct}%">C=${_csInline.conf.toFixed(2)}</span>`
@@ -6932,34 +7019,6 @@ function renderCurrentPanel(){
   } catch(e){ window.NRDiagnostics?.record('legacy.catch.89','recoverable'); }
   gEl.innerHTML = `G ${isFinite(G)? G.toFixed(2):'…'}${_heroOverrideMark}${_gTrendHtml}${_cHtml}${cbHtml}<span class="hint-pop">${escapeHtml(gTipLines + _peakHintLine + _heroOverrideTip)}\n\nC-score (впевненість): ${_csInline.pct}%\nConfidence Band: [${gLo} … ${gHi}]\nΔKp(8 obs): ±${cb.kpDelta} · ΔAᵢ: ±0.5</span>`;
   el('nowGcat').textContent = classifyG(isFinite(G)? G:0);
-
-  // ─── v80: delta computation (cScore DOM writes removed — data in __uiState) ───
-  try {
-    const yesterday = new Date(todayKyivStr()+'T12:00:00Z'); yesterday.setUTCDate(yesterday.getUTCDate()-1);
-    const yKey = 'gPrev_' + yesterday.toISOString().slice(0,10);
-    const todayKey = 'gPrev_' + todayKyivStr();
-    if(isFinite(G) && ai){
-      const snap = JSON.stringify({ G: +G.toFixed(2), kp: +(kUse||0).toFixed(2), Li: ai.Li, Mi: ai.Mi, ei: ai.ei, Pi: ai.Pi });
-      try { localStorage.setItem(todayKey, snap); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.90','recoverable'); } // v88.8.35-fp56-P8
-    }
-    const yRaw = localStorage.getItem(yKey);
-    if(yRaw && isFinite(G) && ai){
-      let ySnap = null;
-      try { ySnap = JSON.parse(yRaw); } catch(e){ globalThis.NRDiagnostics?.record('catch.127','recoverable');  ySnap = { G: parseFloat(yRaw) }; }
-      const yG = ySnap.G;
-      if(isFinite(yG)){
-        const dG = G - yG;
-        if(window.__uiState) window.__uiState.delta = dG;
-      }
-    }
-  } catch(e){ globalThis.NRDiagnostics?.record('catch.128','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
-
-  // ── Probability Layer v68 ────────────────────────────────────────────────
-  if(isFinite(G)){
-    const _probNow = calcProbabilityLayer({G, csConf:_csInline.conf, horizon:'now'});
-    // v78: renderNowProbability removed (hidden DOM); data kept for pipeline
-    window._probNow = _probNow;
-  }
 
   // v80: gTopRow sync removed (block deleted)
   // Бейдж "до наступного порогу"
@@ -7035,7 +7094,6 @@ function renderCurrentPanel(){
     effLabel = `3-day доба: ${eff.getUTCDate()} ${months[eff.getUTCMonth()]} 00:00 UTC`;
   }
   el('nowEffLabel').textContent = `(${effLabel})`;
-  updateDataTimestamp(lastWWV && lastWWV.whenText ? lastWWV.whenText : null);
 
   const nearNoteEl2 = el('nearNote');
   const baseNote = (!lastWWV && kUse != null)
@@ -7043,53 +7101,6 @@ function renderCurrentPanel(){
     : (kUse == null ? 'Kp недоступний: немає ні спостережень, ні прогнозу.' : '');
   nearNoteEl2.innerHTML = (baseNote ? `<span>${baseNote}</span> ` : '') + (nearNoteEl2._threshHtml || '');
 
-  // lunar_phase_deg: береться з ai.phaseDeg (computeAi вже рахує moonPhaseAngle)
-  // Експортуємо глобально — для forecast_engine v18.5 інтеграції
-  const lunarPhaseDeg = isFinite(ai.phaseDeg) ? ai.phaseDeg : (moonPhaseAngle(nowUTC) + 360) % 360;
-  window._lunarPhaseDeg = lunarPhaseDeg; // forecast_engine: predict(kp, tags, prev_kp, prev_score, date, lunar_phase_deg)
-
-  // v80: __uiState — decoupled source of truth (replaces DOM-relay)
-  window.__uiState = {
-    gNow: isFinite(G) ? G : NaN,
-    kpNow: kUse,
-    ai: ai,
-    gCat: classifyG(isFinite(G) ? G : 0),
-    conf: _csInline.conf,
-    confPct: _csInline.pct,
-    confReasons: _csInline.drivers || [], // v87.90 fix: функція повертає drivers, не reasons
-    confGrade: _csInline.gradeLabel,
-    confCol: _csInline.gradeCol,
-    freshness: null,       // set by _renderFreshnessState
-    stamp: fmtLocal(new Date()),
-    lunarPhaseDeg: lunarPhaseDeg,
-    phaseName: ai.phaseName || phaseNameByAngle(lunarPhaseDeg),
-  };
-
-  try{
-    renderGaugeMoon(G, lunarPhaseDeg, kUse!=null?kUse:0, ai.phaseName || phaseNameByAngle(lunarPhaseDeg));
-    // v88.8.18: sound notification — G-score crossing 0 (favorable ↔ unfavorable).
-    if (window.GIndexSound) window.GIndexSound.checkCritical(G);
-  }catch(e){ globalThis.NRDiagnostics?.record('catch.129','recoverable');  console.error('gauge:', e); }
-
-  // Hora таймлайн + найкращий час + Co-Star + Science bar + Profile
-  try{
-    renderHoraTimeline(nowUTC, kUse != null ? kUse : 0, G);
-    renderAstronomyEvents(nowUTC);
-    const hora = calcHora(nowUTC);
-    renderBestTime(nowUTC, kUse != null ? kUse : 0, G, 0);
-    // v78: renderCoStarBanner, updateSafeStateBanner removed (CSS-hidden targets)
-    renderDayForecast(last3D, kUse, ai); // v78: stripped to data-only (_daySlots)
-    renderGDecomp(G, kUse, ai);
-    renderProfileRec();
-  }catch(e){ globalThis.NRDiagnostics?.record('catch.130','recoverable');  console.error('extras:', e); }
-  // Science bar — окремий try щоб завжди оновлювався
-  try{
-    const apVal = (lastWWV && typeof lastWWV.aNow==='number') ? lastWWV.aNow
-      : (last3D && last3D.predictedAp && last3D.predictedAp[0] ? last3D.predictedAp[0].Ap : NaN);
-    const snVal = window._lastWolfSn ? window._lastWolfSn.sn : null;
-    const f107Val = window._lastF107 || null;
-    updateScienceBar(kUse != null ? kUse : NaN, apVal, snVal, ai, ai.phaseName || phaseNameByAngle(lunarPhaseDeg), lunarPhaseDeg, f107Val);
-  }catch(e){ globalThis.NRDiagnostics?.record('catch.131','recoverable');  console.error('scibar:', e); }
 }
 
 // ----------------------------- Рекомендація за G ----------------------------
@@ -10405,7 +10416,7 @@ function _runSanityWatchdog(g, kp){
   return warns;
 }
 
-function renderAlertBanner(g, kp){
+function renderAlertBanner(g, kp, guardAtEnd=false){
   const banner = document.getElementById('alertBanner');
   const titleEl = document.getElementById('alertTitle');
   const bodyEl = document.getElementById('alertBody');
@@ -10481,7 +10492,7 @@ function renderAlertBanner(g, kp){
     banner.style.display = 'none';
   }
   // fp35: always call standalone storm-guard, regardless of banner state
-  try { _applyStormGuardDOM(); _patchStaleLoadingDOM(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.130','recoverable'); }
+  if (!guardAtEnd) try { _applyStormGuardDOM(); _patchStaleLoadingDOM(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.130','recoverable'); }
 
   // fp96: Sanity Watchdog — yellow non-critical warnings
   try {
@@ -10649,7 +10660,7 @@ function _applyStormGuardDOM(){
 // window.__uiState.gNow = live composite background, resolveDataMode = data quality).
 // No formula/threshold/headline logic is changed — this only LABELS what each number is,
 // so the user no longer confuses РІШЕННЯ ДНЯ (Підсумковий бал) with ФОН ЗАРАЗ (G_now).
-function _renderHeroHierarchy(){
+function _renderHeroHierarchy(syncedVerdict=null){
   try{
     const box = (typeof el==='function') ? el('heroHierarchy') : document.getElementById('heroHierarchy');
     if(!box) return;
@@ -10694,7 +10705,12 @@ function _renderHeroHierarchy(){
         // Guard обмежує глибину: легітимний одноразовий ресинк зберігається,
         // повторний вхід із власного ж ланцюга — блокується.
         try{
-          if(typeof syncHero==='function' && !window.__heroResyncActive){
+          // Only reuse a verdict created synchronously for this receipt. A later
+          // engine arrival, a different reference, or missing data still resyncs.
+          const current = syncedVerdict && syncedVerdict === window.__heroVerdictDisplay &&
+            syncedVerdict.hasVerdict && Number.isFinite(syncedVerdict.referenceVal) &&
+            syncedVerdict.referenceVal === Number(snap.eng);
+          if(!current && typeof syncHero==='function' && !window.__heroResyncActive){
             window.__heroResyncActive = true;
             try { syncHero(); } finally { window.__heroResyncActive = false; }
           }
@@ -10911,7 +10927,7 @@ function _renderHeroHierarchy(){
 
 // fp36: separate stale-DOM patcher for non-storm placeholders (whyRows, timingRows).
 // Runs in same interval/triggers as storm-guard so loading text doesn't get stuck.
-function _patchStaleLoadingDOM() {
+function _patchStaleLoadingDOM(timingAlreadySynced=false,syncedVerdict=null) {
   // a0) heroTomorrow стрілка "→" через race (render3Day виконується ДО
   // renderCurrentPanel() у тому самому проході loadAll(), тому #nowG/uiState.gNow
   // ще не заповнені на момент першого обчислення тренду "завтра" — diff завжди
@@ -10984,7 +11000,7 @@ function _patchStaleLoadingDOM() {
   // b) timingRows "Прогноз Kp-слотів недоступний" OR stale storm fallback — re-trigger if _daySlots populated
   try {
     const _tr = document.getElementById('timingRows');
-    if (_tr && _tr.textContent &&
+    if (!timingAlreadySynced && _tr && _tr.textContent &&
         (_tr.textContent.includes('недоступний') || _tr.textContent.includes('Слоти підтягуються'))) {
       if (Array.isArray(window._daySlots) && window._daySlots.length > 0
           && typeof _renderHeroTimeWindows === 'function') {
@@ -11006,7 +11022,7 @@ function _patchStaleLoadingDOM() {
   } catch(_e){ window.NRDiagnostics?.record('legacy.catch.153','recoverable'); }
 
   // v88.8.35-fp56-P8: keep the explicit decision hierarchy (РІШЕННЯ ДНЯ / ФОН ЗАРАЗ / ЯКІСТЬ) in sync.
-  try { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.154','recoverable'); }
+  try { if (typeof _renderHeroHierarchy === 'function') _renderHeroHierarchy(syncedVerdict); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.154','recoverable'); }
   // fp207 (2026-07-16): renderHeroBulletin() існувала, але НІКОЛИ не викликалась — той самий
   // клас багу, що loadEngineScores/loadExpertOverrides орфани з історії проєкту.
   // Тому 'ENGINE V18.5:' badge завжди показував '—' незалежно від наявності даних.
@@ -11045,6 +11061,7 @@ try {
 // Feature flag: localStorage.v86_heat='1' OR URL ?v86heat=1
 // Reads window._daySlots (8 slots built in fetchKpForecast pipeline)
 function renderHeatStripV86(){
+  if (legacyPlaybackRefresh?.defer('timingHeatStrip',renderHeatStripV86,['timingAuthorityNote'])) return;
   const enabled = (function(){
     try { return localStorage.getItem('v86_heat') !== '0'; } catch(e){ globalThis.NRDiagnostics?.record('catch.159','recoverable');  return true; }
   })();
@@ -11139,6 +11156,7 @@ function renderHeatStripV86(){
 }
 
 function renderGRadialV86(g, kp, ai){
+  if (legacyPlaybackRefresh?.defer('heroRingV86Wrap',()=>renderGRadialV86(g,kp,ai),['heroRing', 'v86CompensationNote'])) return;
   const enabled = (function(){
     try { return localStorage.getItem('v86_radial') !== '0'; } catch(e){ globalThis.NRDiagnostics?.record('catch.160','recoverable');  return true; }
   })();
@@ -11799,6 +11817,7 @@ function resolveCurrentOperationalG_v88825(){
 
 
 function syncHero(){
+  const priorVerdict = window.__heroVerdictDisplay;
   const _ui = window.__uiState || {};
   const nowG=el('nowG'), heroG=el('heroG');
   const newG = isFinite(_ui.gNow) ? _ui.gNow : (function(){ const m=(nowG?.textContent||'').match(/G\s*(-?\d+\.?\d*)/); return m?parseFloat(m[1]):NaN; })();
@@ -12677,13 +12696,14 @@ function syncHero(){
   try { renderHeatStripV86(); } catch(e){ globalThis.NRDiagnostics?.record('catch.175','recoverable');  console.warn('v86heat:',e); }
 
   // v87: Alert banner — storm / high-risk detection
-  try { renderAlertBanner(gVal, kpH); } catch(e){ globalThis.NRDiagnostics?.record('catch.176','recoverable');  console.warn('alert:',e); }
+  try { renderAlertBanner(gVal, kpH, true); } catch(e){ globalThis.NRDiagnostics?.record('catch.176','recoverable');  console.warn('alert:',e); }
   // fp35: extra safety net — apply storm-guard patches at very end of render
-  try { _applyStormGuardDOM(); _patchStaleLoadingDOM(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.184','recoverable'); }
+  try { _applyStormGuardDOM(); _patchStaleLoadingDOM(true,priorVerdict !== window.__heroVerdictDisplay ? window.__heroVerdictDisplay : null); } catch(e){ window.NRDiagnostics?.record('legacy.catch.184','recoverable'); }
 }
 
 // ═══ v78d: Why Card (coreGrid) ═══
 function _renderHeroCause(g, kp) {
+  if (legacyPlaybackRefresh?.defer('whyRows',()=>_renderHeroCause(g,kp),['whyMain', 'whyCauseChain', 'whyTrendBlock'])) return;
   const whyRows = el('whyRows');
   const whyMain = el('whyMain');
   if (!whyRows) return;
@@ -13190,6 +13210,7 @@ function _renderWhyTrend(){
 
 // ═══ v78d: Timing Card (coreGrid) ═══
 function _renderHeroTimeWindows() {
+  if (legacyPlaybackRefresh?.defer('timingRows',_renderHeroTimeWindows,['timingNextShift', 'timingTitle', 'timingDisambig', 'hmShift'])) return;
   const wrap = el('timingRows');
   const shiftEl = el('timingNextShift');
   if (!wrap) return;
@@ -13588,6 +13609,7 @@ function lunarTransitionDuration(ms){
 
 // --- v70.3 ASTRO TOP LAYER ---
 function renderMoonRetroTop(){
+  if (legacyPlaybackRefresh?.defer('moonPhaseNow',renderMoonRetroTop,['moonLiNow', 'moonTithiNow', 'moonNakNow', 'moonNakQualNow', 'moonIllumNow', 'moonNextShift', 'moonShiftHint', 'retroNowWrap', 'retroPressure', 'retroNowNote', 'retroSummaryLine', 'retroNowBadge'])) return;
   const now=new Date();
   const pc=_lastPanchCtx;
   const ai=pc?.aiComponents;
@@ -13756,7 +13778,7 @@ function syncWhy(){
   const pc=_lastPanchCtx;
   const ai=pc?.aiComponents;
   const pd=window._lunarPhaseDeg;
-  const g=_num(_firstText(el('nowG'))||el('nowG')?.textContent);
+  const g=Number.isFinite(window.__uiState?.gNow) ? Number(window.__uiState.gNow.toFixed(2)) : _num(_firstText(el('nowG'))||el('nowG')?.textContent);
   const now=new Date();
   let _liveWhyPanch=null;
   try{ _liveWhyPanch=computePanchanga(now); }catch(_e){ window.NRDiagnostics?.record('legacy.catch.192','recoverable'); }
@@ -14563,6 +14585,7 @@ function renderDisagreement(){
 // Закриває аномалію v87.82→v87.90: Kp 3.67→1.0 за 5 годин без warning юзеру.
 // Використовує last3D.days[0].kp8 (3-год NOAA forecast slots).
 function renderIntraDayAlert(){
+  if (legacyPlaybackRefresh?.defer('intraDayAlert',renderIntraDayAlert,[])) return;
   const _alert = document.getElementById('intraDayAlert');
   if(!_alert) return;
 
@@ -14815,12 +14838,16 @@ function syncV702UI(){
   window.__dashState = _ds; // available for any function
 
   try{syncHero();}catch(e){ globalThis.NRDiagnostics?.record('catch.198','recoverable'); console.warn('syncHero:',e);}
+  try{const _gNow=_v73G();if(isFinite(_gNow))_saveGHistory(_gNow);}catch(e){ globalThis.NRDiagnostics?.record('catch.210','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+  paintDashboardPanels();
+}
+function paintDashboardPanels(){
   try{syncWhy();}catch(e){ globalThis.NRDiagnostics?.record('catch.199','recoverable'); console.warn('syncWhy:',e);}
   try{renderMoonRetroTop();}catch(e){ globalThis.NRDiagnostics?.record('catch.200','recoverable'); console.warn('renderMoonRetroTop:',e);}
   try{syncPanchSummary();}catch(e){ globalThis.NRDiagnostics?.record('catch.201','recoverable'); console.warn('syncPanchSummary:',e);}
   try{renderConfidenceBreakdown();}catch(e){ globalThis.NRDiagnostics?.record('catch.202','recoverable'); console.warn('confidence:',e);}
-  try{renderKpContribution();}catch(e){ globalThis.NRDiagnostics?.record('catch.203','recoverable'); console.warn("kpContrib:",e);}
-  try{renderPanchPiLine();}catch(e){ globalThis.NRDiagnostics?.record('catch.204','recoverable'); console.warn("panchPi:",e);}
+  try{if (!legacyPlaybackRefresh?.defer('nowKpPart',renderKpContribution)) renderKpContribution();}catch(e){ globalThis.NRDiagnostics?.record('catch.203','recoverable'); console.warn("kpContrib:",e);}
+  try{if (!legacyPlaybackRefresh?.defer('panchPiLine',renderPanchPiLine)) renderPanchPiLine();}catch(e){ globalThis.NRDiagnostics?.record('catch.204','recoverable'); console.warn("panchPi:",e);}
   try{renderWf3();}catch(e){ globalThis.NRDiagnostics?.record('catch.205','recoverable'); console.warn("wf3:",e);}
   try{syncTrustStrip();}catch(e){ globalThis.NRDiagnostics?.record('catch.206','recoverable'); console.warn("trustStrip:",e);}
   try{syncDayPlanCard();}catch(e){ globalThis.NRDiagnostics?.record('catch.207','recoverable'); console.warn("dayPlan:",e);}
@@ -14828,11 +14855,10 @@ function syncV702UI(){
   // v85b-F9 (CRIT): re-render Personal block on every G tick, щоб F7-A risk-override спрацьовував
   // (раніше renderPersonal викликався тільки при input-change → при G-tick глобальний ризик не синхронізувався)
   try{if(typeof renderPersonal==='function')renderPersonal();}catch(e){ globalThis.NRDiagnostics?.record('catch.209','recoverable'); console.warn("renderPersonal:",e);}
-  try{const _gNow=_v73G();if(isFinite(_gNow))_saveGHistory(_gNow);}catch(e){ globalThis.NRDiagnostics?.record('catch.210','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
-  try{ _renderComponentDeltaCard(); }catch(e){ globalThis.NRDiagnostics?.record('catch.211','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
-  try{ _renderChangeLog(); }catch(e){ globalThis.NRDiagnostics?.record('catch.212','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+  try{ if (!legacyPlaybackRefresh?.defer('componentDeltaCard',_renderComponentDeltaCard)) _renderComponentDeltaCard(); }catch(e){ globalThis.NRDiagnostics?.record('catch.211','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+  try{ if (!legacyPlaybackRefresh?.defer('changeLogCard',_renderChangeLog)) _renderChangeLog(); }catch(e){ globalThis.NRDiagnostics?.record('catch.212','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
   // v87.19 U4: render best/worst days after history save
-  try{ renderBestWorstDays(); }catch(e){ globalThis.NRDiagnostics?.record('catch.213','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+  try{ if (!legacyPlaybackRefresh?.defer('bestWorstDays',renderBestWorstDays)) renderBestWorstDays(); }catch(e){ globalThis.NRDiagnostics?.record('catch.213','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
   // v87.90: provenance ledger render
   try{ renderProvenance(); }catch(e){ globalThis.NRDiagnostics?.record('catch.214','recoverable'); console.warn("provenance:",e);}
   // v87.90: model disagreement alert + counterfactual analysis
@@ -16836,6 +16862,7 @@ function _personalModPhrase(m){
 }
 
 function renderPersonal() {
+  if (legacyPlaybackRefresh?.defer('personalResult',renderPersonal,['pNameLabel','taaraRingWrap','taara7dWrap'])) return;
   const data = getSlotData(_activeSlot);
   const resEl = document.getElementById('personalResult');
   const nameLabel = document.getElementById('pNameLabel');

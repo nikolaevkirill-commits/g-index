@@ -103,6 +103,9 @@ function drawHeroSky(canvas,state,t){
  const ground=g.createLinearGradient(0,horizon,0,Math.min(H,band+60));ground.addColorStop(0,'rgba(10,15,36,1)');ground.addColorStop(1,'rgba(10,15,36,0)');g.fillStyle=ground;g.fillRect(0,horizon,W,Math.min(H,band+60)-horizon);
  const scrim=g.createLinearGradient(0,0,W,0);scrim.addColorStop(0,'rgba(6,10,28,.78)');scrim.addColorStop(.45,'rgba(6,10,28,.5)');scrim.addColorStop(1,'rgba(6,10,28,.08)');g.fillStyle=scrim;g.fillRect(0,0,W,band);
 }
+const heroMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let heroMotionReduced=heroMotion.matches;
+heroMotion.addEventListener('change',e=>{heroMotionReduced=e.matches;if(observed)syncHeroSkySoon(observed);});
 function syncHeroSky(root){
  cancelAnimationFrame(HERO_SKY.raf);
  if(!heroActive(root))return;
@@ -112,8 +115,8 @@ function syncHeroSky(root){
  let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
  const state=heroSkyState();if(!state){canvas.hidden=true;return;}
- canvas.hidden=false;
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
+ if(canvas.hidden)canvas.hidden=false;
+ const reduce=heroMotionReduced||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
  const animate=!reduce&&(state.sun.alt<-6||state.level>0);
  let last=0;
  const frame=t=>{if(!canvas.isConnected||!heroActive(root))return;if(!animate||t-last>=66){last=t;drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};

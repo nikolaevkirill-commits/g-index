@@ -25,6 +25,17 @@ for(const file of ['core_runtime_v1.js','preview-v4/core_runtime_v1.js']){
  play();commit();tick();loc.hash='#forecast';emit('hashchange');assert.equal(paints.at(-1),'older:5');
  loc.hash='#today';play();commit();tick();doc.hidden=true;emit('visibilitychange');assert.equal(paints.at(-1),'older:6');
  doc.hidden=false;play();commit();tick();emit('sr:sky-time',{mode:'now'});assert.equal(paints.at(-1),'older:7');
+ let drawn=0;
+ const group=context.createLegacyPlaybackRefresh(()=>{
+   const draw=()=>{drawn++;};
+   if(!group.defer('older',draw,['peer']))draw();
+ });
+ nodes.peer=nodes.older;
+ play();commit();tick();commit();tick();assert.equal(drawn,0);
+ handlers.get('toggle')({target:{open:true,matches:()=>false,contains:node=>node===nodes.peer}});
+ assert.equal(drawn,1);
+ commit();tick();nodes.peer=nodes.visible;commit();tick();assert.equal(drawn,2);
+ pause();assert.equal(drawn,2);
  assert(src.includes("legacyPlaybackRefresh?.defer('twentysevenContent',draw27dTable)"));
  assert(src.includes("window.scrollAndHighlight27d = function(ds){\n  legacyPlaybackRefresh?.flush();")||src.includes("window.scrollAndHighlight27d = function(ds){\r\n  legacyPlaybackRefresh?.flush();"));
 }

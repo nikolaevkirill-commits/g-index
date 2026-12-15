@@ -186,6 +186,7 @@ const observingCopy=[
  {look:'Où regarder',sunCare:'Ne regardez pas directement le Soleil.',low:'bas',high:'haut',map:'Carte de l’horizon',shadow:'Lune sous l’horizon'}
 ];
 const direction=az=>DIRECTIONS[li()][Math.round(az/45+8)%8];
+const summaryContent=new WeakMap();
 function horizonSummary(c){
  const words=plainSky[li()],guide=observingCopy[li()];
  const up=BODIES.filter(body=>c.hz[body].altitude>0).sort((a,b)=>c.hz[b].altitude-c.hz[a].altitude);
@@ -316,13 +317,13 @@ function drawMoon(c){
  svg.dataset.fraction=k.toFixed(6);svg.dataset.limb=c.limb.toFixed(3);svg.dataset.rx=rx.toFixed(3);
  svg.querySelector('g').setAttribute('transform','rotate('+deg(Math.atan2(-Math.cos(th),-Math.sin(th))).toFixed(2)+')');
  svg.querySelector('path').setAttribute('d',`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`);
- const showSvg=()=>{svg.style.display='';if(moonCanvas)moonCanvas.hidden=true;};
+ const showSvg=()=>{if(svg.style.display)svg.style.display='';if(moonCanvas&&!moonCanvas.hidden)moonCanvas.hidden=true;};
  if((host.dataset.clockMode==='playing'&&!moonInView)||!window.NRMoonGL||navigator.connection?.saveData||dataReduced.matches){showSvg();return;}
  if(!moonCanvas){moonCanvas=document.createElement('canvas');moonCanvas.className='nr-sl-moon-gl';moonCanvas.setAttribute('role','img');}
  if(moonCanvas.parentElement!==box)svg.after(moonCanvas);
  if(moonCanvas.getAttribute('aria-label')!==label)moonCanvas.setAttribute('aria-label',label);
  const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152});
- if(ok){moonCanvas.dataset.at=c.time.toISOString();svg.style.display='none';moonCanvas.hidden=false;}else showSvg();
+ if(ok){moonCanvas.dataset.at=c.time.toISOString();if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
 }
 const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMedia('(prefers-reduced-data:reduce)');
 function active(){return !document.hidden&&location.hash.split('?')[0]==='#panch';}
@@ -412,7 +413,10 @@ function render(state){
  const moonLabel=nmText?nmText+' · '+(pct===0?'<1%':pct+'%'):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · <1%':name('Moon')+': '+tr('Освітлено')+' '+pct+'%';
  const summary=host.querySelector('.nr-sl-summary');
  const nextSummary=c.loc?horizonSummary(c):'';
- if(summary.dataset.content!==nextSummary){summary.innerHTML=nextSummary;summary.dataset.content=nextSummary;}
+ if(summaryContent.get(summary)!==nextSummary){
+  summary.innerHTML=nextSummary;
+  summaryContent.set(summary,nextSummary);
+ }
  // Stable interactive links live outside the refreshed numeric content. Dot identity survives every tick.
  let content=host.querySelector('[data-live-content]');
  if(!content){content=document.createElement('div');content.dataset.liveContent='';host.append(content);const links=document.createElement('p');links.className='nr-sl-sources';links.innerHTML='<span></span>: <a href="https://www.spaceweather.gov/noaa-scales-explanation" target="_blank" rel="noopener noreferrer">NOAA G</a> · <a href="https://www.spaceweather.gov/products/aurora-30-minute-forecast" target="_blank" rel="noopener noreferrer">OVATION</a> · <a href="https://wdc.kugi.kyoto-u.ac.jp/poles/polesexp.html" target="_blank" rel="noopener noreferrer">IGRF-14</a>';host.append(links);}
