@@ -16221,8 +16221,14 @@ function animateVisibleCanvas(canvas, paint) {
     frame = 0;
     if (!ready()) return;
     if (lastPaint === null || ts - lastPaint >= 50) {
-      lastPaint = ts;
-      paint(ts, width);
+      // An animation frame can run before the intersection callback for a move.
+      // Read geometry only for a due paint on a previously visible canvas.
+      const box = canvas.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 &&
+          box.top < window.innerHeight && box.left < window.innerWidth) {
+        lastPaint = ts;
+        paint(ts, width);
+      }
     }
     if (!motion.matches) schedule();
   }
@@ -16233,10 +16239,11 @@ function animateVisibleCanvas(canvas, paint) {
     schedule();
   }
   const intersection = new IntersectionObserver(([entry]) => {
-    if (nearby === entry.isIntersecting) return;
-    nearby = entry.isIntersecting;
+    const visible = entry.isIntersecting && entry.intersectionRatio > 0;
+    if (nearby === visible) return;
+    nearby = visible;
     refresh();
-  }, {rootMargin:'120px 0px'});
+  }, {threshold:[0, 0.000001]});
   const size = new ResizeObserver(([entry]) => {
     const box = entry.contentRect;
     if (width === box.width && height === box.height) return;
