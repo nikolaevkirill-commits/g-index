@@ -112,9 +112,10 @@ function sun(at,loc){
  return Astronomy.Horizon(time,obs,eq.ra,eq.dec,'normal').altitude;
 }
 function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
-function notify(){
+function notify(playbackStop=false){
  const state=snapshot();
- if(state.mode!=='playing')previewCache=null;
+ if(playbackStop===true)state.playbackStop=true;
+ if(state.mode!=='playing'&&!state.playbackStop)previewCache=null;
  if(today?.closest('.nr-route.active'))renderToday(state);
  window.dispatchEvent(new CustomEvent('sr:sky-time',{detail:state}));
 }
@@ -135,22 +136,35 @@ function selectMoment(instant){
  return true;
 }
 function toggle(){
- if(playing){stop();notify();return;}
+ if(playing){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  if(!allowed())return;
  const s=snapshot(), length=s.end-s.start-1;
  const from=s.at;
  if(from>=s.end-1)return;
  selected=from;playing=true;
  const started=performance.now();
- // notify below already paints the starting instant. An rAF timestamp may precede the click.
- let previous=started;
+ // A fixed sampling grid lets the worker prepare exact instants ahead of
+ // playback. Skip missed samples on slow devices without stretching the day.
+ const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
+ const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
+ let cursor=0,prepared=0;
+ function fill(){
+  if(!live?.prepare||prepared>cursor+6||atTick(prepared)===end)return;
+  const batch=[];
+  prepared=Math.max(prepared,cursor);
+  while(batch.length<14&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  live.prepare(s.loc,batch,cursor===0);
+ }
+ fill();
  function step(now){
-  if(!allowed()){stop();notify();return;}
-  const next=Math.min(s.end-1,from+(now-started)*length/PLAY_MS);
-  if(now-previous>=STEP_MS||next>=s.end-1){
-   selected=Math.round(next);previous=now;
-   if(next>=s.end-1)stop();
-   notify();
+  if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
+  const elapsed=now-started, tick=Math.floor(elapsed/STEP_MS);
+  const finished=elapsed*length>=(end-from)*PLAY_MS;
+  if(tick>cursor||finished){
+   cursor=tick;selected=finished?end:atTick(tick);
+   if(selected===end)stop();else fill();
+   notify(!playing);
+   if(!playing)live?.clearFrames?.();
   }
   if(playing)frame=requestAnimationFrame(step);
  }
@@ -274,14 +288,18 @@ const previewObserver=window.IntersectionObserver?new IntersectionObserver(entri
  if(previewVisible&&playing&&firstSky?.isConnected&&today?.closest('.nr-route.active'))renderToday(snapshot());
 }):null;
 function renderFirstSky(s,orbit,x,y){
- if(s.mode==='playing'&&previewCache?.panel===today&&firstSky?.isConnected&&!firstSky.hidden&&
+ if((s.mode==='playing'||s.playbackStop)&&previewCache?.panel===today&&firstSky?.isConnected&&!firstSky.hidden&&
     firstSky.parentNode===previewCache.parent&&previewCache.orbit===orbit&&previewCache.loc===placeLabel(s.loc)&&
     previewCache.lang===language()&&previewCache.zone===s.zone&&previewCache.button.isConnected&&largeDuringPlayback!==null){
   const {circle,button,time}=previewCache;
   const iso=new Date(s.at).toISOString(),label=timeText(s.at,s.zone);
   // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
-  if(!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
-  circle.setAttribute('cx',x);circle.setAttribute('cy',y);
+  if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
+  if(s.mode==='playing'){
+   circle.style.transform='translate('+(x-previewCache.x)+'px,'+(y-previewCache.y)+'px)';
+  }else{
+   circle.style.transform='';circle.setAttribute('cx',x);circle.setAttribute('cy',y);
+  }
   button.dataset.at=iso;time.dateTime=iso;text(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
@@ -316,6 +334,7 @@ function renderFirstSky(s,orbit,x,y){
  const preview=firstSky.querySelector('svg');
  writeAttribute(preview,'aria-label',t('title'));
  writeAttribute(preview.querySelector('path'),'d',orbit);
+ preview.querySelector('circle').style.transform='';
  preview.querySelector('circle').setAttribute('cx',x);
  preview.querySelector('circle').setAttribute('cy',y);
  writeAttribute(firstSky,'aria-label',t('lens'));
@@ -325,7 +344,7 @@ function renderFirstSky(s,orbit,x,y){
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
  if(s.mode==='playing'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
-  previewCache={circle:preview.querySelector('circle'),parent:firstSky.parentNode,zone:s.zone,panel:today,button,time,orbit,loc:placeLabel(s.loc),lang:language()};
+  previewCache={x,y,circle:preview.querySelector('circle'),parent:firstSky.parentNode,zone:s.zone,panel:today,button,time,orbit,loc:placeLabel(s.loc),lang:language()};
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),now=Date.now();
  const newDay=now>=s.start&&now<s.end?(event.at<s.start||event.at>=s.end):NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(now,s.zone);
@@ -390,7 +409,7 @@ function renderToday(s){
    const marker=svg.querySelector('[data-time-sun]');
    if(!sunMotion)marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
    followSolarPath(marker,s);
-   marker.toggleAttribute("data-motion-path",!!sunMotion);
+   if(marker.hasAttribute("data-motion-path")!==!!sunMotion)marker.toggleAttribute("data-motion-path",!!sunMotion);
    marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
    const stage=panel.querySelector('.sr-time-stage');
    const shade=stage.querySelector('.sr-time-shade'),glow=stage.querySelector('.sr-time-glow');
