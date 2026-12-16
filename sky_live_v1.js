@@ -393,7 +393,7 @@ function watchMoon(box){
  });
  moonObserver.observe(box);
 }
-function drawMoon(c){
+function drawMoon(c,stopping=false){
  const box=host?.querySelector('.nr-sl-moonbox'),svg=box?.querySelector('.nr-sl-moon');if(!svg)return;
  svg.dataset.at=c.time.toISOString();
  const size=152,r=size/2-4,k=c.fraction,rx=Math.abs(1-2*k)*r,sweep=k>0.5?1:0,th=rad(c.limb);
@@ -408,7 +408,7 @@ function drawMoon(c){
  if(!moonCanvas){moonCanvas=document.createElement('canvas');moonCanvas.className='nr-sl-moon-gl';moonCanvas.setAttribute('role','img');}
  if(moonCanvas.parentElement!==box)svg.after(moonCanvas);
  if(moonCanvas.getAttribute('aria-label')!==label)moonCanvas.setAttribute('aria-label',label);
- const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152,playing:host.dataset.clockMode==='playing'});
+ const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152,playing:host.dataset.clockMode==='playing',onStopError:stopping?()=>{if(last===c&&active())showSvg();}:null});
  if(ok){moonCanvas.dataset.at=c.time.toISOString();if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
 }
 const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMedia('(prefers-reduced-data:reduce)');
@@ -562,8 +562,8 @@ function render(state){
  writeText(content.querySelector('.nr-sl-moonbox>small'),c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
  const aurora=content.querySelector('[data-aurora-content]'),forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
- if(footVisible||s.mode!=='playing')writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+t+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
- drawMoon(c);
+ if(footVisible||(s.mode!=='playing'&&!s.playbackStop))writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+t+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
+ drawMoon(c,s.playbackStop);
 }
 function sync(){
  clearTimeout(retry);motion();

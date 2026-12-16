@@ -698,12 +698,12 @@ let syncing=false;
 function shareClock(){if(syncing||!data||data.status!=='available'||!window.SRSkyTime?.selectMoment)return;syncing=true;try{SRSkyTime.selectMoment(new Date(at()).toISOString())}finally{syncing=false}}
 function syncClock(s){
  if(syncing||!node||!s||data?.status!=='available'||document.hidden||!node.closest('.nr-route.active'))return;
- if(s.mode==='playing'&&!clockInView)return;
+ if((s.mode==='playing'||s.playbackStop)&&!clockInView&&!node.contains(document.activeElement))return;
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(s.mode==='now'){if(!followNow){followNow=true;previewAt=null;minute=nowMinute();q('input[type=range]').value=minute;moment();}return;}
  if(!(s.at>=start&&s.at<end))return; // another day: the panchanga-day slider keeps its own range
  if(!followNow&&previewAt===s.at&&!deferredDetail)return;
- syncing=true;try{selectPreview(s.at,s.mode==='playing');}finally{syncing=false}
+ syncing=true;try{selectPreview(s.at,s.mode==='playing'||s.playbackStop===true);}finally{syncing=false}
 }
 window.addEventListener('sr:sky-time',e=>syncClock(e.detail));
 function selectPreview(time,playback=false){

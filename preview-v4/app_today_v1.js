@@ -11,12 +11,12 @@ if(typeof document==='undefined'){
   if(!state){self.postMessage(null);return;}
   drawHeroSky(surface,state,data.t,data.size);
   const bitmap=surface.transferToImageBitmap();
-  self.postMessage(bitmap,[bitmap]);
+  self.postMessage({image:bitmap,animate:state.sun.alt<-6||state.level>0},[bitmap]);
  };
  return;
 }
 const scriptURL=document.currentScript?.src;
-let painter,painting,queued,failed=false,epoch=0;
+let painter,painting,queued,failed=false,epoch=0,stopAt=null;
 function stopPainting(){epoch++;queued=null;}
 function background(job){
  if(failed||!scriptURL||!window.Worker||!window.OffscreenCanvas)return false;
@@ -31,7 +31,8 @@ function background(job){
   if(!painter){
    painter=new Worker(scriptURL);
    painter.onerror=painter.onmessageerror=fallback;
-   painter.onmessage=({data:image})=>{
+   painter.onmessage=({data})=>{
+    const image=data?.image;
     if(!image){fallback();return;}
     const current=painting;
     try{
@@ -42,6 +43,15 @@ function background(job){
       const g=canvas.getContext('2d');
       g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
       canvas.hidden=false;
+      // Continue night-time twinkling after the exact terminal bitmap is displayed.
+      if(current.stopped&&data.animate&&!queued){
+       const advance=t=>{
+        if(current.epoch!==epoch||!HERO_SKY.visible||!canvas.isConnected||!heroActive(root)||heroMotionReduced||SRSkyTime.snapshot().mode!=='selected')return;
+        if(t-current.payload.t<66){HERO_SKY.raf=requestAnimationFrame(advance);return;}
+        background({...current,payload:{...current.payload,t}});
+       };
+       HERO_SKY.raf=requestAnimationFrame(advance);
+      }
      }
     }catch{fallback();return;}finally{image.close();}
     painting=null;
@@ -164,11 +174,13 @@ function syncHeroSky(root){
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
  const snap=window.SRSkyTime?.snapshot?.();
  const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
- if(snap?.mode==='playing'&&snap.loc&&!heroMotionReduced&&!failed){
+ const stopped=snap?.mode==='selected'&&snap.at===stopAt;
+ stopAt=null;
+ if((snap?.mode==='playing'||stopped)&&snap.loc&&!heroMotionReduced&&!failed){
   const {width,height}=window.SRSkyTime.canvasSize?.(canvas)||canvas.getBoundingClientRect();
   const size={width,height,dpr:Math.min(2,window.devicePixelRatio||1)};
   const {at,mode,loc}=snap;
-  if(width&&height&&background({epoch,root,canvas,payload:{snap:{at,mode,loc},level,size,t:performance.now()}}))return;
+  if(width&&height&&background({epoch,root,canvas,stopped,payload:{snap:{at,mode,loc},level,size,t:performance.now()}}))return;
  }
  // A seek, stop or end must win over every outstanding worker frame.
  stopPainting();
@@ -226,6 +238,7 @@ function watch(){
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
  const refresh=event=>{
   // Worker messages can arrive before the next rAF. Invalidate synchronously.
+  stopAt=event?.detail?.playbackStop?event.detail.at:null;
   if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing')stopPainting();
   syncHeroSkySoon(root);
  };

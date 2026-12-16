@@ -184,7 +184,7 @@ function controls(host){
  el.className='sr-time-controls';
  el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
- let key='';
+ let key='',layerRelease=0;
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
@@ -200,6 +200,22 @@ function controls(host){
   if(nextKey===key)return;
   key=nextKey;
   text(el.querySelector('[data-time-label]'),t('day'));
+  // Retain the composited layers until the final transform is painted.
+  {
+   cancelAnimationFrame(layerRelease);
+   const glow=host.querySelector('.sr-time-glow'),shade=host.querySelector('.sr-time-shade,.nr-sl-light');
+   if(s.mode==='playing'&&glow)glow.style.willChange='transform,opacity';
+   if(s.mode==='playing'&&shade)shade.style.willChange='opacity';
+   if(s.mode!=='playing'){
+    let left=3;
+    const release=()=>{
+     if(--left){layerRelease=requestAnimationFrame(release);return;}
+     if(glow)glow.style.willChange='';
+     if(shade)shade.style.willChange='';
+    };
+    layerRelease=requestAnimationFrame(release);
+   }
+  }
   text(play,t(s.mode==='playing'?'pause':'play'));
   const reason=!s.allowed?t('motion'):s.mode==='selected'&&s.at>=s.end-1?t('endOfDay'):'';
   if(play.disabled!==Boolean(reason))play.disabled=Boolean(reason);
@@ -210,7 +226,11 @@ function controls(host){
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
   text(mode,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
-  const hint=el.querySelector('[data-time-help]');if(hint.hidden!==!reason)hint.hidden=!reason;text(hint,reason);
+  const hint=el.querySelector('[data-time-help]');
+  // Reserve the exact translated height, including wrapping at large text sizes.
+  hint.hidden=false;
+  hint.style.visibility=reason?'visible':'hidden';
+  text(hint,reason||t('endOfDay'));
   writeAttribute(el,'data-mode',s.mode);
  };
 }

@@ -38,7 +38,7 @@ function program(gl){
  finally{for(const sh of shaders)gl.deleteShader(sh);}
 }
 function sunVector(phaseAngle,limb){const i=phaseAngle*Math.PI/180,t=(((limb%360)+360)%360)*Math.PI/180;return [-Math.sin(i)*Math.sin(t),Math.sin(i)*Math.cos(t),Math.cos(i)];}
-function draw(canvas,{phaseAngle,limb,size=132,earthshine=1,playing=false}={}){
+function draw(canvas,{phaseAngle,limb,size=132,earthshine=1,playing=false,onStopError=null}={}){
  if(!canvas||typeof canvas.getContext!=='function'||!Number.isFinite(phaseAngle)||phaseAngle<0||phaseAngle>180||!Number.isFinite(limb)||!Number.isFinite(size)||size<16||size>512||!Number.isFinite(earthshine)||earthshine<0||earthshine>1)return false;
  let st=states.get(canvas);
  try{
@@ -59,9 +59,15 @@ function draw(canvas,{phaseAngle,limb,size=132,earthshine=1,playing=false}={}){
   gl.uniform3fv(r.s,sunVector(phaseAngle,limb));gl.uniform1f(r.e,earthshine);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(gl.isContextLost())return false;
   // A synchronous GPU readback per tick stalls playback. Check at setup, during playback
-  // at least twice per second of drawing, and on every exact selection or stop.
+  // twice per second of drawing, on each exact selection, and just after the stop paint.
   const now=performance.now();
-  if(initializing||!playing||now-(st.checkedAt??-Infinity)>=500){
+  if(st.check){cancelAnimationFrame(st.check);st.check=0;}
+  if(!initializing&&onStopError){
+   st.check=requestAnimationFrame(()=>{
+    st.check=0;st.checkedAt=performance.now();
+    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)onStopError();
+   });
+  }else if(initializing||!playing||now-(st.checkedAt??-Infinity)>=500){
    st.checkedAt=now;
    if(gl.getError()!==gl.NO_ERROR)return false;
   }
