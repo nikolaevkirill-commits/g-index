@@ -224,7 +224,11 @@ function watch(){
  arrange(root);
  observer=new MutationObserver(()=>arrange(root));observer.observe(root,{childList:true});
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
- const refresh=()=>syncHeroSkySoon(root);
+ const refresh=event=>{
+  // Worker messages can arrive before the next rAF. Invalidate synchronously.
+  if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing')stopPainting();
+  syncHeroSkySoon(root);
+ };
  routeObserver=new MutationObserver(refresh);
  routeObserver.observe(root.closest('.nr-route'),{attributes:true,attributeFilter:['class']});
  for(const ev of ['sr:sky-time','resize'])window.addEventListener(ev,refresh,{signal:clockEvents.signal});

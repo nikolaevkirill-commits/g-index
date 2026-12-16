@@ -2078,7 +2078,7 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 }
 
 </style>
-<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="39cd81336d855e70ba62113718f492412c687b62acadbd08980e270f52ad80fe">
+<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="239aeaf10d8cdb089064ec3c8df1a881ba7179f2d016a7c1d52cbf7c0ef2795d">
 /* Consolidated presentation layer. Scores and astronomy remain owned by their runtime modules. */
 :root{--sr-ui-small:.8125rem;}
 @font-face{font-family:"SR Lora";src:url(fonts_wow/lora.woff) format("woff");font-weight:400 700;font-display:swap}
@@ -2872,7 +2872,7 @@ html body #nrRoute-panch > .sr-pulse button[data-state=predicted] i{opacity:.55;
 html body #nrRoute-panch > .sr-pulse button[data-state=predicted][data-tone=unsettled] i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 7px),linear-gradient(0deg,#c99a2e,#ffe08a);}
 html body #nrRoute-panch > .sr-pulse button[data-state=predicted][data-tone=storm] i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 7px),linear-gradient(0deg,#c2283f,#ff9aa2);}
 html body #nrRoute-panch > .sr-pulse button[data-state=estimated] i{opacity:.8;}
-html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:has(button[aria-label]) b{font-size:12px;}
+html body #nrRoute-panch > .sr-pulse .sr-pu-bars li > button[aria-label] > b{font-size:12px;}
 html body #nrRoute-panch > .sr-pulse .sr-pu-bars small{opacity:.75;font-size:11px;}
 @keyframes srPuGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:nth-child(3) .sr-pu-col i{animation:srPuGrow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:140ms;box-shadow:0 0 8px rgba(143,240,196,.45);}
@@ -8758,7 +8758,7 @@ html:not([data-nr-theme=light]) body.fp434-app #mobileNav button{color:#f3edf6!i
 <script src="festival_evidence_v1.js" defer></script>
 <script src="festival_astronomy_adapter_v1.js" defer></script>
 <script src="festival_decision_view_v1.js" defer></script>
-<style data-inline-source="dayline_view_v1.css" data-css-sha256="5ba9eabaaebbda778bd9114c5b3273e3f137572a839ffd6e4ddd63f03fd00b8b">
+<style data-inline-source="dayline_view_v1.css" data-css-sha256="e372060c87951cbc4940f5cb8ca82901230dc3e85c8ba1d5adf0321f21854e7a">
 /* DayLine uses the same Nocturne tokens as the native shell. */
 .sr-dayline,.sr-dl-dialog{--dl-bg:#131d30;--dl-surface:#19243a;--dl-text:#f3efe6;--dl-muted:#c4cede;--dl-line:#65728a;--dl-accent:#f0cc87;--dl-day:#536784;--dl-night:#0c1220;color:var(--dl-text);background:var(--dl-bg);border:1px solid var(--dl-line);border-radius:18px;padding:20px;font:15px/1.6 system-ui,sans-serif;overflow-wrap:anywhere;color-scheme:dark}
 .nr-overview .sr-dayline :is(h2,h3,p,li,label,summary,small){color:var(--dl-text)!important}.nr-overview .sr-dayline h2{font:28px/1.2 Georgia,serif!important;margin:0!important;display:block!important}.sr-dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.sr-dayline [data-place]{margin:3px 0 16px!important}.sr-dayline .sr-dl-muted,.sr-dl-dialog .sr-dl-muted{color:var(--dl-muted)!important;font-size:12px!important}
@@ -8878,6 +8878,7 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 /* Keep the landscape raster fixed while the two light layers move. */
 .sr-time-stage{position:relative;isolation:isolate;overflow:hidden;
  background:linear-gradient(180deg,#08122459,#574e4c42 65%,#091424),url('SkyRhythm horizon.webp') center 82%/cover}
+.sr-time-lighting{position:absolute;inset:0;overflow:clip;pointer-events:none;z-index:-1}
 .sr-time-shade,.sr-time-glow{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .sr-time-shade{background:linear-gradient(180deg,#060e27a8,#091534e6 73%,#071021a8)}
 .sr-time-glow{inset-inline:-50%;background:radial-gradient(ellipse 35.355% 73.54% at 50% 52%,#ff9942cc,transparent 65%);opacity:0}
@@ -9209,7 +9210,7 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 <script src="preview-v4/design_candidate.js"></script>
 <script src="preview-v4/design_scale.js?v=watch-heroes-20261214"></script>
 <script src="preview-v4/design_b/scenes/scenes.js?v=clock-text-20261215"></script>
-<script src="preview-v4/app_today_v1.js?v=paint-20261215" defer></script>
+<script src="preview-v4/app_today_v1.js?v=lights-20261216" defer></script>
 <script src="personal_dayline_model.js?v=fp572-natal" defer></script>
 <script src="saturnperiods.js?v=20261213-verified-transits" defer></script>
 <script src="natal_sky_v1.js?v=language-20261215" defer></script>
@@ -9222,7 +9223,7 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 <script src="kp_threshold_v1.js?v=audit-noaa-20261215" defer></script>
 <script src="shared_day_v1.js?v=sd1" defer></script>
 <script src="day_context_v1.js?v=mobile-clarity1" defer></script>
-<script src="sky_time_v1.js?v=paint-20261215" defer></script>
+<script src="sky_time_v1.js?v=lights-20261216" defer></script>
 <script src="sky_live_loader_v1.js?v=paint-20261215" defer></script>
 <script src="sky_evening_v1.js?v=sky-playback-20261214" defer></script>
 <script src="share_card_v1.js?v=fp569r-design" defer></script>
