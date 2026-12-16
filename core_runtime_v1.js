@@ -11079,14 +11079,28 @@ function _patchStaleLoadingDOM(timingAlreadySynced=false,syncedVerdict=null) {
 // fp35: schedule storm-guard auto-patch every 30s as safety net for async race conditions
 try {
   if (!window.__stormGuardTimer) {
-    window.__stormGuardTimer = setInterval(() => {
+    let playback=false,guardPending=false;
+    const runStormGuard=()=>{
+      if(playback){guardPending=true;return;}
+      guardPending=false;
       try { _applyStormGuardDOM(); _patchStaleLoadingDOM(); } catch(e){ window.NRDiagnostics?.record('legacy.catch.156','recoverable'); }
       // v88.9.09-fp190: банер NOAA рендерився ОДИН раз через 3с після load,
       // коли window.__uiState.kpNow ще не готовий → примітка "буря не активна
       // зараз" (fp188) ніколи не з'являлась (підтверджено скріном 14.07).
       // Перерендер тут — коли Kp вже відомий, примітка додається.
       try { if (window.__noaaEvents && typeof _renderNoaaAlertBanner === 'function') _renderNoaaAlertBanner(window.__noaaEvents); } catch(e){ window.NRDiagnostics?.record('legacy.catch.157','recoverable'); }
-    }, 30000);
+    };
+    const resumeGuard=()=>{
+      playback=false;
+      if(guardPending)setTimeout(()=>{if(guardPending)runStormGuard();},120);
+    };
+    window.addEventListener('sr:sky-time',({detail})=>{
+      if(detail?.mode==='playing')playback=true;
+      else if(playback)resumeGuard();
+    });
+    window.addEventListener('hashchange',resumeGuard);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)resumeGuard();});
+    window.__stormGuardTimer=setInterval(runStormGuard,30000);
   }
 } catch(e){ window.NRDiagnostics?.record('legacy.catch.158','recoverable'); }
 

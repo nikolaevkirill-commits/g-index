@@ -595,6 +595,16 @@ node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2>
  const precise=create('details','sr-dl-technical');precise.dataset.dlTechnical='';
  precise.append(create('summary'),q('[data-status]'),q('[data-track]'),q('[data-axis]'),q('.sr-dl-story'));
  q('[data-place]').after(loadStatus,civilSummary,periods,precise);
+ // The preview and its return action must belong to the same disclosure
+ // before the first event can be opened, even if the layout module loads later.
+ if(window.SRP0Layout||document.querySelector('script[src*="p0_layout_v1.js"]')){
+  const explore=create('details','sr-p0-explore');explore.dataset.p0Explore='';
+  explore.append(create('summary','',({uk:'Усі події, час і традиційні образи',en:'All events, times and traditional imagery',es:'Eventos, horarios e imágenes tradicionales',fr:'Événements, horaires et images traditionnelles'})[lang]));
+  for(const selector of ['.sr-dl-actions','label','[data-moment]','figure:not([data-solar-profile])','[data-events]','[data-method]','[data-scope]']){
+   const child=node.querySelector(':scope > '+selector);if(child)explore.append(child);
+  }
+  node.append(explore);
+ }
  root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();watchClockVisibility();
  q('[data-settings]').onclick=()=>settings(q('[data-settings]'));q('[data-explain]').onclick=()=>explain(currentEvent);q('[data-share]').onclick=share;q('[data-now]').onclick=()=>{followNow=true;previewAt=null;if(!syncing)try{window.SRSkyTime?.live?.()}catch(_){}minute=nowMinute();q('input[type=range]').value=minute;moment();};
  q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(markers).observe(q('[data-track]'));

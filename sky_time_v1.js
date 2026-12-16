@@ -448,25 +448,44 @@ function sync(){
  if(!document.hidden)notify();
 }
 // FP569k: live() exported so other views (Лінія дня) can return the one shared clock to «now».
-// Secondary Sky panels follow playback when in view. A pause or an explicit
-// time selection always commits the exact instant, including below the fold.
+// Coalesce clock ticks, including the final one. Panels always read the latest
+// shared clock on paint. Hidden panels keep their dirty bit until entry.
+const clockQueue=new Set();
+let clockFrame=0;
+function drainClock(){
+ clockFrame=0;
+ const job=clockQueue.values().next().value;
+ if(!job)return;
+ clockQueue.delete(job);
+ try{job();}finally{if(clockQueue.size&&!clockFrame)clockFrame=requestAnimationFrame(drainClock);}
+}
 function watchPanelClock(selector,refresh){
- let panel=null,inView=false;
+ let panel=null,inView=false,dirty=false;
+ function paint(){
+  if(!dirty||document.hidden||!panel?.closest('#nrRoute-panch.active'))return;
+  if(!inView&&!panel.contains(document.activeElement))return;
+  dirty=false;refresh();
+ }
+ function schedule(){
+  if(!dirty||(!inView&&!panel?.contains(document.activeElement)))return;
+  clockQueue.add(paint);
+  if(!clockFrame)clockFrame=requestAnimationFrame(drainClock);
+ }
  const observer=new IntersectionObserver(entries=>{
-  for(const entry of entries){if(entry.target!==panel)continue;
-   inView=entry.isIntersecting;
-   if(inView&&playing)refresh();
-  }
+  for(const entry of entries)if(entry.target===panel)inView=entry.isIntersecting;
+  schedule();
  });
- window.addEventListener('sr:sky-time',event=>{
+ window.addEventListener('sr:sky-time',()=>{
   const route=document.querySelector('#nrRoute-panch.active');
   if(!route)return;
   if(!panel?.isConnected){
    observer.disconnect();inView=false;panel=route.querySelector(selector);
    if(panel)observer.observe(panel);
   }
-  if(event.detail.mode!=='playing'||inView)refresh();
+  dirty=true;schedule();
  });
+ document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('focusin',e=>{if(panel?.contains(e.target))paint();});
 }
 const canvasSizes=new WeakMap();
 function canvasSize(canvas){
@@ -740,9 +759,26 @@ function draw(canvas,s){
 function render(host){
  const s=state(),w=words();if(!s){host.hidden=true;return;}host.hidden=false;
  const canvas=host.querySelector('canvas'),list=host.querySelector('ul');
- canvas.setAttribute('aria-label',w.chart+s.bodies.map(o=>w.names[o.body]+' — '+w.signs[Math.floor(o.lon/30)]+(o.retro?' ('+w.retro+')':'')).join('; '));
- list.replaceChildren(...s.bodies.map(o=>{const li=document.createElement('li');const deg=Math.floor(o.lon%30);li.innerHTML='';const dot=document.createElement('span');dot.className='sr-or-dot';dot.style.background=COLOR[o.body];const b=document.createElement('b');b.textContent=w.names[o.body];li.append(dot,b,' '+w.signs[Math.floor(o.lon/30)]+' '+deg+'°'+(o.retro?' · R ('+w.retro+')':''));return li;}));
- host.querySelector('h3').textContent=w.title;host.querySelector('.sr-or-lead').textContent=w.lead;host.querySelector('.sr-or-note').textContent=w.note;
+ const label=w.chart+s.bodies.map(o=>w.names[o.body]+' — '+w.signs[Math.floor(o.lon/30)]+(o.retro?' ('+w.retro+')':'')).join('; ');
+ if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
+ while(list.childElementCount>s.bodies.length)list.lastElementChild.remove();
+ for(const [index,o] of s.bodies.entries()){
+  let li=list.children[index];
+  if(!li){
+   li=document.createElement('li');
+   const dot=document.createElement('span');dot.className='sr-or-dot';
+   li.append(dot,document.createElement('b'),document.createTextNode(''));list.append(li);
+  }
+  if(li.dataset.body!==o.body){li.dataset.body=o.body;li.firstElementChild.style.background=COLOR[o.body];}
+  const title=li.lastElementChild;
+  if(title.textContent!==w.names[o.body])title.textContent=w.names[o.body];
+  const info=' '+w.signs[Math.floor(o.lon/30)]+' '+Math.floor(o.lon%30)+'°'+(o.retro?' · R ('+w.retro+')':'');
+  if(li.lastChild.data!==info)li.lastChild.data=info;
+ }
+ for(const [selector,value] of [['h3',w.title],['.sr-or-lead',w.lead],['.sr-or-note',w.note]]){
+  const element=host.querySelector(selector);
+  if(element.textContent!==value)element.textContent=value;
+ }
  canvas.dataset.at=new Date(s.at).toISOString();
  if(!document.hidden&&host.closest('.nr-route.active'))draw(canvas,s);
 }
