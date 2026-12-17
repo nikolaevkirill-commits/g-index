@@ -178,42 +178,89 @@ function toggle(){
 // During playback, copy only changed glyphs. Keep the exact reading as
 // accessible text and restore ordinary selectable text synchronously on pause.
 const clockFaces=new WeakMap(),forcedClock=matchMedia('(forced-colors: active)');
+// Measure fonts only while idle. A cold click keeps native text until a
+// matching face is ready. Width follows the actual HH:MM, including the colon.
+const pendingClocks=new Set(),clockAtlases=new Map();
+let clockJob=0,clockStyle=0;
+function prepareClock(el){
+ if(!el.isConnected||!el.getClientRects().length)return;
+ const css=getComputedStyle(el),size=parseFloat(css.fontSize);
+ if(!size)return;
+ const scale=Math.max(2,devicePixelRatio);
+ const font=css.fontWeight+' '+css.fontSize+' '+css.fontFamily;
+ const height=parseFloat(css.lineHeight)||size*1.2;
+ const key=[font,height,css.color,scale].join('|');
+ let atlas=clockAtlases.get(key);
+ if(!atlas){
+  const sheet=document.createElement('canvas'),g=sheet.getContext('2d');
+  if(!g)return;
+  g.font=font;
+  const digit=g.measureText('0').width,colon=g.measureText(':').width;
+  const width=digit*4+colon;
+  const step=Math.ceil(digit*scale),sep=Math.ceil(colon*scale);
+  sheet.width=step*10+sep;sheet.height=Math.ceil(height*scale);
+  g.scale(scale,scale);g.font=font;g.fillStyle=css.color;g.textBaseline='middle';g.textAlign='center';
+  for(let i=0;i<10;i++)g.fillText(String(i),(i+.5)*step/scale,height/2,step/scale);
+  g.fillText(':',(step*10+sep/2)/scale,height/2,sep/scale);
+  atlas={sheet,width,step,sep};clockAtlases.set(key,atlas);
+ }
+ const {sheet,width,step,sep}=atlas;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ if(!ctx)return;
+ canvas.width=4*step+sep;canvas.height=sheet.height;
+ canvas.style.cssText='width:'+width/size+'em;height:'+height/size+'em;vertical-align:middle;pointer-events:none';
+ canvas.setAttribute('role','img');canvas.append(document.createTextNode(''));
+ const face={canvas,ctx,atlas,style:clockStyle};
+ clockFaces.set(el,face);
+ if(el.firstElementChild?.tagName==='CANVAS'&&/^\d\d:\d\d$/.test(el.textContent))paintClock(el,face,el.textContent);
+}
+function warmClock(el){
+ pendingClocks.add(el);
+ if(clockJob)return;
+ const build=()=>{
+  clockJob=0;
+  const batch=[...pendingClocks];pendingClocks.clear();
+  for(const node of batch)prepareClock(node);
+ };
+ clockJob=window.requestIdleCallback?requestIdleCallback(build,{timeout:500}):setTimeout(build,16);
+}
+function refreshClocks(){
+ clockStyle++;clockAtlases.clear();
+ for(const el of document.querySelectorAll('.nr-route.active .sr-time-controls time,.nr-route.active .sr-time-stage time,.sr-p0-sky-preview time'))warmClock(el);
+}
+const clockTheme=new MutationObserver(refreshClocks);
+for(const el of [document.documentElement,document.body])if(el)clockTheme.observe(el,{attributes:true,attributeFilter:['data-nr-theme','data-theme','style','lang']});
+window.addEventListener('resize',refreshClocks);
+document.fonts?.addEventListener('loadingdone',refreshClocks);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',refreshClocks);
+function paintClock(el,face,value){
+ const {canvas,ctx,atlas:{sheet,step,sep}}=face;
+ if(face.last!==value){
+  canvas.firstChild.data=value;canvas.setAttribute('aria-label',value);
+  let x=0;
+  for(let i=0;i<5;i++){
+   const w=i===2?sep:step;
+   if(face.last?.[i]!==value[i]){
+    ctx.clearRect(x,0,w,canvas.height);
+    ctx.drawImage(sheet,(i===2?10:Number(value[i]))*step,0,w,canvas.height,x,0,w,canvas.height);
+   }
+   x+=w;
+  }
+  face.last=value;
+ }
+ if(canvas.parentNode!==el)el.replaceChildren(canvas);
+}
 function drawClock(el,value,state){
- // The last sample is a complete frame. Keep its glyph layer until the user
- // seeks, resumes live time or changes view. A manual pause restores text.
- const finalFrame=state?.playbackStop&&state.at===state.end-1;
- let face=clockFaces.get(el);
- if((!playing&&!finalFrame)||!/^\d\d:\d\d$/.test(value)||forcedClock.matches){
-  if(face){clockFaces.delete(el);el.textContent=value;}
-  else text(el,value);
-  return;
- }
- if(!face||face.canvas.parentNode!==el){
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  if(!ctx){text(el,value);return;}
-  const css=getComputedStyle(el),size=parseFloat(css.fontSize),scale=Math.max(2,devicePixelRatio);
-  const font=css.fontWeight+' '+css.fontSize+' '+css.fontFamily;
-  ctx.font=font;
-  const step=Math.ceil((Math.max(...Array.from('0123456789:',digit=>ctx.measureText(digit).width))+.5)*scale);
-  const width=step*5/scale,height=Math.ceil(parseFloat(css.lineHeight)||size*1.2);
-  canvas.width=5*step;canvas.height=Math.ceil(height*scale);
-  canvas.style.cssText='width:'+width/size+'em;height:'+height/size+'em;vertical-align:middle;pointer-events:none';
-  canvas.setAttribute('role','img');
-  const glyphs=document.createElement('canvas');
-  glyphs.width=step*11;glyphs.height=canvas.height;
-  const g=glyphs.getContext('2d');g.scale(scale,scale);g.font=font;g.fillStyle=css.color;g.textBaseline='middle';g.textAlign='center';
-  for(let i=0;i<11;i++)g.fillText(i===10?':':String(i),(i+.5)*step/scale,height/2,step/scale);
-  face={canvas,ctx,glyphs,step};clockFaces.set(el,face);
-  canvas.append(document.createTextNode(value));el.replaceChildren(canvas);
- }
- if(face.last===value)return;
- const {canvas,ctx,glyphs,step}=face;
- canvas.firstChild.data=value;canvas.setAttribute('aria-label',value);
- for(let i=0;i<5;i++)if(face.last?.[i]!==value[i]){
-  ctx.clearRect(i*step,0,step,canvas.height);
-  ctx.drawImage(glyphs,(i===2?10:Number(value[i]))*step,0,step,canvas.height,i*step,0,step,canvas.height);
- }
- face.last=value;
+ const end=state?.playbackStop&&state.at===state.end-1;
+ const face=clockFaces.get(el);
+ const numeric=/^\d\d:\d\d$/.test(value);
+ if(numeric&&face?.style!==clockStyle)warmClock(el);
+ if((playing||end)&&numeric&&!forcedClock.matches&&face?.style===clockStyle){
+  // At Play the first reading is normally already on screen.
+  if(el.firstChild?.nodeType===Node.TEXT_NODE&&el.textContent===value)return;
+  paintClock(el,face,value);
+ }else if(el.firstElementChild)el.textContent=value;
+ else text(el,value);
 }
 function text(el,value){
  if(el.textContent===value)return;
