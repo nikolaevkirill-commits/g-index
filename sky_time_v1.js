@@ -463,6 +463,7 @@ function renderToday(s){
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
   if(stageVisible||s.mode!=='playing')text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
  }catch{
+  renderToday.readyClock=null;
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
   svg.querySelector('[data-time-sun]').style.visibility='hidden';

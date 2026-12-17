@@ -144,6 +144,32 @@ const server=http.createServer(async(req,res)=>{
    assert.ok(mode.length>0);
    assert(!(await today.locator('[data-time-alt]').textContent()).includes(mode),'the picture must not duplicate the selected mode label');
    assert.notEqual(moving,start.toISOString());
+   // A transient ephemeris failure must not hide the marker for the rest of playback.
+   await play.focus();
+   const recovered=await play.evaluate(button=>new Promise((resolve,reject)=>{
+    const original=Astronomy.Equator, marker=document.querySelector('[data-time-sun]');
+    let n=0,injected=false,hidden=false;
+    const cleanup=()=>{
+     clearTimeout(timer);Astronomy.Equator=original;
+     window.removeEventListener('sr:sky-time',tick);
+     if(SRSkyTime.snapshot().mode==='playing')button.click();
+    };
+    function tick({detail}){
+     if(detail.mode!=='playing')return;
+     if(++n===2)Astronomy.Equator=function(...args){
+      if(args[0]==='Sun'){Astronomy.Equator=original;injected=true;throw Error('single missing sample');}
+      return original.apply(this,args);
+     };
+     if(n===3)hidden=marker.style.visibility==='hidden';
+     if(n===4){
+      const visible=marker.style.visibility!=='hidden';
+      cleanup();resolve({injected,hidden,visible});
+     }
+    }
+    const timer=setTimeout(()=>{cleanup();reject(Error('no recovery tick '+location.pathname+' '+innerWidth+' ticks='+n+' disabled='+button.disabled+' visible='+document.visibilityState+' connected='+button.isConnected+' state='+SRSkyTime.snapshot().mode));},8000);
+    window.addEventListener('sr:sky-time',tick);button.click();
+   }));
+   assert.deepEqual(recovered,{injected:true,hidden:true,visible:true},'Sun recovers on the next successful sample before pause');
    await play.click();
    await p.emulateMedia({reducedMotion:'reduce'});
    await p.waitForFunction(()=>document.querySelector('[data-sky-clock] [data-time-play]').disabled);
