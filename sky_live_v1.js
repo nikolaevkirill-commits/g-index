@@ -387,7 +387,7 @@ function watchFoot(foot){
 function watchMoon(box){
  moonObserver?.disconnect();moonInView=true;
  if(!window.IntersectionObserver)return;
- moonObserver=new IntersectionObserver(([entry])=>{
+ moonObserver=new IntersectionObserver(entries=>{const entry=entries.at(-1);
   const resume=entry.isIntersecting&&!moonInView;
   moonInView=entry.isIntersecting;
   if(resume&&last&&active())drawMoon(last);

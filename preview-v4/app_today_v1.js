@@ -98,7 +98,7 @@ function watchHero(hero,root){
  if(HERO_SKY.hero===hero)return;
  HERO_SKY.observer?.disconnect();HERO_SKY.hero=hero;HERO_SKY.visible=true;
  if(!window.IntersectionObserver)return;
- HERO_SKY.observer=new IntersectionObserver(([entry])=>{
+ HERO_SKY.observer=new IntersectionObserver(entries=>{const entry=entries.at(-1);
   if(entry.target!==HERO_SKY.hero)return;
   HERO_SKY.visible=entry.isIntersecting;
   if(HERO_SKY.visible)syncHeroSkySoon(root);

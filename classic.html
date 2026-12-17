@@ -5091,7 +5091,7 @@ function initWowParticles(){
   if(!c||!host) return;const ctx=c.getContext('2d');let parts=[];
   function resize(){const r=host.getBoundingClientRect();c.width=Math.max(200,Math.floor(r.width));c.height=Math.max(160,Math.floor(r.height));
   parts=Array.from({length:30},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+.4,v:Math.random()*.15+.04,a:Math.random()*Math.PI*2}))}
-  let _wowPVisible=false;if(window.IntersectionObserver){new IntersectionObserver(e=>{_wowPVisible=e[0].isIntersecting;syncParticles()},{threshold:0}).observe(host)}
+  let _wowPVisible=false;if(window.IntersectionObserver){new IntersectionObserver(e=>{_wowPVisible=e.at(-1).isIntersecting;syncParticles()},{threshold:0}).observe(host)}
   // Keep decorative particles still while the shared sky clock is animating.
   let timePlaying=window.SRSkyTime?.snapshot?.().mode==='playing', pending=0;
   function syncParticles(){
@@ -5150,7 +5150,7 @@ function initHeroField(){
   // v74: IntersectionObserver to pause when offscreen
   // v88.7+ (perf audit): also pause when tab hidden (battery saving on mobile)
   if(window.IntersectionObserver){
-    new IntersectionObserver(entries=>{_heroFieldVisible=entries[0].isIntersecting;syncParticles()},{threshold:0.1}).observe(host);
+    new IntersectionObserver(entries=>{_heroFieldVisible=entries.at(-1).isIntersecting;syncParticles()},{threshold:0.1}).observe(host);
   }
   function resize(){const r=host.getBoundingClientRect();c.width=Math.max(300,Math.floor(r.width));c.height=Math.max(100,Math.floor(r.height));
   parts=Array.from({length:22},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.6+.4,vx:Math.random()*.2+.05,vy:(Math.random()-.5)*.06}))}
@@ -8353,7 +8353,7 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 <script src="day_context_v1.js?v=dayguard-20261217" defer></script>
 <script src="moon_month_v1.js?v=fp569h-p8" defer></script>
 <script src="kp_threshold_v1.js?v=audit-noaa-20261215" defer></script>
-<script src="sky_time_v1.js?v=clock-track-20261217" defer></script>
-<script src="sky_live_loader_v1.js?v=clock-track-20261217" defer></script>
+<script src="sky_time_v1.js?v=visibility-20261217" defer></script>
+<script src="sky_live_loader_v1.js?v=visibility-20261217" defer></script>
 </body>
 </html>
