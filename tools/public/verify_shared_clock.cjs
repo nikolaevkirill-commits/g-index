@@ -148,7 +148,14 @@ const server=http.createServer(async(req,res)=>{
      if(first===null){first=event.detail.at;return;}
      if(event.detail.at<=first)return;
      window.removeEventListener('sr:sky-time',sample);
+     const stamp=button.closest('.sr-time-controls').querySelector('time');
+     const expected=SRSkyTime.timeText(event.detail.at,event.detail.zone);
+     const face=stamp.querySelector('canvas');
+     const readable=stamp.textContent===expected&&(face?stamp.getAttribute('aria-label')===expected:stamp.innerText===expected);
      clearTimeout(deadline);button.click();
+     if(!readable||stamp.firstChild?.nodeType!==Node.TEXT_NODE||stamp.innerText!==expected){
+      reject(Error('Clock reading changed during playback or pause'));return;
+     }
      resolve({first,moving:event.detail.at,mode:window.SRSkyTime.snapshot().mode});
     }
     window.addEventListener('sr:sky-time',sample);button.click();

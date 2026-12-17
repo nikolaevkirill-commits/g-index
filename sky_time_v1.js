@@ -175,6 +175,43 @@ function toggle(){
  }
  notify(false,s.mode==='selected');frame=requestAnimationFrame(step);
 }
+// During playback, copy only changed glyphs. Keep the exact reading as
+// accessible text and restore ordinary selectable text synchronously on pause.
+const clockFaces=new WeakMap(),forcedClock=matchMedia('(forced-colors: active)');
+function drawClock(el,value){
+ let face=clockFaces.get(el);
+ if(!playing||!/^\d\d:\d\d$/.test(value)||forcedClock.matches){
+  if(face){clockFaces.delete(el);el.removeAttribute('aria-label');el.textContent=value;}
+  else text(el,value);
+  return;
+ }
+ if(!face||face.canvas.parentNode!==el){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(!ctx){text(el,value);return;}
+  const css=getComputedStyle(el),size=parseFloat(css.fontSize),scale=Math.max(2,devicePixelRatio);
+  const font=css.fontWeight+' '+css.fontSize+' '+css.fontFamily;
+  ctx.font=font;
+  const step=Math.ceil((Math.max(...Array.from('0123456789:',digit=>ctx.measureText(digit).width))+.5)*scale);
+  const width=step*5/scale,height=Math.ceil(parseFloat(css.lineHeight)||size*1.2);
+  canvas.width=5*step;canvas.height=Math.ceil(height*scale);
+  canvas.style.cssText='width:'+width/size+'em;height:'+height/size+'em;vertical-align:middle;pointer-events:none';
+  canvas.setAttribute('aria-hidden','true');
+  const glyphs=document.createElement('canvas');
+  glyphs.width=step*11;glyphs.height=canvas.height;
+  const g=glyphs.getContext('2d');g.scale(scale,scale);g.font=font;g.fillStyle=css.color;g.textBaseline='middle';g.textAlign='center';
+  for(let i=0;i<11;i++)g.fillText(i===10?':':String(i),(i+.5)*step/scale,height/2,step/scale);
+  face={canvas,ctx,glyphs,step};clockFaces.set(el,face);
+  canvas.append(document.createTextNode(value));el.replaceChildren(canvas);
+ }
+ if(face.last===value)return;
+ const {canvas,ctx,glyphs,step}=face;
+ canvas.firstChild.data=value;el.setAttribute('aria-label',value);
+ for(let i=0;i<5;i++)if(face.last?.[i]!==value[i]){
+  ctx.clearRect(i*step,0,step,canvas.height);
+  ctx.drawImage(glyphs,(i===2?10:Number(value[i]))*step,0,step,canvas.height,i*step,0,step,canvas.height);
+ }
+ face.last=value;
+}
 function text(el,value){
  if(el.textContent===value)return;
  if(el.childNodes.length===1&&el.firstChild.nodeType===Node.TEXT_NODE)el.firstChild.data=value;
@@ -246,7 +283,7 @@ function controls(host){
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
-  stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
+  stamp.dateTime=new Date(s.at).toISOString();drawClock(stamp,time);
   const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   range.value=value;
   // The native control remains authoritative even when its track is composited.
@@ -405,7 +442,7 @@ function renderFirstSky(s,orbit,x,y){
   // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
   if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
   circle.style.transform=shiftSun(x,y);
-  button.dataset.at=iso;time.dateTime=iso;text(time,label);
+  button.dataset.at=iso;time.dateTime=iso;drawClock(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
  }
@@ -444,7 +481,7 @@ function renderFirstSky(s,orbit,x,y){
  writeAttribute(firstSky,'aria-label',t('lens'));
  if(button.disabled!==!event)button.disabled=!event;
  if(!event){
-  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');text(time,'');
+  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');drawClock(time,'');
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
  if(s.mode==='playing'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
@@ -455,7 +492,7 @@ function renderFirstSky(s,orbit,x,y){
  const eventTime=newDay?new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',month:'short',day:'numeric'}).format(moment):timeText(event.at,s.zone);
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
- text(time,eventTime);
+ drawClock(time,eventTime);
  text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
@@ -537,7 +574,7 @@ function renderToday(s){
     clock=document.createElement('time');
     caption.replaceChildren(clock,document.createTextNode(''));
    }
-   text(clock,timeText(s.at,s.zone));
+   drawClock(clock,timeText(s.at,s.zone));
    const suffix=' · '+t(alt>=0?'sun':'below');
    if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
   }

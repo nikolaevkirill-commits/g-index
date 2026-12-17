@@ -235,7 +235,7 @@ const observingCopy=[
  {look:'Où regarder',sunCare:'Ne regardez pas directement le Soleil.',low:'bas',high:'haut',map:'Carte de l’horizon',shadow:'Lune sous l’horizon'}
 ];
 const direction=az=>DIRECTIONS[li()][Math.round(az/45+8)%8];
-const summaryContent=new WeakMap();
+const summaryContent=new WeakMap(),horizonKeys=new WeakMap();
 function horizonSummary(c,summary){
  const words=plainSky[li()],guide=observingCopy[li()];
  const up=BODIES.filter(body=>c.hz[body].altitude>0).sort((a,b)=>c.hz[b].altitude-c.hz[a].altitude);
@@ -243,6 +243,11 @@ function horizonSummary(c,summary){
  const list=summary?.querySelector('.nr-sl-above');
  if(list&&up.length){
   // Rows have no interactive children. Update each altitude rank in place, including its identity.
+  // Compare what is actually displayed, including rank, language and direction.
+  const labels=up.map(description);
+  const key=li()+'|'+up.join(',')+'|'+labels.join('|');
+  if(horizonKeys.get(list)===key)return null;
+  horizonKeys.set(list,key);
   while(list.childElementCount>up.length)list.lastElementChild.remove();
   for(const [rank,body] of up.entries()){
    let row=list.children[rank];
@@ -253,7 +258,7 @@ function horizonSummary(c,summary){
    }
    if(row.dataset.lookBody!==body)row.dataset.lookBody=body;
    writeText(row.firstElementChild,name(body));
-   writeText(row.lastElementChild,description(body));
+   writeText(row.lastElementChild,labels[rank]);
   }
   writeText(summary.firstElementChild,words.up+' · '+guide.look);
   writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
@@ -273,9 +278,9 @@ function horizonSummary(c,summary){
  return '<h3 class="nr-sl-horizon-summary">'+esc(words.up+' · '+guide.look)+'</h3>'+above+'<p class="nr-sl-chart-note">'+esc(words.note+safety)+'</p>';
 }
 function sunCard(){
- return '<div class="nr-sl-suncard"><b>'+esc(name('Sun'))+'</b><svg class="nr-sl-sun-height" viewBox="0 0 90 96" role="img">'+
-  '<path d="M7 48h76"/><g data-sun-symbol><circle class="nr-sl-sun-halo" cx="45" r="16"/>'+
-  '<circle class="nr-sl-sun-dot" cx="45" r="7"/></g></svg><small></small></div>';
+ return '<div class="nr-sl-suncard"><b>'+esc(name('Sun'))+'</b><div class="sr-sun-track"><svg class="nr-sl-sun-height" viewBox="0 0 90 96" role="img">'+
+  '<path d="M7 48h76"/></svg><svg data-sun-symbol aria-hidden="true" viewBox="0 -48 90 96"><circle class="nr-sl-sun-halo" cx="45" r="16"/>'+
+  '<circle class="nr-sl-sun-dot" cx="45" r="7"/></svg></div><small></small></div>';
 }
 function writeText(el,value){
  if(el.textContent===value)return;
@@ -288,7 +293,7 @@ function updateSun(card,c){
  card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=c.time.toISOString();
  const svg=card.querySelector('svg');
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- svg.querySelector('[data-sun-symbol]').style.transform='translateY('+y+'px)';
+ card.querySelector('[data-sun-symbol]').style.transform='translate3d(0,'+(y*100/96)+'%,0)';
  writeText(card.querySelector('small'),label);
 }
 function listHtml(c){
@@ -332,6 +337,8 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-suncard,.nr-sl .nr-sl-moonbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;border:1px solid #526c95;border-radius:14px;background:#101e36;padding:6px;text-align:center;font-size:.85rem}
 .nr-sl-suncard b,.nr-sl-moonbox>span{font-weight:650}
 .nr-sl-suncard small,.nr-sl-moonbox small{max-width:100%;font-size:.73rem;line-height:1.25;color:#c9d5ed}
+.sr-sun-track{position:relative;width:62px;height:65px}
+.sr-sun-track [data-sun-symbol]{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform}
 .nr-sl-sun-height{display:block;width:62px;height:65px;overflow:visible;contain:layout size;transform:translateZ(0)}
 .nr-sl-sun-height path{stroke:#99b0d2;stroke-dasharray:3 2}
 .nr-sl-sun-halo{fill:#ffb640;opacity:.3}.nr-sl-sun-dot{fill:#ffda7c;stroke:#fff1bd}
