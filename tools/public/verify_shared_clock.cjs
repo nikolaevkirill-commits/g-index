@@ -150,6 +150,9 @@ const server=http.createServer(async(req,res)=>{
    assert(!(await today.locator('[data-time-alt]').textContent()).includes(mode),'the picture must not duplicate the selected mode label');
    assert.notEqual(moving,start.toISOString());
    // A transient ephemeris failure must not hide the marker for the rest of playback.
+   // Isolate recovery from the time already consumed by the preceding playback.
+   await input(today,0);
+   assert.equal(await play.isEnabled(),true);
    await play.focus();
    const recovered=await play.evaluate(button=>new Promise((resolve,reject)=>{
     const original=Astronomy.Equator, marker=document.querySelector('[data-time-sun]');
