@@ -112,8 +112,9 @@ function sun(at,loc){
  return Astronomy.Horizon(time,obs,eq.ra,eq.dec,'normal').altitude;
 }
 function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
-function notify(playbackStop=false){
+function notify(playbackStop=false,resuming=false){
  const state=snapshot();
+ if(resuming===true)state.resuming=true;
  if(playbackStop===true)state.playbackStop=true;
  if(state.mode!=='playing'&&!state.playbackStop)previewCache=null;
  if(today?.closest('.nr-route.active'))renderToday(state);
@@ -168,7 +169,7 @@ function toggle(){
   }
   if(playing)frame=requestAnimationFrame(step);
  }
- notify();frame=requestAnimationFrame(step);
+ notify(false,s.mode==='selected');frame=requestAnimationFrame(step);
 }
 function text(el,value){
  if(el.textContent===value)return;
@@ -183,12 +184,26 @@ function controls(host){
  const el=document.createElement('div');
  el.className='sr-time-controls';
  el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
+ // The small preview and the full slider are often several screens apart.
+ // Keep every seek, focus and stop exact, including a stop outside the viewport.
+ let visible=true;
+ const refresh=()=>update(snapshot());
+ const watcher=window.IntersectionObserver&&new IntersectionObserver(entries=>{
+  if(!el.isConnected){watcher.disconnect();return;}
+  const was=visible;
+  visible=entries[entries.length-1].isIntersecting;
+  if(!was&&visible&&playing)refresh();
+ },{rootMargin:'48px'});
+ watcher?.observe(el);
+ el.addEventListener('focusin',()=>{if(!visible&&playing)refresh();});
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
  let key='',layerRelease=0;
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
- return s=>{
+ return update;
+ function update(s){
+  if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
   stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
   range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
@@ -446,7 +461,7 @@ function renderToday(s){
   renderFirstSun(s,alt>=0);
   writeAttribute(panel,'data-clock-mode',s.mode);
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
-  text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
+  if(stageVisible||s.mode!=='playing')text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
  }catch{
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
@@ -456,6 +471,11 @@ function renderToday(s){
   renderFirstSun(s,null);
   return;
  }
+ if(s.mode==='playing'&&renderToday.readyClock===key&&renderToday.owner===panel){
+  updateControls(s);
+  return;
+ }
+ renderToday.readyClock=s.mode==='playing'?key:null;renderToday.owner=panel;
  svg.querySelector('[data-time-sun]').style.visibility='';
  text(panel.querySelector('h2'),t('title'));
  // FP569f (R-08): a saved place without a name is «Ваше місце», not an IANA identifier; the zone stays in the controls line.

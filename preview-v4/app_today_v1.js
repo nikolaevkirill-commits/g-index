@@ -43,6 +43,7 @@ function background(job){
       const g=canvas.getContext('2d');
       g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
       canvas.hidden=false;
+      if(current.stopped)canvas.dispatchEvent(new CustomEvent('sr:sky-painted',{bubbles:true,detail:{at:current.payload.snap.at}}));
       // Continue night-time twinkling after the exact terminal bitmap is displayed.
       if(current.stopped&&data.animate&&!queued){
        const advance=t=>{
@@ -238,6 +239,10 @@ function watch(){
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
  const refresh=event=>{
   // Worker messages can arrive before the next rAF. Invalidate synchronously.
+  if(event?.detail?.resuming){
+   // Already painted for this exact selected instant. Discard queued older bitmaps.
+   stopPainting();cancelAnimationFrame(HERO_SKY.raf);return;
+  }
   stopAt=event?.detail?.playbackStop?event.detail.at:null;
   if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing')stopPainting();
   syncHeroSkySoon(root);

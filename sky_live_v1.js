@@ -475,27 +475,35 @@ function markSkyReady(ready){
  const classes=document.body.classList;
  if(classes.contains('sr-live-sky-ready')!==ready)classes.toggle('sr-live-sky-ready',ready);
 }
+let clockContext;
 function render(state){
  if(!active()||!window.SRSkyTime)return;
  if(!mount()){clearTimeout(retry);retry=setTimeout(render,250);return;}
  const s=state?.detail?.at!==undefined?state.detail:SRSkyTime.snapshot();
  let c;try{c=frameFor(s);}catch(e){if(host.dataset.state!=='error')host.dataset.state='error';markSkyReady(false);return;}
+ const context=[lang(),s.zone,observerKey(c.loc),c.loc?.example,c.loc&&SRSkyTime.cityLabel(c.loc)].join('|');
+ const moving=s.mode==='playing'&&clockContext===context&&host.dataset.state==='ready'&&host.querySelector('.nr-sl-top')&&host.dataset.clockMode!=='now';
+ const same=moving&&s.resuming&&last&&+last.time===s.at;
+ clockContext=context;
  last=c;
  if(host.dataset.state!=='ready')host.dataset.state='ready';
  markSkyReady(true);
  const instant=c.time.toISOString();
  if(host.dataset.time!==instant)host.dataset.time=instant;
  if(host.dataset.clockMode!==s.mode)host.dataset.clockMode=s.mode;
+ updateControls(s);
+ if(same)return;
+ if(!moving){
  const heading=s.mode==='now'?tr('Небо зараз'):['Небо у вибраний час','Sky at the selected time','Cielo a la hora elegida','Ciel à l’heure choisie'][li()];
  writeText(host.querySelector('h2'),c.loc?.example?['Небо над Києвом','Sky above Kyiv','Cielo sobre Kyiv','Ciel au-dessus de Kyiv'][li()]:heading);
  const placeLabel=host.querySelector('[data-sky-place-label]');
  const city=c.loc?.example?['Київ · типове місце','Kyiv · default location','Kyiv · lugar predeterminado','Kyiv · lieu par défaut'][li()]
   :SRSkyTime.cityLabel(c.loc)||['Ваше місце','Your location','Tu ubicación','Votre emplacement'][li()];
  if(placeLabel.textContent!==city)placeLabel.textContent=city;
- const light=SRSkyTime.light(c.hz.Sun?.altitude??-18).toFixed(3);
- updateControls(s);
  writeText(host.querySelector('[data-live-place]'),['Місце','Place','Lugar','Lieu'][li()]);
- const zone=s.zone,pct=Math.round(c.fraction*100),t=SRSkyTime.timeText(s.at,zone);
+ }
+ const light=SRSkyTime.light(c.hz.Sun?.altitude??-18).toFixed(3);
+ const zone=s.zone,pct=Math.round(c.fraction*100);
  // FP569k: near a new Moon say when it is (computed), instead of only «<1 %».
  let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
  const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
@@ -513,8 +521,7 @@ function render(state){
   ovation=document.createElement('section');ovation.dataset.localOvation='';ovation.className='nr-sl-aurora';
   ovation.setAttribute('aria-live','polite');content.after(ovation);
  }
- showOvation(s,c);
- writeText(host.querySelector('.nr-sl-sources span'),tr('Джерела'));
+ if(!moving){showOvation(s,c);writeText(host.querySelector('.nr-sl-sources span'),tr('Джерела'));}
  const sig=[lang(),Boolean(c.loc),Boolean(c.loc?.example)].join(':');
  if(content.dataset.sig!==sig){
   const horizonWasOpen=content.querySelector('.nr-sl-positions')?.open;
@@ -562,7 +569,7 @@ function render(state){
  writeText(content.querySelector('.nr-sl-moonbox>small'),c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
  const aurora=content.querySelector('[data-aurora-content]'),forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
- if(footVisible||(s.mode!=='playing'&&!s.playbackStop))writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+t+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
+ if(footVisible||(s.mode!=='playing'&&!s.playbackStop))writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+SRSkyTime.timeText(s.at,zone)+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
  drawMoon(c,s.playbackStop);
 }
 function sync(){
