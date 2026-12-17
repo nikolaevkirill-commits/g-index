@@ -5890,12 +5890,25 @@ function initWowParticles(){
   if(!c||!host) return;const ctx=c.getContext('2d');let parts=[];
   function resize(){const r=host.getBoundingClientRect();c.width=Math.max(200,Math.floor(r.width));c.height=Math.max(160,Math.floor(r.height));
   parts=Array.from({length:30},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+.4,v:Math.random()*.15+.04,a:Math.random()*Math.PI*2}))}
-  let _wowPVisible=false;if(window.IntersectionObserver){new IntersectionObserver(e=>{_wowPVisible=e[0].isIntersecting},{threshold:0}).observe(host)}
+  let _wowPVisible=false;if(window.IntersectionObserver){new IntersectionObserver(e=>{_wowPVisible=e[0].isIntersecting;syncParticles()},{threshold:0}).observe(host)}
   // Keep decorative particles still while the shared sky clock is animating.
-  let timePlaying=false;
-  window.addEventListener('sr:sky-time',e=>{timePlaying=e.detail?.mode==='playing';});
-  function draw(){if(timePlaying || !_wowPVisible || document.hidden){requestAnimationFrame(draw);return}ctx.clearRect(0,0,c.width,c.height);const kp=window._lastKpForWow||2;const spd=0.5+kp*0.2;for(const p of parts){p.x+=Math.cos(p.a)*p.v*spd;p.y+=Math.sin(p.a)*p.v*spd;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;const br=kp>=5?'rgba(255,130,130,.3)':'rgba(255,255,255,.2)';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=br;ctx.fill()}requestAnimationFrame(draw)}
-  resize();draw();window.addEventListener('resize',resize);
+  let timePlaying=window.SRSkyTime?.snapshot?.().mode==='playing', pending=0;
+  function syncParticles(){
+    if(timePlaying||!_wowPVisible||document.hidden){
+      if(pending)cancelAnimationFrame(pending);
+      pending=0;
+    }else if(!pending)pending=requestAnimationFrame(draw);
+  }
+  document.addEventListener('visibilitychange',syncParticles);
+  window.addEventListener('sr:sky-time',e=>{
+    const playing=e.detail?.mode==='playing';
+    if(playing!==timePlaying){timePlaying=playing;syncParticles();}
+  });
+  function draw(){
+    pending=0;
+    if(timePlaying||!_wowPVisible||document.hidden)return;
+    ctx.clearRect(0,0,c.width,c.height);const kp=window._lastKpForWow||2;const spd=0.5+kp*0.2;for(const p of parts){p.x+=Math.cos(p.a)*p.v*spd;p.y+=Math.sin(p.a)*p.v*spd;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;const br=kp>=5?'rgba(255,130,130,.3)':'rgba(255,255,255,.2)';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=br;ctx.fill()}pending=requestAnimationFrame(draw)}
+  resize();syncParticles();window.addEventListener('resize',resize);
 }
 
 // ===== v73 PRODUCT LAYER =====
@@ -5936,15 +5949,26 @@ function initHeroField(){
   // v74: IntersectionObserver to pause when offscreen
   // v88.7+ (perf audit): also pause when tab hidden (battery saving on mobile)
   if(window.IntersectionObserver){
-    new IntersectionObserver(entries=>{_heroFieldVisible=entries[0].isIntersecting},{threshold:0.1}).observe(host);
+    new IntersectionObserver(entries=>{_heroFieldVisible=entries[0].isIntersecting;syncParticles()},{threshold:0.1}).observe(host);
   }
   function resize(){const r=host.getBoundingClientRect();c.width=Math.max(300,Math.floor(r.width));c.height=Math.max(100,Math.floor(r.height));
   parts=Array.from({length:22},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.6+.4,vx:Math.random()*.2+.05,vy:(Math.random()-.5)*.06}))}
   // Keep decorative particles still while the shared sky clock is animating.
-  let timePlaying=false;
-  window.addEventListener('sr:sky-time',e=>{timePlaying=e.detail?.mode==='playing';});
+  let timePlaying=window.SRSkyTime?.snapshot?.().mode==='playing', pending=0;
+  function syncParticles(){
+    if(timePlaying||!_heroFieldVisible||document.hidden){
+      if(pending)cancelAnimationFrame(pending);
+      pending=0;
+    }else if(!pending)pending=requestAnimationFrame(draw);
+  }
+  document.addEventListener('visibilitychange',syncParticles);
+  window.addEventListener('sr:sky-time',e=>{
+    const playing=e.detail?.mode==='playing';
+    if(playing!==timePlaying){timePlaying=playing;syncParticles();}
+  });
   function draw(){
-    if(timePlaying || !_heroFieldVisible || document.hidden){requestAnimationFrame(draw);return}
+    pending=0;
+    if(timePlaying||!_heroFieldVisible||document.hidden)return;
     const g=window._heroGprev||0;const kp=window._lastKpForWow||2;
     const col=wowColorByG(g);const spd=g<=-2.5?2.2:g<=-0.5?1.4:1;
     ctx.clearRect(0,0,c.width,c.height);
@@ -5959,9 +5983,9 @@ function initHeroField(){
     const t=performance.now()/1000;const amp=g<=-2.5?12:g<=-0.5?7:4;
     ctx.beginPath();for(let x=0;x<=c.width;x+=6){const y=c.height*.72+Math.sin(x*.013+t*1.5)*amp;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
     ctx.strokeStyle=col+'44';ctx.lineWidth=1.5;ctx.stroke();
-    requestAnimationFrame(draw)
+    pending=requestAnimationFrame(draw)
   }
-  resize();draw();window.addEventListener('resize',resize);
+  resize();syncParticles();window.addEventListener('resize',resize);
 }
 
 

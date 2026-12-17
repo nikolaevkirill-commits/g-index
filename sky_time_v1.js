@@ -162,10 +162,10 @@ function toggle(){
  }
  fill();
  function step(now){
-  if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
   const elapsed=now-started, tick=Math.floor(elapsed/STEP_MS);
   const finished=elapsed*length>=(end-from)*PLAY_MS;
   if(tick>cursor||finished){
+   if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
    cursor=tick;selected=finished?end:atTick(tick);
    if(selected===end)stop();else fill();
    notify(!playing);

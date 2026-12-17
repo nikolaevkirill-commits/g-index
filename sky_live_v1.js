@@ -17,15 +17,7 @@ const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 // Use exactly the same ephemeris for buffered frames and direct selection.
 if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
- self.onmessage=({data:{id,loc,times,initial}})=>{
-  // Deliver the first sample before calculating the rest. For a short
-  // remaining path also return the exact endpoint before intermediate frames.
-  if(initial&&times.length>1){
-   const early=[times.shift()];
-   if(times.length<13)early.push(times.pop());
-   self.postMessage({id,frames:early.map(at=>compute(new Date(at),loc))});
-   if(!times.length)return;
-  }
+ self.onmessage=({data:{id,loc,times}})=>{
   const frames=times.map(at=>compute(new Date(at),loc));
   self.postMessage({id,frames});
  };
@@ -52,7 +44,7 @@ function warmSky(){
 function prepare(loc,times,reset){
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
  if(!ephemeris||bufferPlace!==observerKey(loc))return;
- try{ephemeris.postMessage({id,loc,times,initial:reset});}catch{clearFrames();}
+ try{ephemeris.postMessage({id,loc,times});}catch{clearFrames();}
 }
 function frameFor(s){
  const saved=bufferPlace===observerKey(s.loc)&&frames.get(s.at);
