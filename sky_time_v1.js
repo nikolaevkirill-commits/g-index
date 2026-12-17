@@ -190,46 +190,31 @@ function isolateClock(){
  if(document.getElementById('sr-clock-layers'))return;
  const style=document.createElement('style');style.id='sr-clock-layers';
  style.textContent=`
- time[data-sr-digits]{display:inline-flex;vertical-align:bottom;line-height:1.45;
-  white-space:nowrap;font-variant-numeric:tabular-nums;contain:layout paint}
- time[data-sr-digits]>i{display:block;flex:none;font:inherit;line-height:inherit;height:1.45em;width:1ch;overflow:hidden}
- time[data-sr-digits]>i::before{display:block;content:'0\\A 1\\A 2\\A 3\\A 4\\A 5\\A 6\\A 7\\A 8\\A 9';white-space:pre;
-  line-height:1.45;transform:translateY(var(--sr-shift));will-change:transform}
- time[data-sr-digits]>i:nth-of-type(3){width:auto}
- time[data-sr-digits]>i:nth-of-type(3)::before{content:':';transform:none;will-change:auto}
- .sr-time-controls input[type=range]{contain:strict}
+ .sr-time-controls time,.sr-time-stage time,.sr-p0-sky-preview time{
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+ .sr-time-controls label{position:relative}
+ .sr-time-controls label .sr-time-track{display:none}
+ @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
+  .sr-time-controls[data-mode=playing] input:not(:focus):not(:active){opacity:0;content-visibility:hidden}
+  .sr-time-controls[data-mode=playing] input:not(:focus):not(:active)+.sr-time-track{
+   display:block;position:absolute;bottom:11px;left:7px;right:7px;height:4px;
+   background:#70819a;border-radius:4px;pointer-events:none}
+  .sr-time-track i,.sr-time-track b{position:absolute;inset:0;will-change:transform}
+  .sr-time-track i{background:#f3c879;transform-origin:left}
+  .sr-time-track b::after{content:'';position:absolute;left:-7px;top:-5px;
+   width:14px;height:14px;border-radius:50%;background:#f3c879}
+ }
  .sr-time-stage>svg,.sr-p0-sky-preview>svg{
   contain:layout size;transform:translateZ(0)}
- .sr-time-controls input[type=range]:focus-visible{outline-offset:-2px}
  .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
  `;
  document.head.append(style);
-}
-// Move glyphs inside a fixed window. Keep the original machine-readable instant,
-// accessible label and exact text in sync, including the repeated hour in autumn.
-const digits=new WeakMap();
-function drawClock(el,value){
- let d=digits.get(el);
- if(!/^\d\d:\d\d$/.test(value)||!document.getElementById('sr-clock-layers')){
-  if(d){el.removeAttribute('data-sr-digits');el.removeAttribute('aria-label');digits.delete(el);el.replaceChildren();}
-  text(el,value);return;
- }
- if(!d||d.raw.parentNode!==el){
-  const raw=document.createElement('span');raw.hidden=true;
-  const cells=Array.from(value,()=>{const cell=document.createElement('i');cell.setAttribute('aria-hidden','true');return cell;});
-  el.dataset.srDigits='';el.replaceChildren(raw,...cells);
-  d={cells,raw,last:''};digits.set(el,d);
- }
- if(d.last===value)return;
- for(const i of [0,1,3,4])if(value[i]!==d.last[i])
-  d.cells[i].style.setProperty('--sr-shift',(-10*Number(value[i]))+'%');
- d.last=value;text(d.raw,value);el.setAttribute('aria-label',value);
 }
 function controls(host){
  isolateClock();
  const el=document.createElement('div');
  el.className='sr-time-controls';
- el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
+ el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"><span class="sr-time-track" aria-hidden="true"><i></i><b></b></span></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
  // The small preview and the full slider are often several screens apart.
  // Keep every seek, focus and stop exact, including a stop outside the viewport.
  let visible=true;
@@ -245,14 +230,21 @@ function controls(host){
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
  let key='',layerRelease=0;
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
+ const track=range.nextElementSibling;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
  return update;
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
-  stamp.dateTime=new Date(s.at).toISOString();drawClock(stamp,time);
-  range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+  stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
+  const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+  range.value=value;
+  // The native control remains authoritative even when its track is composited.
+  if(s.mode==='playing'){
+   track.firstElementChild.style.transform='scaleX('+value/1000+')';
+   track.lastElementChild.style.transform='translateX('+value/10+'%)';
+  }
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
@@ -392,7 +384,7 @@ function renderFirstSky(s,orbit,x,y){
   }else{
    circle.style.transform='';circle.setAttribute('cx',x);circle.setAttribute('cy',y);
   }
-  button.dataset.at=iso;time.dateTime=iso;drawClock(time,label);
+  button.dataset.at=iso;time.dateTime=iso;text(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
  }
@@ -432,7 +424,7 @@ function renderFirstSky(s,orbit,x,y){
  writeAttribute(firstSky,'aria-label',t('lens'));
  if(button.disabled!==!event)button.disabled=!event;
  if(!event){
-  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');drawClock(time,'');
+  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');text(time,'');
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
  if(s.mode==='playing'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
@@ -443,7 +435,7 @@ function renderFirstSky(s,orbit,x,y){
  const eventTime=newDay?new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',month:'short',day:'numeric'}).format(moment):timeText(event.at,s.zone);
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
- drawClock(time,eventTime);
+ text(time,eventTime);
  text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
@@ -525,7 +517,7 @@ function renderToday(s){
     clock=document.createElement('time');
     caption.replaceChildren(clock,document.createTextNode(''));
    }
-   drawClock(clock,timeText(s.at,s.zone));
+   text(clock,timeText(s.at,s.zone));
    const suffix=' · '+t(alt>=0?'sun':'below');
    if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
   }
