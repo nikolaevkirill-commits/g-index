@@ -84,6 +84,13 @@ const server=http.createServer(async(req,res)=>{
    const canvas=sky.locator('canvas.nr-sl-moon-gl');
    await canvas.waitFor();
    await canvas.evaluate(el=>window.__clockCanvas=el);
+   assert(await sky.evaluate(el=>{
+    const axis=el.querySelector('.nr-sl-sun-height'),symbol=el.querySelector('[data-sun-symbol]');
+    const alt=NRSkyLive.snapshot().hz.Sun.altitude;
+    const expected=new DOMPoint(45,48-alt*.39).matrixTransform(axis.getScreenCTM());
+    const center=new DOMPoint(45,0).matrixTransform(symbol.getScreenCTM());
+    return axis.getBoundingClientRect().width>0&&Math.hypot(center.x-expected.x,center.y-expected.y)<.5;
+   }),'Sun marker is at the computed altitude');
    const stamp=()=>sky.evaluate(el=>{
     const s=NRSkyLive.snapshot(), c=el.querySelector('canvas'), g=[...el.querySelectorAll('.nr-sl-body')];
     const sun=el.querySelector('.nr-sl-suncard'),map=el.querySelector('.nr-sl-sky'),guide=el.querySelector('.nr-sl-summary');
@@ -210,6 +217,11 @@ const server=http.createServer(async(req,res)=>{
    await p.emulateMedia({reducedMotion:'no-preference'});
    await p.waitForFunction(()=>!document.querySelector('[data-sky-clock] [data-time-play]').disabled);
    await input(today,1000);
+   assert(await today.locator('.sr-time-controls time').evaluate(el=>{
+    const state=SRSkyTime.snapshot(),reading=SRSkyTime.timeText(state.at,state.zone);
+    return el.textContent===reading&&el.dateTime===new Date(state.at).toISOString()&&
+      (el.querySelector('canvas')?.getAttribute('aria-label')??el.innerText)===reading;
+   }),'Last clock frame matches the selected instant');
    const endAt=await sun.getAttribute('data-at');
    assert(await play.isDisabled(),'playback stops at the end of the local day');
    await play.evaluate(button=>button.click());

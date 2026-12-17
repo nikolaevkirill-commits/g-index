@@ -178,9 +178,12 @@ function toggle(){
 // During playback, copy only changed glyphs. Keep the exact reading as
 // accessible text and restore ordinary selectable text synchronously on pause.
 const clockFaces=new WeakMap(),forcedClock=matchMedia('(forced-colors: active)');
-function drawClock(el,value){
+function drawClock(el,value,state){
+ // The last sample is a complete frame. Keep its glyph layer until the user
+ // seeks, resumes live time or changes view. A manual pause restores text.
+ const finalFrame=state?.playbackStop&&state.at===state.end-1;
  let face=clockFaces.get(el);
- if(!playing||!/^\d\d:\d\d$/.test(value)||forcedClock.matches){
+ if((!playing&&!finalFrame)||!/^\d\d:\d\d$/.test(value)||forcedClock.matches){
   if(face){clockFaces.delete(el);el.textContent=value;}
   else text(el,value);
   return;
@@ -283,7 +286,7 @@ function controls(host){
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
-  stamp.dateTime=new Date(s.at).toISOString();drawClock(stamp,time);
+  stamp.dateTime=new Date(s.at).toISOString();drawClock(stamp,time,s);
   const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   range.value=value;
   // The native control remains authoritative even when its track is composited.
@@ -442,7 +445,7 @@ function renderFirstSky(s,orbit,x,y){
   // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
   if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
   circle.style.transform=shiftSun(x,y);
-  button.dataset.at=iso;time.dateTime=iso;drawClock(time,label);
+  button.dataset.at=iso;time.dateTime=iso;drawClock(time,label,s);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
  }
@@ -574,7 +577,7 @@ function renderToday(s){
     clock=document.createElement('time');
     caption.replaceChildren(clock,document.createTextNode(''));
    }
-   drawClock(clock,timeText(s.at,s.zone));
+   drawClock(clock,timeText(s.at,s.zone),s);
    const suffix=' · '+t(alt>=0?'sun':'below');
    if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
   }

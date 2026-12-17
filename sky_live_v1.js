@@ -293,7 +293,7 @@ function updateSun(card,c){
  card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=c.time.toISOString();
  const svg=card.querySelector('svg');
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- card.querySelector('[data-sun-symbol]').style.transform='translate3d(0,'+(y*100/96)+'%,0)';
+ card.querySelector('[data-sun-symbol]').style.transform='translate3d(0,'+((y-48)*100/96)+'%,0)';
  writeText(card.querySelector('small'),label);
 }
 function listHtml(c){
