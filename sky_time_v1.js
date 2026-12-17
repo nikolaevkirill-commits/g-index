@@ -914,7 +914,7 @@ function fromPole(colat,bearing,sign){
 function sun(ms){const d=new Date(ms),doy=(ms-Date.UTC(d.getUTCFullYear(),0,1))/864e5,h=d.getUTCHours()+d.getUTCMinutes()/60;
  return {dec:-23.44*Math.cos(2*Math.PI*(doy+10)/365),lon:(12-h)*15};}
 const elev=(lat,lon,s)=>Math.sin(lat*D2R)*Math.sin(s.dec*D2R)+Math.cos(lat*D2R)*Math.cos(s.dec*D2R)*Math.cos((lon-s.lon)*D2R);
-let state={reading:null,error:false,at:0,sel:null},raf=0,shown=null,grown=false,introAt=0,nightCache=null;
+let state={reading:null,error:false,at:0,sel:null},raf=0,shown=null,grown=false,introAt=0,nightCache=null,ovalCache=null;
 function place(){const snap=window.SRSkyTime?.snapshot?.(),l=snap?.loc;const kyiv=T('Київ','Kyiv','Kiev','Kyiv');return l&&Number.isFinite(l.lat)?{lat:l.lat,lon:l.lon,zone:l.zone||'Europe/Kyiv',name:window.SRSkyTime?.placeLabel?.(l)||window.SRSkyTime?.cityLabel?.(l)||l.label||(Math.abs(l.lat-50.45)<.1&&Math.abs(l.lon-30.52)<.1?kyiv:T('Ваше місце','Your place','Su lugar','Votre lieu'))}:{lat:50.45,lon:30.52,zone:'Europe/Kyiv',name:T('Київ','Kyiv','Kiev','Kyiv')};}
 function load(){
  const api=window.NRThreeDayForecast;if(!api?.archivedDayIntervals||Date.now()-state.at<10*60000)return;
@@ -949,13 +949,25 @@ function draw(canvas,kpShown,t,loc,ms){
  if(kpShown!==null){
   const B=boundary(kpShown),kq=Math.max(0,kpShown),width=4+kq*.9,power=.35+kq/9*.65;
   g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();g.globalCompositeOperation='lighter';
-  for(let b=0;b<360;b+=2){
-   const [la,lo]=fromPole(90-B-width/2,b,sign),[x,y]=P(la,lo),night=Math.max(0,Math.min(1,.5-elev(la,lo,s)*2.5));
-   const wave=.55+.45*Math.sin(b*D2R*7-t*1.7)*Math.sin(b*D2R*3+t*.9),a=power*(.25+.75*night)*wave;
-   const [la2,lo2]=fromPole(90-B,b,sign),[x2,y2]=P(la2,lo2),[la3,lo3]=fromPole(90-B-width,b,sign),[x3,y3]=P(la3,lo3);
-   const cg=g.createLinearGradient(x2,y2,x3,y3);cg.addColorStop(0,'rgba(90,255,160,'+a+')');cg.addColorStop(.55,'rgba(120,255,190,'+a*.6+')');cg.addColorStop(1,'rgba(200,90,255,'+a*.35+')');
-   g.strokeStyle=cg;g.lineWidth=Math.max(2,R*.035);g.lineCap='round';g.beginPath();g.moveTo(x2,y2);g.lineTo(x3,y3);g.stroke();
-   if(b%6===0){g.fillStyle='rgba(160,255,200,'+a*.5+')';g.beginPath();g.arc(x,y,Math.max(1.5,R*.012),0,7);g.fill();}
+  // Geometry and solar shading persist until the map or the oval changes.
+  const ovalKey=[key,W,H,dpr,kpShown].join('|');
+  if(ovalCache?.key!==ovalKey||ovalCache.g!==g){
+   const rays=[];
+   for(let b=0;b<360;b+=2){
+    const [la,lo]=fromPole(90-B-width/2,b,sign),[x,y]=P(la,lo),night=Math.max(0,Math.min(1,.5-elev(la,lo,s)*2.5));
+    const [la2,lo2]=fromPole(90-B,b,sign),[x2,y2]=P(la2,lo2),[la3,lo3]=fromPole(90-B-width,b,sign),[x3,y3]=P(la3,lo3);
+    const cg=g.createLinearGradient(x2,y2,x3,y3);
+    cg.addColorStop(0,'rgb(90,255,160)');cg.addColorStop(.55,'rgba(120,255,190,.6)');cg.addColorStop(1,'rgba(200,90,255,.35)');
+    const path=new Path2D();path.moveTo(x2,y2);path.lineTo(x3,y3);
+    rays.push({phase:b*D2R,base:power*(.25+.75*night),path,cg,dot:b%6===0,x,y});
+   }
+   ovalCache={key:ovalKey,g,rays};
+  }
+  g.lineWidth=Math.max(2,R*.035);g.lineCap='round';g.fillStyle='rgba(160,255,200,.5)';
+  for(const ray of ovalCache.rays){
+   g.globalAlpha=ray.base*(.55+.45*Math.sin(ray.phase*7-t*1.7)*Math.sin(ray.phase*3+t*.9));
+   g.strokeStyle=ray.cg;g.stroke(ray.path);
+   if(ray.dot){g.beginPath();g.arc(ray.x,ray.y,Math.max(1.5,R*.012),0,7);g.fill();}
   }
   g.restore();
  }

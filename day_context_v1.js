@@ -8,13 +8,23 @@ const BACKUP='gindex_day_context_backup_v1';
 const tr=s=>{const row=DC_STRINGS.find(r=>r[0]===s);return row?row[({uk:0,en:1,es:2,fr:3})[window.NRLocale?.language]??0]:(window.NRLocale?.text(s)||s);};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;
-const todayKey=()=>window.NRCivilTime?.dayKey?NRCivilTime.dayKey(Date.now()):new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+// Cache formatters only. Never cache the selected day or a source snapshot.
+const formats=new Map();
+function formatter(locale,options){
+ const key=JSON.stringify([locale,options]);
+ if(!formats.has(key)){
+  if(formats.size>=32)formats.clear();
+  formats.set(key,new Intl.DateTimeFormat(locale,options));
+ }
+ return formats.get(key);
+}
+const todayKey=()=>window.NRCivilTime?.dayKey?NRCivilTime.dayKey(Date.now()):formatter('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const shift=(ds,n)=>{const d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const loc=()=>window.NRLocale?.locale||'uk-UA';
-const dayLabel=ds=>new Intl.DateTimeFormat(loc(),{timeZone:'UTC',weekday:'short',day:'numeric',month:'long'}).format(new Date(ds+'T12:00:00Z'));
-const stamp=t=>Number.isFinite(Date.parse(t))?new Intl.DateTimeFormat(loc(),{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(t)):'—';
+const dayLabel=ds=>formatter(loc(),{timeZone:'UTC',weekday:'short',day:'numeric',month:'long'}).format(new Date(ds+'T12:00:00Z'));
+const stamp=t=>Number.isFinite(Date.parse(t))?formatter(loc(),{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(t)):'—';
 const sign=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
-const kyivHour=()=>Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+const kyivHour=()=>Number(formatter('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
 function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??fallback;}catch(_){return fallback;}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}}
 const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -43,7 +53,7 @@ function store(key,kind){
 function observedFor(ds){
  const r=store(SHOWN,'shown').value[ds]?.last;
  if(!object(r)||r.origin!=='visible_overview_v2'||r.date!==ds||!scoreOK(r.score)||!Number.isFinite(Date.parse(r.seen_at))||Date.parse(r.seen_at)>Date.now())return null;
- const seenDay=window.NRCivilTime?.dayKey?NRCivilTime.dayKey(Date.parse(r.seen_at)):new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv'}).format(new Date(r.seen_at));
+ const seenDay=window.NRCivilTime?.dayKey?NRCivilTime.dayKey(Date.parse(r.seen_at)):formatter('en-CA',{timeZone:'Europe/Kyiv'}).format(new Date(r.seen_at));
  if(seenDay>ds)return null; // No retrospective feed value masquerades as a prior display.
  return clone(r);
 }
@@ -143,7 +153,7 @@ function provenance(root,ds){
  if(!el){el=document.createElement('p');el.dataset.dayProvenance='';el.dataset.for=key;el.className='nr-dc-prov';el.setAttribute('translate','no');root.after(el);}
  const s=window.NRConsumerOverview?.snapshot?.(ds)||{};
  const who=!s.display?.available?tr('немає'):s.display.authority==='expert_pdf'?tr('експерт')+(s.expert?.source_page?', '+tr('PDF, с.')+' '+s.expert.source_page:''):tr('формула');
- const title=s.expert?.source_pdf?'source_pdf: '+s.expert.source_pdf:'',text=tr('Дані для дати')+': '+dayLabel(ds)+' · '+tr('Оцінка')+': '+who+' · '+tr('Розраховано')+': '+stamp(s.provenance?.generated_at)+' · Kp: '+kpText(s.calculation?.kp_source)+' · '+tr('Київ')+', '+(new Intl.DateTimeFormat('en',{timeZone:'Europe/Kyiv',timeZoneName:'shortOffset'}).formatToParts(Date.parse(ds+'T12:00:00Z')).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')+' (Europe/Kyiv)';
+ const title=s.expert?.source_pdf?'source_pdf: '+s.expert.source_pdf:'',text=tr('Дані для дати')+': '+dayLabel(ds)+' · '+tr('Оцінка')+': '+who+' · '+tr('Розраховано')+': '+stamp(s.provenance?.generated_at)+' · Kp: '+kpText(s.calculation?.kp_source)+' · '+tr('Київ')+', '+(formatter('en',{timeZone:'Europe/Kyiv',timeZoneName:'shortOffset'}).formatToParts(Date.parse(ds+'T12:00:00Z')).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')+' (Europe/Kyiv)';
  if(el.title!==title)el.title=title;if(el.textContent!==text)el.textContent=text;
 }
 function ratingTarget(){
@@ -221,14 +231,21 @@ window.NRDayContext={
  target:()=>{try{return ratingTarget();}catch(_){return null;}}
 };
 let pending=0;
-function schedule(){renderAll();clearTimeout(pending);pending=setTimeout(renderAll,80);} // second pass runs after other layout layers
+function checkVisibility(){
+ if(document.hidden)return;
+ document.querySelectorAll('[data-overview]').forEach(root=>{
+  try{const {ds,sel}=selectedDate(root);if(sel)rememberShown(root,ds);}
+  catch(e){console.warn('day visibility',e);}
+ });
+}
+function schedule(){renderAll();clearTimeout(pending);pending=setTimeout(checkVisibility,80);} // second pass runs after other layout layers
 document.addEventListener('nr:overview-rendered',schedule);
 window.addEventListener('hashchange',schedule);
 window.addEventListener('nr:locale',schedule);
 window.addEventListener('storage',e=>{if([SHOWN,RATED].includes(e.key)||e.key===null)schedule();});
 document.addEventListener('visibilitychange',schedule);
 let scrollPending=0;
-window.addEventListener('scroll',()=>{clearTimeout(scrollPending);scrollPending=setTimeout(schedule,150);},{passive:true});
+window.addEventListener('scroll',()=>{clearTimeout(scrollPending);scrollPending=setTimeout(checkVisibility,150);},{passive:true});
 document.addEventListener('change',e=>{if(e.target?.matches?.('[data-overview] select'))setTimeout(schedule,0);});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',renderAll);else renderAll();
 })();
