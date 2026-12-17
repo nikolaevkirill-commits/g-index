@@ -151,7 +151,7 @@ const server=http.createServer(async(req,res)=>{
      const stamp=button.closest('.sr-time-controls').querySelector('time');
      const expected=SRSkyTime.timeText(event.detail.at,event.detail.zone);
      const face=stamp.querySelector('canvas');
-     const readable=stamp.textContent===expected&&(face?stamp.getAttribute('aria-label')===expected:stamp.innerText===expected);
+     const readable=stamp.textContent===expected&&(face?face.getAttribute('aria-label')===expected:stamp.innerText===expected);
      clearTimeout(deadline);button.click();
      if(!readable||stamp.firstChild?.nodeType!==Node.TEXT_NODE||stamp.innerText!==expected){
       reject(Error('Clock reading changed during playback or pause'));return;

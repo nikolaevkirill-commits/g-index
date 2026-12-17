@@ -181,7 +181,7 @@ const clockFaces=new WeakMap(),forcedClock=matchMedia('(forced-colors: active)')
 function drawClock(el,value){
  let face=clockFaces.get(el);
  if(!playing||!/^\d\d:\d\d$/.test(value)||forcedClock.matches){
-  if(face){clockFaces.delete(el);el.removeAttribute('aria-label');el.textContent=value;}
+  if(face){clockFaces.delete(el);el.textContent=value;}
   else text(el,value);
   return;
  }
@@ -195,7 +195,7 @@ function drawClock(el,value){
   const width=step*5/scale,height=Math.ceil(parseFloat(css.lineHeight)||size*1.2);
   canvas.width=5*step;canvas.height=Math.ceil(height*scale);
   canvas.style.cssText='width:'+width/size+'em;height:'+height/size+'em;vertical-align:middle;pointer-events:none';
-  canvas.setAttribute('aria-hidden','true');
+  canvas.setAttribute('role','img');
   const glyphs=document.createElement('canvas');
   glyphs.width=step*11;glyphs.height=canvas.height;
   const g=glyphs.getContext('2d');g.scale(scale,scale);g.font=font;g.fillStyle=css.color;g.textBaseline='middle';g.textAlign='center';
@@ -205,7 +205,7 @@ function drawClock(el,value){
  }
  if(face.last===value)return;
  const {canvas,ctx,glyphs,step}=face;
- canvas.firstChild.data=value;el.setAttribute('aria-label',value);
+ canvas.firstChild.data=value;canvas.setAttribute('aria-label',value);
  for(let i=0;i<5;i++)if(face.last?.[i]!==value[i]){
   ctx.clearRect(i*step,0,step,canvas.height);
   ctx.drawImage(glyphs,(i===2?10:Number(value[i]))*step,0,step,canvas.height,i*step,0,step,canvas.height);
