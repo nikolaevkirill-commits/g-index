@@ -193,6 +193,10 @@ function isolateClock(){
  .sr-time-controls time,.sr-time-stage time,.sr-p0-sky-preview time{
   font-variant-numeric:tabular-nums;white-space:nowrap}
  .sr-time-controls label{position:relative}
+ .sr-time-controls [data-time-mode]{padding-block-start:8px}
+ .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
+  display:inline-block;contain:layout;isolation:isolate}
+ .sr-time-controls[data-mode=playing] time{transform:translateZ(0)}
  .sr-time-controls label .sr-time-track{display:none}
  @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
   .sr-time-controls[data-mode=playing] input:not(:focus):not(:active){opacity:0;content-visibility:hidden}

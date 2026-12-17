@@ -49,7 +49,17 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(await p.evaluate(()=>Boolean(window.NRMoonGL)),false);
    const input=(host,value)=>host.locator('.sr-time-controls input').evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}));},value);
    await input(today,475);
-   const reference=await sun.evaluate(el=>({at:el.dataset.at,alt:+el.dataset.alt,transform:el.style.transform}));
+   const reference=await sun.evaluate(el=>{
+    const orbit=el.closest('.sr-orbit-box').querySelector('svg');
+    const state=SRSkyTime.snapshot(),alt=+el.dataset.alt;
+    const expected=new DOMPoint(18+354*(state.at-state.start)/(state.end-state.start),51-.48*alt).matrixTransform(orbit.getScreenCTM());
+    const actual=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());
+    return {at:el.dataset.at,alt,transform:el.ownerSVGElement.style.transform,error:Math.hypot(actual.x-expected.x,actual.y-expected.y)};
+   });
+   assert(reference.transform && reference.error<.5,'Solar marker stays on the static orbit');
+   const clock=everyone=>Array.from(everyone.querySelectorAll('.sr-time-controls time')).every(el=>
+    el.firstChild?.nodeType===Node.TEXT_NODE && el.innerText===SRSkyTime.timeText(SRSkyTime.snapshot().at,SRSkyTime.snapshot().zone));
+   assert(await today.evaluate(clock),'Current time is readable text');
    assert(reference.alt>0);
    assert.equal(await summary.getAttribute('data-state'),'above');
    assert.match(await summary.innerText(),/Сонце над горизонтом.*Київ/);
