@@ -57,7 +57,7 @@ const server=http.createServer(async(req,res)=>{
     return {at:el.dataset.at,alt,transform:el.ownerSVGElement.style.transform,error:Math.hypot(actual.x-expected.x,actual.y-expected.y)};
    });
    assert(reference.transform && reference.error<.5,'Solar marker stays on the static orbit');
-   const clock=everyone=>Array.from(everyone.querySelectorAll('.sr-time-controls time')).every(el=>
+   const clock=host=>!!host.querySelector('.sr-time-controls time') && Array.from(host.querySelectorAll('.sr-time-controls time')).every(el=>
     el.firstChild?.nodeType===Node.TEXT_NODE && el.innerText===SRSkyTime.timeText(SRSkyTime.snapshot().at,SRSkyTime.snapshot().zone));
    assert(await today.evaluate(clock),'Current time is readable text');
    assert(reference.alt>0);
@@ -136,14 +136,19 @@ const server=http.createServer(async(req,res)=>{
    await today.locator('[data-time-now]').click();
    assert.equal(await sun.getAttribute('data-at'),start.toISOString());
    const play=today.locator('[data-time-play]');
-   const playback=await play.evaluate(button=>new Promise(resolve=>{
+   const playback=await play.evaluate(button=>new Promise((resolve,reject)=>{
+    const deadline=setTimeout(()=>{
+     window.removeEventListener('sr:sky-time',sample);
+     const s=SRSkyTime.snapshot();
+     reject(Error('Playback stalled '+JSON.stringify({page:location.pathname,width:innerWidth,first,at:s.at,mode:s.mode,allowed:s.allowed,disabled:button.disabled,visible:document.visibilityState,connected:button.isConnected})));
+    },8000);
     let first=null;
     function sample(event){
      if(event.detail.mode!=='playing')return;
      if(first===null){first=event.detail.at;return;}
      if(event.detail.at<=first)return;
      window.removeEventListener('sr:sky-time',sample);
-     button.click();
+     clearTimeout(deadline);button.click();
      resolve({first,moving:event.detail.at,mode:window.SRSkyTime.snapshot().mode});
     }
     window.addEventListener('sr:sky-time',sample);button.click();
