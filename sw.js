@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'dayguard-20261217';
+const CACHE_VERSION = 'clock-20261217';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -97,9 +97,9 @@ const SHELL_ASSETS = [
   './civil_time_v1.js?v=fp569f-global',
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=dayguard-20261217',
-  './sky_time_v1.js?v=oval-20261217',
-  './sky_live_loader_v1.js?v=focus-20261217',
-  './sky_live_v1.js?v=focus-20261217',
+  './sky_time_v1.js?v=clock-20261217',
+  './sky_live_loader_v1.js?v=clock-20261217',
+  './sky_live_v1.js?v=clock-20261217',
   './sky_ovation_v1.js?v=1',
   './moon_gl_v1.js?v=focus-20261217',
   './sky_evening_v1.js?v=sky-playback-20261214',
@@ -118,7 +118,7 @@ const SHELL_ASSETS = [
   './personal_dayline_model.js?v=fp572-natal',
   './personal_dayline_activity.js',
   './personal_dayline_factors.js',
-  './personal_dayline_scene.js?v=route-paint-20261215',
+  './personal_dayline_scene.js?v=clock-20261217',
   './personal_dayline_election.js',
   './personal_dayline_snapshot.js',
   './personal_dayline_ui.js',

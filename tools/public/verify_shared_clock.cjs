@@ -77,7 +77,10 @@ const server=http.createServer(async(req,res)=>{
    const stamp=()=>sky.evaluate(el=>{
     const s=NRSkyLive.snapshot(), c=el.querySelector('canvas'), g=[...el.querySelectorAll('.nr-sl-body')];
     const sun=el.querySelector('.nr-sl-suncard'),map=el.querySelector('.nr-sl-sky'),guide=el.querySelector('.nr-sl-summary');
-    return {at:s.time.toISOString(),phase:s.phaseAngle,limb:s.limb,canvasPhase:+c.dataset.phaseAngle,canvasLimb:+c.dataset.limb,
+    const symbol=sun.querySelector('.nr-sl-sun-dot');
+    const local=symbol.ownerSVGElement.getScreenCTM().inverse().multiply(symbol.getScreenCTM());
+    const point=new DOMPoint(symbol.cx.baseVal.value,symbol.cy.baseVal.value).matrixTransform(local);
+    return {sunX:point.x,sunY:point.y,at:s.time.toISOString(),phase:s.phaseAngle,limb:s.limb,canvasPhase:+c.dataset.phaseAngle,canvasLimb:+c.dataset.limb,
      frameTimes:[el.dataset.time,sun.dataset.at,c.dataset.at,map.dataset.at,el.querySelector('.sr-time-controls time').dateTime],
      sunAlt:+sun.dataset.sunAlt,sunMapAlt:+map.querySelector('[data-body=Sun]').dataset.alt,
      guideFirst:guide.nextElementSibling?.classList.contains('sr-time-controls'),
@@ -93,6 +96,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(r.values.length,7);
     assert.ok(r.frameTimes.every(t=>t===r.at),'Sun, Moon, map and visible clock use the same instant');
     assert.equal(r.sunAlt,r.sunMapAlt);
+    assert.ok(Math.abs(r.sunX-45)<.01 && Math.abs(r.sunY-(48-.39*r.sunAlt))<.01,
+     'The rendered Sun stays at the computed altitude in SVG coordinates');
     assert.ok(r.guideFirst);
     assert.deepEqual(r.listed,r.expected);
    }

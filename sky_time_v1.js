@@ -95,15 +95,19 @@ function snapshot(){
  const loc=place(true), zone=loc.zone, at=selected??Date.now();
  return {...localDay(at,zone),at,loc,mode:playing?'playing':selected===null?'now':'selected',allowed:allowed()};
 }
+// The same instant appears in the slider, chart and first-screen preview.
+let lastClockAt,lastClockLabel;
 function timeText(at,zone){
  const locale=window.NRLocale?.locale||'uk-UA',key=locale+'|'+zone;
  if(formatterKey!==key){
   formatter=new Intl.DateTimeFormat(locale,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   dateFormatter=new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'short'});
   offsetFormatter=new Intl.DateTimeFormat(locale,{timeZone:zone,timeZoneName:'shortOffset'});
-  formatterKey=key;
+  formatterKey=key;lastClockAt=undefined;
  }
- return formatter.format(at);
+ if(typeof at!=='number')return formatter.format(at);
+ if(at!==lastClockAt){lastClockLabel=formatter.format(at);lastClockAt=at;}
+ return lastClockLabel;
 }
 function sun(at,loc){
  const obs=new Astronomy.Observer(loc.lat,loc.lon,loc.elevation||0);
@@ -219,12 +223,14 @@ function controls(host){
   {
    cancelAnimationFrame(layerRelease);
    const glow=host.querySelector('.sr-time-glow'),shade=host.querySelector('.sr-time-shade,.nr-sl-light');
+   if(s.mode==='playing')el.style.willChange='transform';
    if(s.mode==='playing'&&glow)glow.style.willChange='transform,opacity';
    if(s.mode==='playing'&&shade)shade.style.willChange='opacity';
    if(s.mode!=='playing'){
     let left=3;
     const release=()=>{
      if(--left){layerRelease=requestAnimationFrame(release);return;}
+     el.style.willChange='';
      if(glow)glow.style.willChange='';
      if(shade)shade.style.willChange='';
     };
@@ -266,7 +272,15 @@ function followSolarPath(marker,s){
  sunMotion=marker.animate(frames,{duration:PLAY_MS*remaining/(s.end-s.start-1),easing:'linear',fill:'both'});
 }
 const X=f=>18+354*f, Y=h=>51-.48*h;
+let headerVisible=true;
+const headerObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ const entry=entries.at(-1);
+ if(!entry||entry.target!==firstSun)return;
+ headerVisible=entry.isIntersecting;
+ if(headerVisible&&playing&&today?.closest('.nr-route.active'))renderToday(snapshot());
+},{rootMargin:'64px'}):null;
 function renderFirstSun(s,above){
+ if(s.mode==='playing'&&!headerVisible&&firstSun?.isConnected&&!firstSun.hidden)return;
  const subtitle=document.getElementById('headerSub');
  if(!subtitle)return;
  if(!firstSun?.isConnected){
@@ -276,6 +290,7 @@ function renderFirstSun(s,above){
   firstSun.setAttribute('translate','no');
   firstSun.style.cssText='max-width:min(22rem,calc(100vw - 115px));margin-top:3px;font-size:.75rem;line-height:1.35;color:var(--nr-text,#eef3fb);overflow-wrap:anywhere';
   subtitle.after(firstSun);
+  headerVisible=true;headerObserver?.disconnect();headerObserver?.observe(firstSun);
  }
  const loc=s.loc, label=placeLabel(loc);
  const status=above===null?t('unavailable'):t(above?'sun':'below');
@@ -472,7 +487,8 @@ function renderToday(s){
   renderFirstSun(s,null);
   return;
  }
- if(s.mode==='playing'&&renderToday.readyClock===key&&renderToday.owner===panel){
+ if((s.mode==='playing'||s.playbackStop)&&renderToday.readyClock===key&&renderToday.owner===panel){
+  if(s.playbackStop)renderToday.readyClock=null;
   updateControls(s);
   return;
  }

@@ -274,8 +274,8 @@ function horizonSummary(c,summary){
 }
 function sunCard(){
  return '<div class="nr-sl-suncard"><b>'+esc(name('Sun'))+'</b><svg class="nr-sl-sun-height" viewBox="0 0 90 96" role="img">'+
-  '<path d="M7 48h76"/><circle class="nr-sl-sun-halo" cx="45" r="16"/>'+
-  '<circle class="nr-sl-sun-dot" cx="45" r="7"/></svg><small></small></div>';
+  '<path d="M7 48h76"/><g data-sun-symbol><circle class="nr-sl-sun-halo" cx="45" r="16"/>'+
+  '<circle class="nr-sl-sun-dot" cx="45" r="7"/></g></svg><small></small></div>';
 }
 function writeText(el,value){
  if(el.textContent===value)return;
@@ -288,7 +288,7 @@ function updateSun(card,c){
  card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=c.time.toISOString();
  const svg=card.querySelector('svg');
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- for(const circle of svg.querySelectorAll('circle'))circle.setAttribute('cy',y);
+ svg.querySelector('[data-sun-symbol]').style.transform='translateY('+y+'px)';
  writeText(card.querySelector('small'),label);
 }
 function listHtml(c){
@@ -364,6 +364,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl .nr-sl-positions>summary:focus-visible{outline:2px solid #86d9ff;outline-offset:2px}
 .nr-sl-summary{margin:0 0 10px;padding:9px 10px;border:1px solid #526c95;border-radius:14px;background:#172540}
 .nr-sl-summary .nr-sl-chart-note,.nr-sl-summary .nr-sl-none{margin:5px 0 0;color:#e1e9fa;opacity:1;line-height:1.35}
+.nr-sl[data-clock-mode=playing] .nr-sl-summary{will-change:transform}
 .nr-sl-above{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px;margin:5px 0 0;padding:0}
 .nr-sl-above li{min-width:0;padding:3px 5px;background:#101d35;border-radius:6px;line-height:1.25}
 .nr-sl-above strong{display:block;font-size:.86rem}.nr-sl-above span{display:block;color:#cfddf3;font-size:.76rem}
@@ -482,7 +483,9 @@ function render(state){
  const s=state?.detail?.at!==undefined?state.detail:SRSkyTime.snapshot();
  let c;try{c=frameFor(s);}catch(e){if(host.dataset.state!=='error')host.dataset.state='error';markSkyReady(false);return;}
  const context=[lang(),s.zone,observerKey(c.loc),c.loc?.example,c.loc&&SRSkyTime.cityLabel(c.loc)].join('|');
- const moving=s.mode==='playing'&&clockContext===context&&host.dataset.state==='ready'&&host.querySelector('.nr-sl-top')&&host.dataset.clockMode!=='now';
+ // The final selected instant still needs dynamic content but not a second
+ // pass over unchanged navigation, source links and observer settings.
+ const moving=(s.mode==='playing'||(s.playbackStop&&host.dataset.clockMode==='playing'))&&clockContext===context&&host.dataset.state==='ready'&&host.querySelector('.nr-sl-top')&&host.dataset.clockMode!=='now';
  const same=moving&&s.resuming&&last&&+last.time===s.at;
  clockContext=context;
  last=c;
