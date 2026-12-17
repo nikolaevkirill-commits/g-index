@@ -188,7 +188,12 @@ function rating(root,ds){
   }
   el.dataset.justSaved='1';el.innerHTML='<p role="status">'+esc(tr('Збережено'))+'</p>'+exportButton();bindExport(el);
   renderTools();
-  setTimeout(()=>{delete el.dataset.justSaved;},4000);
+  setTimeout(()=>{
+   delete el.dataset.justSaved;
+   if(!el.isConnected||!el.querySelector('[role="status"]'))return;
+   if(el.contains(document.activeElement))el.addEventListener('focusout',()=>setTimeout(renderAll,0),{once:true});
+   else renderAll();
+  },4000);
   };
   if(navigator.locks?.request)await navigator.locks.request('nr-day-rating',save);else save();
  });
@@ -233,10 +238,18 @@ window.NRDayContext={
 let pending=0;
 function checkVisibility(){
  if(document.hidden)return;
- document.querySelectorAll('[data-overview]').forEach(root=>{
-  try{const {ds,sel}=selectedDate(root);if(sel)rememberShown(root,ds);}
-  catch(e){console.warn('day visibility',e);}
- });
+ const today=todayKey();
+ for(const root of document.querySelectorAll('[data-overview]')){
+  try{
+   const {ds,sel}=selectedDate(root),bar=root.querySelector('[data-day-context]');
+   if(!bar||!bar.firstElementChild||bar.dataset.selectedDate!==ds||
+      bar.dataset.state!==(ds===today?'today':'other')||
+      !root.parentElement?.querySelector(':scope > [data-day-provenance][data-for="'+root.dataset.overview+'"]')){
+    renderAll();return;
+   }
+   if(sel)rememberShown(root,ds);
+  }catch(e){console.warn('day visibility',e);}
+ }
 }
 function schedule(){renderAll();clearTimeout(pending);pending=setTimeout(checkVisibility,80);} // second pass runs after other layout layers
 document.addEventListener('nr:overview-rendered',schedule);

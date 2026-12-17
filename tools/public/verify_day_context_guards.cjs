@@ -54,5 +54,16 @@ try{
   assert(!/[А-Яа-яІіЇїЄєҐґ]/.test((await x.p.locator('[data-day-context],[data-day-provenance],[data-day-records-tools]').allTextContents()).join(' ')));
   await x.p.evaluate(()=>{NRLocale.language='fr';NRLocale.locale='fr-FR';window.dispatchEvent(new Event('nr:locale'));});
   assert.match(await x.p.locator('[data-day-provenance]').innerText(),/Données pour la date/);await finish(x,'Local translations survive existing global keys and update on language change');}
+ {const x=await setup(),p=x.p;
+  const bar=p.locator('[data-day-context]');
+  assert.equal(await bar.getAttribute('data-state'),'today');
+  await p.clock.setFixedTime(new Date('2026-11-06T22:00:01Z'));
+  await p.evaluate(()=>window.dispatchEvent(new Event('scroll')));
+  await p.waitForSelector('[data-day-context][data-state="other"]',{timeout:3000});
+  assert.equal(await p.locator('select').inputValue(),'2026-11-06');
+  await p.evaluate(()=>{document.querySelector('[data-day-context]').remove();window.dispatchEvent(new Event('scroll'));});
+  await p.waitForSelector('[data-day-context][data-state="other"]',{timeout:3000});
+  assert.equal(await bar.count(),1);
+  await finish(x,'Scroll reconciles Kyiv midnight and restores a missing date bar without changing selection');}
  console.log(JSON.stringify({status:'PASS',checks:results.length,results}));
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
