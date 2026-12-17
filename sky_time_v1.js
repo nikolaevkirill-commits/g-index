@@ -192,10 +192,11 @@ function isolateClock(){
  style.textContent=`
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage [data-time-alt] > time{
   display:inline-block;flex:none;inline-size:5ch;block-size:1.45em;line-height:1.45;
-  white-space:nowrap;font-variant-numeric:tabular-nums;contain:layout size;transform:translateZ(0)}
- .sr-time-controls input[type=range]{contain:layout size;transform:translateZ(0)}
+  white-space:nowrap;font-variant-numeric:tabular-nums;contain:strict}
+ .sr-time-controls input[type=range]{contain:strict}
  .sr-time-stage>svg,.sr-p0-sky-preview>svg,.nr-sl-suncard>.nr-sl-sun-height{
   contain:layout size;transform:translateZ(0)}
+ .sr-time-controls input[type=range]:focus-visible{outline-offset:-2px}
  .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
  `;
  document.head.append(style);
