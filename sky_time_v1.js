@@ -199,11 +199,12 @@ function isolateClock(){
  .sr-time-controls[data-mode=playing] time{transform:translateZ(0)}
  .sr-time-controls label .sr-time-track{display:none}
  @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
-  .sr-time-controls[data-mode=playing] input:not(:focus):not(:active){opacity:0;content-visibility:hidden}
-  .sr-time-controls[data-mode=playing] input:not(:focus):not(:active)+.sr-time-track{
+  .sr-time-controls input:not(:focus):not(:active){opacity:0;content-visibility:hidden}
+  .sr-time-controls input:not(:focus):not(:active)+.sr-time-track{
    display:block;position:absolute;bottom:11px;left:7px;right:7px;height:4px;
    background:#70819a;border-radius:4px;pointer-events:none}
-  .sr-time-track i,.sr-time-track b{position:absolute;inset:0;will-change:transform}
+  .sr-time-track i,.sr-time-track b{position:absolute;inset:0}
+  .sr-time-controls[data-mode=playing] .sr-time-track :is(i,b){will-change:transform}
   .sr-time-track i{background:#f3c879;transform-origin:left}
   .sr-time-track b::after{content:'';position:absolute;left:-7px;top:-5px;
    width:14px;height:14px;border-radius:50%;background:#f3c879}
@@ -249,7 +250,7 @@ function controls(host){
   const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   range.value=value;
   // The native control remains authoritative even when its track is composited.
-  if(s.mode==='playing'){
+  {
    track.firstElementChild.style.transform='scaleX('+value/1000+')';
    track.lastElementChild.style.transform='translateX('+value/10+'%)';
   }

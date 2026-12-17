@@ -245,6 +245,12 @@ function watch(){
   }
   stopAt=event?.detail?.playbackStop?event.detail.at:null;
   if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing')stopPainting();
+  // Send the selected instant before the browser paints the stop controls.
+  // The worker and the canvas size cache are already warm during playback.
+  if(stopAt!==null&&painter&&!failed&&HERO_SKY.visible&&heroActive(root)){
+   cancelAnimationFrame(heroSkyPending);heroSkyPending=0;
+   try{syncHeroSky(root);return;}catch(_){stopAt=event.detail.at;}
+  }
   syncHeroSkySoon(root);
  };
  routeObserver=new MutationObserver(refresh);
