@@ -190,9 +190,13 @@ function isolateClock(){
  if(document.getElementById('sr-clock-layers'))return;
  const style=document.createElement('style');style.id='sr-clock-layers';
  style.textContent=`
- .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage [data-time-alt] > time{
-  display:inline-block;flex:none;inline-size:5ch;block-size:1.45em;line-height:1.45;
-  white-space:nowrap;font-variant-numeric:tabular-nums;contain:strict}
+ time[data-sr-digits]{display:inline-flex;vertical-align:bottom;line-height:1.45;
+  white-space:nowrap;font-variant-numeric:tabular-nums;contain:layout paint}
+ time[data-sr-digits]>i{display:block;font:inherit;line-height:inherit;height:1.45em;width:1ch;overflow:hidden}
+ time[data-sr-digits]>i::before{display:block;content:'0\\A 1\\A 2\\A 3\\A 4\\A 5\\A 6\\A 7\\A 8\\A 9';white-space:pre;
+  line-height:1.45;transform:translateY(var(--sr-shift));will-change:transform}
+ time[data-sr-digits]>i:nth-of-type(3){width:auto}
+ time[data-sr-digits]>i:nth-of-type(3)::before{content:':';transform:none;will-change:auto}
  .sr-time-controls input[type=range]{contain:strict}
  .sr-time-stage>svg,.sr-p0-sky-preview>svg,.nr-sl-suncard>.nr-sl-sun-height{
   contain:layout size;transform:translateZ(0)}
@@ -200,6 +204,26 @@ function isolateClock(){
  .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
  `;
  document.head.append(style);
+}
+// Move glyphs inside a fixed window. Keep the original machine-readable instant,
+// accessible label and exact text in sync, including the repeated hour in autumn.
+const digits=new WeakMap();
+function drawClock(el,value){
+ let d=digits.get(el);
+ if(!/^\d\d:\d\d$/.test(value)){
+  if(d){el.removeAttribute('data-sr-digits');el.removeAttribute('aria-label');digits.delete(el);el.replaceChildren();}
+  text(el,value);return;
+ }
+ if(!d||d.raw.parentNode!==el){
+  const raw=document.createElement('span');raw.hidden=true;
+  const cells=Array.from(value,()=>{const cell=document.createElement('i');cell.setAttribute('aria-hidden','true');return cell;});
+  el.dataset.srDigits='';el.replaceChildren(raw,...cells);
+  d={cells,raw,last:''};digits.set(el,d);
+ }
+ if(d.last===value)return;
+ for(const i of [0,1,3,4])if(value[i]!==d.last[i])
+  d.cells[i].style.setProperty('--sr-shift',(-10*Number(value[i]))+'%');
+ d.last=value;text(d.raw,value);el.setAttribute('aria-label',value);
 }
 function controls(host){
  isolateClock();
@@ -227,7 +251,7 @@ function controls(host){
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
-  stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
+  stamp.dateTime=new Date(s.at).toISOString();drawClock(stamp,time);
   range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
@@ -368,7 +392,7 @@ function renderFirstSky(s,orbit,x,y){
   }else{
    circle.style.transform='';circle.setAttribute('cx',x);circle.setAttribute('cy',y);
   }
-  button.dataset.at=iso;time.dateTime=iso;text(time,label);
+  button.dataset.at=iso;time.dateTime=iso;drawClock(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
  }
@@ -408,7 +432,7 @@ function renderFirstSky(s,orbit,x,y){
  writeAttribute(firstSky,'aria-label',t('lens'));
  if(button.disabled!==!event)button.disabled=!event;
  if(!event){
-  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');time.textContent='';
+  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');drawClock(time,'');
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
  if(s.mode==='playing'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
@@ -419,7 +443,7 @@ function renderFirstSky(s,orbit,x,y){
  const eventTime=newDay?new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',month:'short',day:'numeric'}).format(moment):timeText(event.at,s.zone);
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
- text(time,eventTime);
+ drawClock(time,eventTime);
  text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
@@ -501,7 +525,7 @@ function renderToday(s){
     clock=document.createElement('time');
     caption.replaceChildren(clock,document.createTextNode(''));
    }
-   text(clock,timeText(s.at,s.zone));
+   drawClock(clock,timeText(s.at,s.zone));
    const suffix=' · '+t(alt>=0?'sun':'below');
    if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
   }
