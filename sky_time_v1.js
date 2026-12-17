@@ -204,7 +204,11 @@ function isolateClock(){
   .sr-time-track b::after{content:'';position:absolute;left:-7px;top:-5px;
    width:14px;height:14px;border-radius:50%;background:#f3c879}
  }
- .sr-time-stage>svg,.sr-p0-sky-preview>svg{
+ .sr-orbit-box{display:block;position:relative;min-width:0}
+ .sr-orbit-layer{display:block;position:absolute;inset:0;pointer-events:none;
+  overflow:clip;overflow-clip-margin:16px;container-type:size}
+ .sr-orbit-layer>svg{width:100%!important;height:100%!important;overflow:visible!important}
+ .sr-orbit-box>svg{
   contain:layout size;transform:translateZ(0)}
  .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
  `;
@@ -290,12 +294,28 @@ function controls(host){
  };
 }
 let updateControls,sunMotion=null,solarPath=[];
+// Both SVGs share the same viewBox and letterboxing. Translate an outer
+// layer in CSS pixels so the path and labels are never part of the motion.
+function separateSun(svg,selector){
+ const box=document.createElement('div'),layer=document.createElement('div');
+ const moving=document.createElementNS(svg.namespaceURI,'svg');
+ box.className='sr-orbit-box';layer.className='sr-orbit-layer';
+ layer.setAttribute('aria-hidden','true');
+ moving.setAttribute('viewBox',svg.getAttribute('viewBox'));
+ svg.before(box);box.append(svg,layer);layer.append(moving);
+ moving.append(svg.querySelector(selector));
+ return moving;
+}
+function shiftSun(x,y){
+ const unit=' * min(100cqw / 390, 100cqh / 106)';
+ return 'translate(calc('+x+unit+'),calc('+y+unit+'))';
+}
 function followSolarPath(marker,s){
  if(s.mode!=='playing'||sunMotion||!marker.animate||!solarPath.length)return;
  const until=s.end-1,remaining=until-s.at;
  if(remaining<=0)return;
  const loc=s.loc;
- const transform=at=>'translate('+X((at-s.start)/(s.end-s.start)).toFixed(2)+'px,'+Y(sun(at,loc)).toFixed(2)+'px)';
+ const transform=at=>shiftSun(X((at-s.start)/(s.end-s.start)).toFixed(2),Y(sun(at,loc)).toFixed(2));
  const frames=[{offset:0,transform:transform(s.at)}];
  for(const sample of solarPath){
   if(sample.at>s.at&&sample.at<until)frames.push({offset:(sample.at-s.at)/remaining,transform:sample.transform});
@@ -379,11 +399,7 @@ function renderFirstSky(s,orbit,x,y){
   const iso=new Date(s.at).toISOString(),label=timeText(s.at,s.zone);
   // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
   if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
-  if(s.mode==='playing'){
-   circle.style.transform='translate('+(x-previewCache.x)+'px,'+(y-previewCache.y)+'px)';
-  }else{
-   circle.style.transform='';circle.setAttribute('cx',x);circle.setAttribute('cy',y);
-  }
+  circle.style.transform=shiftSun(x,y);
   button.dataset.at=iso;time.dateTime=iso;text(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
@@ -418,9 +434,8 @@ function renderFirstSky(s,orbit,x,y){
  const preview=firstSky.querySelector('svg');
  writeAttribute(preview,'aria-label',t('title'));
  writeAttribute(preview.querySelector('path'),'d',orbit);
- preview.querySelector('circle').style.transform='';
- preview.querySelector('circle').setAttribute('cx',x);
- preview.querySelector('circle').setAttribute('cy',y);
+ const moving=preview.querySelector('circle')?separateSun(preview,'circle'):firstSky.querySelector('.sr-orbit-layer svg');
+ moving.style.transform=shiftSun(x,y);
  writeAttribute(firstSky,'aria-label',t('lens'));
  if(button.disabled!==!event)button.disabled=!event;
  if(!event){
@@ -428,7 +443,7 @@ function renderFirstSky(s,orbit,x,y){
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
  if(s.mode==='playing'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
-  previewCache={x,y,circle:preview.querySelector('circle'),parent:firstSky.parentNode,zone:s.zone,panel:today,button,time,orbit,loc:placeLabel(s.loc),lang:language()};
+  previewCache={x,y,circle:moving,parent:firstSky.parentNode,zone:s.zone,panel:today,button,time,orbit,loc:placeLabel(s.loc),lang:language()};
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),now=Date.now();
  const newDay=now>=s.start&&now<s.end?(event.at<s.start||event.at>=s.end):NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(now,s.zone);
@@ -471,7 +486,7 @@ function renderToday(s){
    solarPath=Array.from({length:73},(_,i)=>{
     const f=i/72,at=s.start+(s.end-s.start)*f;
     const x=X(f).toFixed(2),y=Y(sun(at,loc)).toFixed(2);
-    return {at,x,y,transform:'translate('+x+'px,'+y+'px)'};
+    return {at,x,y,transform:shiftSun(x,y)};
    });
    const samples=solarPath.map((sample,i)=>(i?'L':'M')+sample.x+' '+sample.y).join(' ');
    for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.setAttribute('d',samples);
@@ -490,9 +505,9 @@ function renderToday(s){
   try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
   if(stageVisible||s.mode!=='playing'){
    const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
-   const marker=svg.querySelector('[data-time-sun]');
-   if(!sunMotion)marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
-   followSolarPath(marker,s);
+   const marker=panel.querySelector('[data-time-sun]');
+   if(!sunMotion)marker.ownerSVGElement.style.transform=shiftSun(x.toFixed(2),y.toFixed(2));
+   followSolarPath(marker.ownerSVGElement,s);
    if(marker.hasAttribute("data-motion-path")!==!!sunMotion)marker.toggleAttribute("data-motion-path",!!sunMotion);
    marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
    const stage=panel.querySelector('.sr-time-stage');
@@ -525,7 +540,7 @@ function renderToday(s){
   renderToday.readyClock=null;
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
-  svg.querySelector('[data-time-sun]').style.visibility='hidden';
+  panel.querySelector('[data-time-sun]').style.visibility='hidden';
   panel.querySelector('[data-time-alt]').textContent=t('unavailable');
   if(firstSky)firstSky.hidden=true;
   renderFirstSun(s,null);
@@ -537,7 +552,7 @@ function renderToday(s){
   return;
  }
  renderToday.readyClock=s.mode==='playing'?key:null;renderToday.owner=panel;
- svg.querySelector('[data-time-sun]').style.visibility='';
+ panel.querySelector('[data-time-sun]').style.visibility='';
  text(panel.querySelector('h2'),t('title'));
  // FP569f (R-08): a saved place without a name is «Ваше місце», not an IANA identifier; the zone stays in the controls line.
  text(panel.querySelector('[data-time-place]'),placeLabel(loc));
@@ -551,6 +566,7 @@ function mount(){
  today=document.createElement('section');today.className='sr-time-sun';today.dataset.skyClock='';today.dataset.placement='after-hero';
  today.setAttribute('translate','no');today.setAttribute('aria-labelledby','srTimeSunTitle');
  today.innerHTML='<div class="sr-time-stage"><span aria-hidden="true" class="sr-time-shade"></span><span aria-hidden="true" class="sr-time-lighting"><span class="sr-time-glow"></span></span><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
+ separateSun(today.querySelector('svg'),'[data-time-sun]');
  stageVisible=true;stageObserver?.disconnect();stageObserver?.observe(today.querySelector('.sr-time-stage'));
  today.querySelector('[data-time-open]').onclick=e=>{if(!place())exampleChosen=true;const at=e.currentTarget.dataset.at;if(at)selectMoment(at);window.fp434Go('panch',true);};
  updateControls=controls(today);
