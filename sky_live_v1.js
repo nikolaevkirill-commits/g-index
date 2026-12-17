@@ -17,7 +17,15 @@ const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 // Use exactly the same ephemeris for buffered frames and direct selection.
 if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
- self.onmessage=({data:{id,loc,times}})=>{
+ self.onmessage=({data:{id,loc,times,initial}})=>{
+  // Deliver the first sample before calculating the rest. For a short
+  // remaining path also return the exact endpoint before intermediate frames.
+  if(initial&&times.length>1){
+   const early=[times.shift()];
+   if(times.length<13)early.push(times.pop());
+   self.postMessage({id,frames:early.map(at=>compute(new Date(at),loc))});
+   if(!times.length)return;
+  }
   const frames=times.map(at=>compute(new Date(at),loc));
   self.postMessage({id,frames});
  };
@@ -44,7 +52,7 @@ function warmSky(){
 function prepare(loc,times,reset){
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
  if(!ephemeris||bufferPlace!==observerKey(loc))return;
- try{ephemeris.postMessage({id,loc,times});}catch{clearFrames();}
+ try{ephemeris.postMessage({id,loc,times,initial:reset});}catch{clearFrames();}
 }
 function frameFor(s){
  const saved=bufferPlace===observerKey(s.loc)&&frames.get(s.at);
@@ -332,7 +340,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-suncard,.nr-sl .nr-sl-moonbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;border:1px solid #526c95;border-radius:14px;background:#101e36;padding:6px;text-align:center;font-size:.85rem}
 .nr-sl-suncard b,.nr-sl-moonbox>span{font-weight:650}
 .nr-sl-suncard small,.nr-sl-moonbox small{max-width:100%;font-size:.73rem;line-height:1.25;color:#c9d5ed}
-.nr-sl-sun-height{display:block;width:62px;height:65px;overflow:visible}
+.nr-sl-sun-height{display:block;width:62px;height:65px;overflow:visible;contain:layout size;transform:translateZ(0)}
 .nr-sl-sun-height path{stroke:#99b0d2;stroke-dasharray:3 2}
 .nr-sl-sun-halo{fill:#ffb640;opacity:.3}.nr-sl-sun-dot{fill:#ffda7c;stroke:#fff1bd}
 .nr-sl-suncard[data-sun-up=false] .nr-sl-sun-halo{display:none}

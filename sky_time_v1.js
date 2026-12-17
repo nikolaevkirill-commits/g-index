@@ -192,13 +192,13 @@ function isolateClock(){
  style.textContent=`
  time[data-sr-digits]{display:inline-flex;vertical-align:bottom;line-height:1.45;
   white-space:nowrap;font-variant-numeric:tabular-nums;contain:layout paint}
- time[data-sr-digits]>i{display:block;font:inherit;line-height:inherit;height:1.45em;width:1ch;overflow:hidden}
+ time[data-sr-digits]>i{display:block;flex:none;font:inherit;line-height:inherit;height:1.45em;width:1ch;overflow:hidden}
  time[data-sr-digits]>i::before{display:block;content:'0\\A 1\\A 2\\A 3\\A 4\\A 5\\A 6\\A 7\\A 8\\A 9';white-space:pre;
   line-height:1.45;transform:translateY(var(--sr-shift));will-change:transform}
  time[data-sr-digits]>i:nth-of-type(3){width:auto}
  time[data-sr-digits]>i:nth-of-type(3)::before{content:':';transform:none;will-change:auto}
  .sr-time-controls input[type=range]{contain:strict}
- .sr-time-stage>svg,.sr-p0-sky-preview>svg,.nr-sl-suncard>.nr-sl-sun-height{
+ .sr-time-stage>svg,.sr-p0-sky-preview>svg{
   contain:layout size;transform:translateZ(0)}
  .sr-time-controls input[type=range]:focus-visible{outline-offset:-2px}
  .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
@@ -210,7 +210,7 @@ function isolateClock(){
 const digits=new WeakMap();
 function drawClock(el,value){
  let d=digits.get(el);
- if(!/^\d\d:\d\d$/.test(value)){
+ if(!/^\d\d:\d\d$/.test(value)||!document.getElementById('sr-clock-layers')){
   if(d){el.removeAttribute('data-sr-digits');el.removeAttribute('aria-label');digits.delete(el);el.replaceChildren();}
   text(el,value);return;
  }
