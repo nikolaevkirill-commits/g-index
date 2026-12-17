@@ -95,7 +95,9 @@ const server=http.createServer(async(req,res)=>{
     const s=NRSkyLive.snapshot(), c=el.querySelector('canvas'), g=[...el.querySelectorAll('.nr-sl-body')];
     const sun=el.querySelector('.nr-sl-suncard'),map=el.querySelector('.nr-sl-sky'),guide=el.querySelector('.nr-sl-summary');
     const symbol=sun.querySelector('.nr-sl-sun-dot');
-    const local=symbol.ownerSVGElement.getScreenCTM().inverse().multiply(symbol.getScreenCTM());
+    // Map the actual circle into the stationary horizon, not its moving overlay.
+    const axis=sun.querySelector('.nr-sl-sun-height');
+    const local=axis.getScreenCTM().inverse().multiply(symbol.getScreenCTM());
     const point=new DOMPoint(symbol.cx.baseVal.value,symbol.cy.baseVal.value).matrixTransform(local);
     return {sunX:point.x,sunY:point.y,at:s.time.toISOString(),phase:s.phaseAngle,limb:s.limb,canvasPhase:+c.dataset.phaseAngle,canvasLimb:+c.dataset.limb,
      frameTimes:[el.dataset.time,sun.dataset.at,c.dataset.at,map.dataset.at,el.querySelector('.sr-time-controls time').dateTime],
