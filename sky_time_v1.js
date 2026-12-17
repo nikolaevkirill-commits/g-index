@@ -184,7 +184,24 @@ function writeAttribute(el,key,value){
  const next=String(value);
  if(el.getAttribute(key)!==next)el.setAttribute(key,next);
 }
+// Keep frequent text, native thumb and vector updates in independent layout roots.
+// Never constrain the height of wrapping captions or translated button groups.
+function isolateClock(){
+ if(document.getElementById('sr-clock-layers'))return;
+ const style=document.createElement('style');style.id='sr-clock-layers';
+ style.textContent=`
+ .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage [data-time-alt] > time{
+  display:inline-block;flex:none;inline-size:5ch;block-size:1.45em;line-height:1.45;
+  white-space:nowrap;font-variant-numeric:tabular-nums;contain:layout size;transform:translateZ(0)}
+ .sr-time-controls input[type=range]{contain:layout size;transform:translateZ(0)}
+ .sr-time-stage>svg,.sr-p0-sky-preview>svg,.nr-sl-suncard>.nr-sl-sun-height{
+  contain:layout size;transform:translateZ(0)}
+ .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
+ `;
+ document.head.append(style);
+}
 function controls(host){
+ isolateClock();
  const el=document.createElement('div');
  el.className='sr-time-controls';
  el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
@@ -476,7 +493,17 @@ function renderToday(s){
   renderFirstSun(s,alt>=0);
   writeAttribute(panel,'data-clock-mode',s.mode);
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
-  if(stageVisible||s.mode!=='playing')text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
+  if(stageVisible||s.mode!=='playing'){
+   const caption=panel.querySelector('[data-time-alt]');
+   let clock=caption.firstElementChild;
+   if(!clock){
+    clock=document.createElement('time');
+    caption.replaceChildren(clock,document.createTextNode(''));
+   }
+   text(clock,timeText(s.at,s.zone));
+   const suffix=' · '+t(alt>=0?'sun':'below');
+   if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
+  }
  }catch{
   renderToday.readyClock=null;
   chartKey=null;
