@@ -823,6 +823,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 })();
 
+if(typeof window!=="undefined"){
 // the Sun, Mars, Jupiter and Saturn on lanes in the classical (Chaldean) order; each at its sidereal longitude
 // (Swiss Lahiri, SkyRhythmLunar), so the sign on the ring equals the sign used by the panchanga. R marks apparent
 // retrograde motion. The camera is fixed so movement represents the shared sky clock.
@@ -1172,3 +1173,5 @@ window.SRSkyTime.watchPanelClock('[data-kp-pulse]',soon);addEventListener('hashc
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
+
+}
