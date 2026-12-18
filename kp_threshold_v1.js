@@ -5,6 +5,12 @@
 const I=['uk','en','es','fr'],L=()=>{const l=window.NRLocale?.language||'uk';return I.includes(l)?l:'en'},ix=()=>I.indexOf(L());
 const KEY='sr_kp_threshold_v1',SEEN='sr_kp_threshold_seen_v1',LEVELS=[4,5,6,7,8];
 const T={
+ label:['позначка NOAA G1','NOAA label G1','etiqueta G1 de NOAA','mention G1 de la NOAA'],
+ dual:['Два рівні NOAA','Two NOAA levels','Dos niveles NOAA','Deux niveaux NOAA'],
+ hint:['Попередній сигнал — прогноз Kp 4,67 із позначкою G1. Основне попередження — Kp від 5. Показуємо найсильніший сигнал за найближчі 72 години.','Watch for Kp 4.67 marked G1. Alert at Kp 5 or above. The strongest signal within 72 hours is shown.','Aviso previo para Kp 4,67 con G1. Alerta desde Kp 5. Se muestra la señal más intensa en 72 horas.','Vigilance pour Kp 4,67 avec G1. Alerte dès Kp 5. Le signal le plus fort sur 72 heures est affiché.'],
+ watch:['Можливе збурення','Possible disturbance','Posible perturbación','Perturbation possible'],
+ storm:['Прогноз магнітної бурі','Geomagnetic storm forecast','Previsión de tormenta geomagnética','Prévision de tempête géomagnétique'],
+ actual:['Зафіксовано магнітну бурю','Geomagnetic storm observed','Tormenta geomagnética observada','Tempête géomagnétique observée'],
  title:['Мій поріг Kp','My Kp threshold','Mi umbral de Kp','Mon seuil Kp'],
  desc:['Покажемо попередження вгорі «Сьогодні», коли Kp NOAA за спостереженням або 3-денним прогнозом досягне вашого порогу. 27-денний орієнтир не враховується. Попередження видно лише в застосунку на цьому пристрої. На бал не впливає.','We show a warning at the top of Today when NOAA Kp (observed or 3-day forecast) reaches your threshold. The 27-day outlook is not used. No push; the setting stays on this device. Does not affect the score.','Mostraremos un aviso arriba en Hoy cuando el Kp de NOAA (observado o previsto a 3 días) alcance tu umbral. No se usa la perspectiva de 27 días. Sin push; el ajuste queda en este dispositivo. No afecta la puntuación.','Un avertissement s’affiche en haut d’Aujourd’hui lorsque le Kp NOAA (observé ou prévu à 3 jours) atteint votre seuil. La tendance à 27 jours n’est pas utilisée. Sans push ; réglage local. Sans effet sur le score.'],
  off:['Вимкнено','Off','Desactivado','Désactivé'],
@@ -19,7 +25,7 @@ const T={
 const t=k=>T[k][ix()];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=v=>new Intl.NumberFormat(window.NRLocale?.locale||'uk-UA',{maximumFractionDigits:2}).format(v);
-function getPref(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');return v&&LEVELS.includes(v.kp)?v:null}catch{return null}}
+function getPref(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');return v&&(LEVELS.includes(v.kp)||v.kp==='dual')?v:null}catch{return null}}
 function setPref(kp){try{if(getPref()?.kp!==kp)sessionStorage.removeItem(SEEN);if(kp)localStorage.setItem(KEY,JSON.stringify({kp,saved_at:new Date().toISOString()}));else localStorage.removeItem(KEY)}catch{}}
 const hour=3600000,slot=3*hour,freshFor=2*hour;
 const url='https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json';
@@ -36,7 +42,7 @@ function forecastRows(raw,at){
   found.set(start,row);
  }
  return [...found].filter(([start,row])=>!conflicts.has(start)&&row.observed==='predicted'&&Number.isFinite(row.kp)&&row.kp>=0&&row.kp<=9)
-  .map(([start,row])=>({kind:'fc',kp:row.kp,start}));
+  .map(([start,row])=>({kind:'fc',kp:row.kp,start,watch:row.noaa_scale==='G1'&&Math.abs(row.kp-14/3)<0.005}));
 }
 async function loadForecast(){
  const now=Date.now();
@@ -62,12 +68,13 @@ async function loadForecast(){
 }
 function check(threshold,now=Date.now()){
  if(navigator.onLine===false)return [];
+ const dual=threshold==='dual',limit=dual?5:threshold;
  const hits=[];
  const observed=window.currentKpAuthority?.(now);
- if(observed?.provider==='noaa'&&!observed.provisional&&observed.usable&&Number.isFinite(observed.expiresAt)&&observed.expiresAt>=now&&Number.isFinite(observed.kp)&&observed.kp<=9&&observed.kp>=threshold)
+ if(observed?.provider==='noaa'&&!observed.provisional&&observed.usable&&Number.isFinite(observed.expiresAt)&&observed.expiresAt>=now&&Number.isFinite(observed.kp)&&observed.kp<=9&&observed.kp>=limit)
   hits.push({kind:'obs',kp:observed.kp,start:observed.expiresAt-6*hour});
  if(fresh(forecast?.at,now)){
-  for(const hit of forecast.rows)if(hit.start+slot>now&&hit.start<=now+72*hour&&hit.kp>=threshold)hits.push(hit);
+  for(const hit of forecast.rows)if(hit.start+slot>now&&hit.start<=now+72*hour&&(hit.kp>=limit||(dual&&hit.watch)))hits.push(hit);
  }
  return hits.sort((a,b)=>b.kp-a.kp||a.start-b.start);
 }
@@ -78,15 +85,21 @@ function slotText(start){
 }
 function gLevel(kp){return globalThis.NRThreeDayForecast.noaaG(kp)}
 function bannerHtml(pref,hit){const g=gLevel(hit.kp);
- const what=hit.kind==='obs'?t('obs'):t('fc')+' '+slotText(hit.start);
- return `<div class="sr-kpt-alert" role="alert" data-kp-threshold-alert data-kp-hit="${hit.kp}" data-kp-kind="${hit.kind}" data-kp-slot="${new Date(hit.start).toISOString()}"><p><b>${esc(t('hit'))} ${pref.kp}:</b> Kp ${esc(nf(hit.kp))}${g?` (${esc(t('g'))}${g})`:''} — ${esc(what.replace(/\.$/,''))}.</p><button type="button" data-kp-threshold-dismiss>${esc(t('dismiss'))}</button></div>`}
+ const level=pref.kp==='dual'?(hit.kind==='obs'?'actual':hit.watch?'watch':'storm'):null;
+ const title=level?t(level):t('hit')+' '+pref.kp;
+ const what=hit.kind==='obs'?t('obs'):level==='storm'?'NOAA · '+slotText(hit.start):t('fc')+' '+slotText(hit.start);
+ return `<div class="sr-kpt-alert" role="${level==='watch'?'status':'alert'}" data-kp-level="${level||'personal'}" data-kp-threshold-alert data-kp-hit="${hit.kp}" data-kp-kind="${hit.kind}" data-kp-slot="${new Date(hit.start).toISOString()}"><p><b>${esc(title)}:</b> Kp ${esc(nf(hit.kp))}${g?` (${esc(level==='watch'?t('label'):level?'G'+g:t('g')+g)})`:''} — ${esc(what.replace(/\.$/,''))}.</p><button type="button" data-kp-threshold-dismiss>${esc(t('dismiss'))}</button></div>`}
 function settingsHtml(pref){
+ const dual=pref?.kp==='dual';
  const opts=[0,...LEVELS].map(v=>`<option value="${v}"${(pref?.kp||0)===v?' selected':''}>${v?('Kp ≥ '+v+(gLevel(v)?' · '+t('g')+gLevel(v):'')):esc(t('off'))}</option>`).join('');
- return `<section class="nr-card sr-kpt" data-kp-threshold-settings data-lang="${L()}" aria-labelledby="srKptTitle"><h2 id="srKptTitle">${esc(t('title'))}</h2><p>${esc(t('desc'))}</p><select data-kp-threshold-select aria-labelledby="srKptTitle">${opts}</select><small role="status" data-kp-threshold-status></small></section>`}
+ return `<section class="nr-card sr-kpt" data-kp-threshold-settings data-lang="${L()}" aria-labelledby="srKptTitle"><h2 id="srKptTitle">${esc(t('title'))}</h2><p>${esc(t('desc'))}</p><select data-kp-threshold-select aria-labelledby="srKptTitle">${opts}<option value="dual"${dual?' selected':''}>${esc(t('dual'))}</option></select><small data-dual-help${dual?'':' hidden'}>${esc(t('hint'))}</small><small role="status" data-kp-threshold-status></small></section>`}
 const STYLE=`.sr-kpt{margin:16px 0;padding:18px}.sr-kpt h2{margin:0 0 8px}.sr-kpt p{margin:0 0 12px;line-height:1.5}
 .sr-kpt select{min-height:44px;min-width:200px;padding:0 12px;border-radius:12px;font:inherit}
 .sr-kpt small{display:block;margin-top:6px;opacity:.75}
 .sr-kpt-alert{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 14px;padding:12px 16px;border-radius:16px;border:1px solid #C49BFF;background:rgba(196,155,255,.14);color:inherit}
+.sr-kpt [hidden]{display:none}
+.sr-kpt-alert[data-kp-level=watch]{border-color:#efbb5f;background:rgba(239,187,95,.12)}
+.sr-kpt-alert:is([data-kp-level=storm],[data-kp-level=actual]){border-color:#fb8264;background:rgba(251,130,100,.14)}
 .sr-kpt-alert p{margin:0;flex:1 1 220px;line-height:1.45}.sr-kpt-alert button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font-weight:600;cursor:pointer}
 .sr-kpt-alert button:focus-visible,.sr-kpt select:focus-visible{outline:3px solid #D9B777;outline-offset:2px}`;
 function seenKey(hit){return [hit.kind,hit.start,hit.kp].join('|')}
@@ -95,6 +108,11 @@ function render(){
  if(!document.getElementById('srKptStyle')){const s=document.createElement('style');s.id='srKptStyle';s.textContent=STYLE;document.head.append(s)}
  const pref=getPref();
  const more=document.querySelector('#nrRoute-more');
+ const existing=more?.querySelector('[data-kp-threshold-select]');
+ if(existing&&existing.value!==String(pref?.kp||0)){
+  existing.value=String(pref?.kp||0);
+  existing.parentNode.querySelector('[data-dual-help]').hidden=existing.value!=='dual';
+ }
  const old=more?.querySelector('[data-kp-threshold-settings]');if(old&&old.dataset.lang!==L())old.remove();
  if(more&&!more.querySelector('[data-kp-threshold-settings]')){const anchor=more.querySelector(':scope > .nr-route-head')||more.firstElementChild;const tmp=document.createElement('div');tmp.innerHTML=settingsHtml(pref);anchor?anchor.after(tmp.firstElementChild):more.prepend(tmp.firstElementChild)}
  const today=document.querySelector('#nrRoute-today'),ov=today?.querySelector(':scope > .nr-overview');
@@ -104,8 +122,9 @@ function render(){
  const h=bannerHtml(pref,hit);if(cur&&cur.outerHTML===h&&cur.nextElementSibling===ov)return;
  const tmp=document.createElement('div');tmp.innerHTML=h;const el=tmp.firstElementChild;cur?.remove();if(ov)ov.before(el);else today?.prepend(el);
 }
-document.addEventListener('change',e=>{const s=e.target.closest?.('[data-kp-threshold-select]');if(!s)return;setPref(+s.value||0);
- const st=s.closest('[data-kp-threshold-settings]')?.querySelector('[data-kp-threshold-status]');if(st)st.textContent=t('saved')+(+s.value&&!check(0).length?' '+t('nodata'):'');render();soon()});
+document.addEventListener('change',e=>{const s=e.target.closest?.('[data-kp-threshold-select]');if(!s)return;setPref(s.value==='dual'?'dual':+s.value||0);
+ s.parentNode.querySelector('[data-dual-help]').hidden=s.value!=='dual';
+ const st=s.closest('[data-kp-threshold-settings]')?.querySelector('[data-kp-threshold-status]');if(st)st.textContent=t('saved')+(s.value!=='0'&&!check(0).length?' '+t('nodata'):'');render();soon()});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-kp-threshold-dismiss]');if(!b)return;const pref=getPref(),hit=pref&&check(pref.kp)[0];if(hit)try{const raw=JSON.parse(sessionStorage.getItem(SEEN)||'[]'),seen=Array.isArray(raw)?raw:[];sessionStorage.setItem(SEEN,JSON.stringify([...seen,seenKey(hit)].slice(-48)))}catch{};b.closest('[data-kp-threshold-alert]')?.remove()});
 let pending=false;const soon=()=>{if(pending)return;pending=true;setTimeout(()=>{pending=false;loadForecast().then(render).catch(err=>console.warn('kp_threshold',err))},250)};
 for(const ev of ['sr:consumer-load','gindex:consumer-ready','nr:consumer-feed','nr:locale','online','offline','hashchange','storage'])window.addEventListener(ev,soon);
