@@ -88,8 +88,17 @@ async function main() {
     await draftToggle.click();
     assert.equal(await draft.inputValue(), '2000-01-15');
     assert(Number.isFinite(publishedAt));
-    await page.waitForFunction(() => Boolean(window.__nrConsumerGeneratedAt), null, {timeout:30000});
-    assert.notEqual(await page.evaluate(() => window.__nrConsumerGeneratedAt), refreshedAt);
+    const key=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv'}).format(publishedAt+3600000);
+    const row=feed.days[key]?.channels?.source_formula;
+    const missing=row?.available===false&&row.status==='missing_kp';
+    if(missing)assert.equal(row.value,null);
+    const checkFeed=async expected=>{
+      await page.waitForFunction(({stamp,absent}) =>
+        window.__nrConsumerDeliveryAt===stamp&&window.__nrConsumerGeneratedAt===(absent?null:stamp),
+        {stamp:expected,absent:missing},{timeout:30000});
+    };
+    await checkFeed(feed.generated_at);
+    assert.notEqual(feed.generated_at,refreshedAt);
     await page.evaluate(() => {
       window.testOriginalDocument = true;
       document.activeElement?.blur();
@@ -100,9 +109,11 @@ async function main() {
       delete document.hidden;
       document.dispatchEvent(new Event('visibilitychange'));
     });
+    const firstStamp=await page.evaluate(()=>window.__nrFormulaFeedStamp);
     refreshFeed = true;
     await resume();
-    await page.waitForFunction(stamp => window.__nrConsumerGeneratedAt === stamp, refreshedAt, {timeout:30000});
+    await checkFeed(refreshedAt);
+    await page.waitForFunction(prev=>window.__nrFormulaFeedStamp>prev, firstStamp, {timeout:30000});
     assert.equal(await page.evaluate(() => window.testOriginalDocument), true, 'a feed refresh must stay in the same document');
     next = true;
     await resume();
@@ -136,7 +147,8 @@ async function main() {
     assert.equal(await page.evaluate(() => window.testOriginalDocument), undefined);
     assert.equal(new URL(page.url()).searchParams.get('channel'), 'play');
     assert.equal(new URL(page.url()).hash, '#today');
-    await page.waitForFunction(stamp => window.__nrConsumerGeneratedAt === stamp, refreshedAt, {timeout:30000});
+    await checkFeed(refreshedAt);
+    await page.waitForFunction(()=>window.__nrFormulaFeedStamp>0,null,{timeout:30000});
     await link.first().click();
     assert.equal(new URL(page.url()).pathname, '/natal.html');
     await page.locator('#date').waitFor();

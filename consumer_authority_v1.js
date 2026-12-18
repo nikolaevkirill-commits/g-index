@@ -171,7 +171,11 @@ async function loadFeeds(scope){
    const result=freeze({feed:await response.json(),cloud:true,cached:response.headers?.get('x-gindex-delivery')==='cached'});
    deliveredResults.add(result);return result;
   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('consumer source deadline'))},3500)})]);
-  const selected=selectFeeds([result]);await loadExpertDecisions(base);return selected;
+  const selected=selectFeeds([result]);await loadExpertDecisions(base);
+  // Transport only. Neither a fallback timestamp for stale rows nor authority for a score.
+  const stamp=result.feed.generated_at;
+  host.__nrConsumerDeliveryAt=typeof stamp==='string'&&Number.isFinite(Date.parse(stamp))?stamp:null;
+  return selected;
  }catch(e){host.NRDiagnostics?.record('consumer.source','recoverable');
   // v115: the expert registry is a separate controlled endpoint; a missing/failed formula feed
   // must not hide a verified expert decision (18.10 governance: expert > formula).
