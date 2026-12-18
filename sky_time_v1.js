@@ -235,6 +235,7 @@ function isolateClock(){
   font-variant-numeric:tabular-nums;white-space:nowrap}
  .sr-clock-box{display:inline-block;position:relative;vertical-align:middle;
   inline-size:calc(4ch + .5em);block-size:1lh;font-variant-numeric:tabular-nums;white-space:nowrap}
+ [data-sky-live] .sr-clock-box{inline-size:calc(4ch + .85em)}
  .sr-time-controls .sr-clock-box{font-size:20px;font-weight:700;margin-inline-start:auto}
  :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview,.nr-sl-foot) .sr-clock-box>time{
   display:block;position:absolute;inset:0;contain:strict;overflow:hidden;
