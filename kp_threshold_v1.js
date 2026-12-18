@@ -95,46 +95,73 @@ function bannerHtml(pref,hit){const g=gLevel(hit.kp);
  const what=hit.kind==='obs'?t('obs'):level?t('horizon'):t('fc')+' '+slotText(hit.start);
  return `<div class="sr-kpt-alert" role="${level==='watch'?'status':'alert'}" data-kp-level="${level||'personal'}" data-kp-threshold-alert data-kp-hit="${hit.kp}" data-kp-kind="${hit.kind}" data-kp-slot="${new Date(hit.start).toISOString()}"><p><b>${esc(title)}:</b> Kp ${esc(nf(hit.kp))}${g?` (${esc(level==='watch'?t('label'):level?'G'+g:t('g')+g)})`:''} — ${esc(what.replace(/\.$/,''))}.</p><button type="button" data-kp-threshold-dismiss>${esc(t('dismiss'))}</button></div>`}
 const windCopy=[
- ['Сонячний вітер і магнітне поле','Немає свіжої пари вимірів NOAA.','Сильний сигнал','Умови для збурення','Сигналу немає','Середні значення за годину','Дослідний індикатор. Сам по собі не підтверджує бурі.','км/с','нТл'],
- ['Solar wind and magnetic field','No fresh paired NOAA data.','Strong signal','Disturbance possible','No marked signal','Previous hour averages','Experimental indicator. It cannot confirm a storm on its own.','km/s','nT'],
- ['Viento solar y campo magnético','No hay mediciones simultáneas recientes de NOAA.','Señal fuerte','Posible perturbación','Sin señal destacada','Promedios de la última hora completa','Indicador experimental. Por sí solo no confirma una tormenta.','km/s','nT'],
- ['Vent solaire et champ magnétique','Aucune mesure simultanée récente de la NOAA.','Signal fort','Perturbation possible','Aucun signal marqué','Moyennes de la dernière heure complète','Indicateur expérimental. Il ne confirme pas à lui seul une tempête.','km/s','nT']
+ ['Сонячний вітер і магнітне поле','Немає свіжої пари вимірів NOAA.','Сильний сигнал','Умови для збурення','Сигналу немає','Середні за 20 хв','Дослідний індикатор. Сам по собі не підтверджує бурі.','км/с','нТл'],
+ ['Solar wind and magnetic field','No fresh paired NOAA data.','Strong signal','Disturbance possible','No marked signal','20 min averages','Experimental indicator. It cannot confirm a storm on its own.','km/s','nT'],
+ ['Viento solar y campo magnético','No hay mediciones simultáneas recientes de NOAA.','Señal fuerte','Posible perturbación','Sin señal destacada','Medias de 20 min','Indicador experimental. Por sí solo no confirma una tormenta.','km/s','nT'],
+ ['Vent solaire et champ magnétique','Aucune mesure simultanée récente de la NOAA.','Signal fort','Perturbation possible','Aucun signal marqué','Moyennes sur 20 min','Indicateur expérimental. Il ne confirme pas à lui seul une tempête.','km/s','nT']
 ];
 // Experimental wind context only. Never feed the Kp resolver, alert or score.
-function windLevel(v,b,z){
- if(v>=500&&z<=-10)return 2;
- return (v>=550||v*(3*b-z)>=12500)?1:0;
+const windStep=12*60000;
+const windEpoch=now=>Math.floor(now/windStep)*windStep;
+function windWindow(bins){
+ // Most recent complete 4 minute mean comes first, with 4 minutes for delivery.
+ const seq=[];
+ for(const row of bins.slice(0,15)){
+  if(!row)break;
+  seq.push(row);
+ }
+ if(seq.length<5)return null;
+ const avg=rows=>[0,1,2].map(k=>rows.reduce((s,row)=>s+row[k],0)/rows.length);
+ const [v,b,z]=avg(seq.slice(0,5));
+ // Ballistic estimate for unshifted L1 observations only. 1,500,000 km / 60.
+ const arriving=seq.filter(([speed],i)=>25000/speed-6-4*i>=-12);
+ if(arriving.length<3)return null;
+ const [va,ba,za]=avg(arriving);
+ let south=0;
+ for(const row of seq){if(row[2]>=0)break;south+=4}
+ const strong=v>=500&&z<=-10;
+ const flag=va>=625||va*(3*ba-za)>=12750||(south>=20&&v*z<=-2500);
+ return {v,b,z,south,lag:25000/v,level:strong?2:flag?1:0};
 }
-function pairedHour(mag,wind,now){
- const end=Math.floor(now/hour)*hour;
+function pairedWind(mag,wind,now){
+ const epoch=windEpoch(now),end=epoch-4*60000;
  function index(rows){
   const map=new Map();
   for(const r of rows){
    if(!r||r.active!==true||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z?$/.test(r.time_tag))continue;
-   const at=Date.parse(r.time_tag.replace(/Z?$/,'Z'));
-   if(!(at>=end-hour&&at<end))continue;
+   const tag=r.time_tag.replace(/Z?$/,'Z'),at=Date.parse(tag);
+   if(!(at>=end-hour&&at<end)||new Date(at).toISOString().replace('.000','')!==tag)continue;
    map.set(at,map.has(at)?null:r);
   }
   return map;
  }
- const m=index(mag),w=index(wind);
- let n=0,V=0,B=0,Z=0,last=0,source=null;
- for(const [at,a] of [...m].sort((x,y)=>x[0]-y[0])){
-  const p=w.get(at);
-  if(!a||!p||typeof a.source!=='string'||!a.source.trim()||a.source!==p.source||a.overall_quality!==0||p.overall_quality!==0||
-     !(Number.isFinite(a.sample_size)&&a.sample_size>0&&Number.isFinite(p.proton_sample_size)&&p.proton_sample_size>0)||a.manual_mode===true)continue;
-  const v=p.proton_speed,b=a.bt,z=a.bz_gsm;
-  if(![v,b,z].every(Number.isFinite)||v<100||v>2500||b<=0||b>=200||Math.abs(z)>b+.2)continue;
-  if(source&&source!==a.source)return null;
-  source=a.source;n++;V+=v;B+=b;Z+=z;last=Math.max(at,last);
+ const m=index(mag),w=index(wind),bins=[];
+ let source=null;
+ for(let i=0;i<15;i++){
+  const values=[0,0,0];
+  for(let j=1;j<=4;j++){
+   const at=end-(i*4+j)*60000,a=m.get(at),p=w.get(at);
+   if(!a||!p||typeof a.source!=='string'||!a.source.trim()||a.source!==p.source||a.overall_quality!==0||p.overall_quality!==0||
+      !(Number.isFinite(a.sample_size)&&a.sample_size>0&&Number.isFinite(p.proton_sample_size)&&p.proton_sample_size>0)||
+      a.manual_mode===true||p.manual_mode===true||source&&source!==a.source)return finish();
+   const v=p.proton_speed,b=a.bt,z=a.bz_gsm;
+   if(![v,b,z].every(Number.isFinite)||v<100||v>2500||b<=0||b>=200||Math.abs(z)>b+.2)return finish();
+   source=a.source;
+   values[0]+=v/4;values[1]+=b/4;values[2]+=z/4;
+  }
+  bins.push(values);
  }
- if(n<45||last<end-5*60000)return null;
- return {end,n,v:V/n,b:B/n,z:Z/n,level:windLevel(V/n,B/n,Z/n)};
+ return finish();
+ function finish(){
+  const result=windWindow(bins);
+  return result?{...result,end,epoch,source,n:bins.length*4}:null;
+ }
 }
+
 let solar=null,loadingWind=false,nextWind=0;
 function showWind(){
  const c=windCopy[ix()],a=solar,now=Date.now();
- const valid=a&&navigator.onLine!==false&&now>=a.end&&now<a.end+hour;
+ const valid=a&&navigator.onLine!==false&&a.epoch===windEpoch(now);
  const label=valid?c[4-a.level]:c[1];
  const values=valid?[Math.round(a.v)+'\u00a0'+c[7],'B '+nf(a.b)+'\u00a0' +c[8],'Bz (GSM) '+nf(a.z)+'\u00a0' +c[8]].join(' · '):'';
  for(const el of document.querySelectorAll('[data-wind-context],#solarWindBadge')){
@@ -142,7 +169,18 @@ function showWind(){
   const lines=[c[0],label];
   if(valid){
    lines.push(values);
-   if(full)lines.push(c[5]+' · '+new Date(a.end-hour).toISOString().slice(11,16)+'–'+new Date(a.end).toISOString().slice(11,16)+' UTC · NOAA ('+a.n+'/60)',c[6]);
+   if(full){
+    const [south,flight,unit]=[
+     ['Bz на південь','Від L1 до Землі близько','хв'],
+     ['Southward Bz','L1 to Earth in about','min'],
+     ['Bz hacia el sur','De L1 a la Tierra en unos','min'],
+     ['Bz vers le sud','De L1 à la Terre en environ','min']
+    ][ix()];
+    const utc=ms=>new Date(ms).toISOString().slice(11,16);
+    lines.push(c[5]+' · '+utc(a.end-1200000)+'–'+utc(a.end)+' UTC · NOAA '+a.source,
+     south+' · '+(a.south===a.n?'≥ ':'')+a.south+' '+unit,
+     flight+' '+Math.round(a.lag)+' '+unit,c[6]);
+   }
   }
   const text=lines.join('\n');
   if(text!==el.textContent){el.style.whiteSpace='pre-line';el.textContent=text}
@@ -151,9 +189,9 @@ function showWind(){
 }
 async function refreshWind(){
  showWind();
- const now=Date.now(),end=Math.floor(now/hour)*hour;
- if(document.hidden||navigator.onLine===false||loadingWind||now<nextWind||solar?.end===end)return;
- loadingWind=true;nextWind=Math.min(end+hour,now+300000);
+ const now=Date.now(),epoch=windEpoch(now);
+ if(document.hidden||navigator.onLine===false||loadingWind||now<nextWind||solar?.epoch===epoch)return;
+ loadingWind=true;nextWind=Math.min(epoch+windStep,now+180000);
  try{
   const signal=AbortSignal.timeout(15000);
   const get=async kind=>{
@@ -163,7 +201,7 @@ async function refreshWind(){
    return rows;
   };
   const [m,w]=await Promise.all([get('mag'),get('wind')]);
-  solar=pairedHour(m,w,Date.now());
+  solar=pairedWind(m,w,Date.now());
  }catch{solar=null}
  finally{loadingWind=false;showWind()}
 }
