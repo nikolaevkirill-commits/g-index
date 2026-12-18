@@ -207,7 +207,11 @@ function toggle(){
 // Only HH:MM has a bounded layout. Leave translated event dates in flow.
 function clockText(el,value){
  const compact=/^\d{2}:\d{2}$/.test(value);
- if(el.classList.contains('sr-digits')!==compact)el.classList.toggle('sr-digits',compact);
+ const box=el.parentElement;
+ if(compact&&!box?.classList.contains('sr-clock-box')){
+  const slot=document.createElement('span');
+  slot.className='sr-clock-box';el.before(slot);slot.append(el);
+ }else if(!compact&&box?.classList.contains('sr-clock-box'))box.replaceWith(el);
  text(el,value);
 }
 function text(el,value){
@@ -228,7 +232,12 @@ function isolateClock(){
  style.textContent=`
  .sr-time-controls time,.sr-time-stage time,.sr-p0-sky-preview time{
   font-variant-numeric:tabular-nums;white-space:nowrap}
- :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview) time.sr-digits{contain:layout size;inline-size:calc(4ch + .5em);block-size:1lh;vertical-align:middle}
+ .sr-clock-box{display:inline-block;position:relative;vertical-align:middle;
+  inline-size:calc(4ch + .5em);block-size:1lh;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .sr-time-controls .sr-clock-box{font-size:20px;font-weight:700;margin-inline-start:auto}
+ :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview,.nr-sl-foot) .sr-clock-box>time{
+  display:block;position:absolute;inset:0;contain:strict;overflow:hidden;
+  font:inherit;font-variant-numeric:tabular-nums;margin:0;white-space:nowrap}
  .sr-time-controls label{position:relative}
  .sr-time-controls [data-time-mode]{padding-block-start:8px}
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
@@ -589,7 +598,7 @@ function renderToday(s){
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
   if(stageVisible||s.mode!=='playing'){
 
-   let clock=caption.firstElementChild;
+   let clock=caption.querySelector('time');
    if(!clock){
     clock=document.createElement('time');
     caption.replaceChildren(clock,document.createTextNode(''));
@@ -700,7 +709,7 @@ function canvasSize(canvas){
  }
  return size;
 }
-window.SRSkyTime=Object.freeze({canvasSize,watchPanelClock,live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);

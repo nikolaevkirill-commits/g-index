@@ -593,7 +593,16 @@ function render(state){
  writeText(frameNodes.note,c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
  const aurora=frameNodes.aurora,forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
- if(footVisible||(s.mode!=='playing'&&!s.playbackStop))writeText(frameNodes.foot,tr('Розрахунок')+': astronomy-engine 2.1.19 · '+SRSkyTime.timeText(s.at,zone)+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
+ if(footVisible||(s.mode!=='playing'&&!s.playbackStop)){
+  const foot=frameNodes.foot;
+  let stamp=foot.querySelector('time');
+  if(!stamp||foot.dataset.clockContext!==context){
+   stamp=document.createElement('time');
+   foot.replaceChildren(document.createTextNode(tr('Розрахунок')+': astronomy-engine 2.1.19 · '),stamp,document.createTextNode(' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.')));
+   foot.dataset.clockContext=context;
+  }
+  SRSkyTime.clockText(stamp,SRSkyTime.timeText(s.at,zone));
+ }
  drawMoon(c,s.playbackStop);
 }
 function sync(){
