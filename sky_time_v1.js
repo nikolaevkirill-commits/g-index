@@ -10,10 +10,11 @@ if(typeof window==='undefined'){
  return;
 }
 const solarURL=document.currentScript?.src, solarFrames=new Map();
-let solarWorker=null,solarGeneration=0,solarFailed=false;
+let solarWorker=null,solarGeneration=0,solarFailed=false,solarEngine;
 function warmSolar(){
  if(solarWorker||solarFailed||!solarURL||!window.Worker)return;
  try{
+  solarEngine={equator:Astronomy.Equator,horizon:Astronomy.Horizon,observer:Astronomy.Observer};
   solarWorker=new Worker(solarURL);
   solarWorker.onmessage=({data})=>{
    if(data.generation!==solarGeneration)return;
@@ -572,7 +573,9 @@ function renderToday(s){
    return;
   }
   plot.at=s.at;
-  const buffered=(s.mode==='playing'||s.playbackStop)?solarFrames.get(s.at):undefined;
+  // A replacement ephemeris must take effect even for already prepared instants.
+  const compatible=solarEngine&&solarEngine.equator===Astronomy.Equator&&solarEngine.horizon===Astronomy.Horizon&&solarEngine.observer===Astronomy.Observer;
+  const buffered=compatible&&(s.mode==='playing'||s.playbackStop)?solarFrames.get(s.at):undefined;
   const alt=buffered??sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
   try{renderFirstSky(s,orbit.getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
   if(stageVisible||s.mode!=='playing'){
