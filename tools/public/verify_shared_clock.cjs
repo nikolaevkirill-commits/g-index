@@ -159,8 +159,8 @@ const server=http.createServer(async(req,res)=>{
      window.removeEventListener('sr:sky-time',sample);
      const stamp=button.closest('.sr-time-controls').querySelector('time');
      const expected=SRSkyTime.timeText(event.detail.at,event.detail.zone);
-     const face=stamp.querySelector('canvas');
-     const readable=stamp.textContent===expected&&(face?face.getAttribute('aria-label')===expected:stamp.innerText===expected);
+     const plain=stamp.firstChild?.nodeType===Node.TEXT_NODE;
+     const readable=stamp.textContent===expected&&plain&&stamp.innerText===expected;
      clearTimeout(deadline);button.click();
      if(!readable||stamp.firstChild?.nodeType!==Node.TEXT_NODE||stamp.innerText!==expected){
       reject(Error('Clock reading changed during playback or pause'));return;
@@ -222,7 +222,7 @@ const server=http.createServer(async(req,res)=>{
    assert(await today.locator('.sr-time-controls time').evaluate(el=>{
     const state=SRSkyTime.snapshot(),reading=SRSkyTime.timeText(state.at,state.zone);
     return el.textContent===reading&&el.dateTime===new Date(state.at).toISOString()&&
-      (el.querySelector('canvas')?.getAttribute('aria-label')??el.innerText)===reading;
+      el.firstChild?.nodeType===Node.TEXT_NODE&&el.innerText===reading;
    }),'Last clock frame matches the selected instant');
    const endAt=await sun.getAttribute('data-at');
    assert(await play.isDisabled(),'playback stops at the end of the local day');

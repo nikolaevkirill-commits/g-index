@@ -11,7 +11,7 @@
  function state(){if(!allowed())stop();if(play){play.disabled=!allowed();notice.textContent=!details.open?'':reduced.matches?'Рух вимкнено в системі. Час можна змінити повзунком.':dataReduced.matches||navigator.connection?.saveData?'Економія даних: лише нерухомий перегляд.':'Прискорений перегляд доби · одна дата, одне місце й один годинник.';}}
  function load(src){return new Promise((resolve,reject)=>{const s=e('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('Не вдалося завантажити '+src));};document.head.append(s);});}
  async function prepare(){
-  if(!loader)loader=(async()=>{if(!window.NRSkyLive)await load('sky_live_v1.js?v=clock-warm-20261217');if(!window.NRMoonGL)await load('moon_gl_v1.js');})().catch(err=>{loader=null;throw err;});
+  if(!loader)loader=(async()=>{if(!window.NRSkyLive)await load('sky_live_v1.js?v=clock-text-20261218');if(!window.NRMoonGL)await load('moon_gl_v1.js');})().catch(err=>{loader=null;throw err;});
   try{await loader;if(details.open&&model)draw();}catch(err){stop();notice.textContent='Небо недоступне: '+err.message;}
  }
  function fallbackMoon(c){
