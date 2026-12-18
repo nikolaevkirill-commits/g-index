@@ -178,8 +178,9 @@ function toggle(){
  notify(false,s.mode==='selected',s);frame=requestAnimationFrame(step);
 }
 function text(el,value){
- if(el.textContent===value)return;
- if(el.childNodes.length===1&&el.firstChild.nodeType===Node.TEXT_NODE)el.firstChild.data=value;
+ const first=el.firstChild;
+ if(first?.nodeType===3&&!first.nextSibling){if(first.data!==value)first.data=value;}
+ else if(el.textContent===value)return;
  else el.textContent=value;
 }
 function writeAttribute(el,key,value){
@@ -246,21 +247,26 @@ function controls(host){
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
  let key='';
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
- const track=range.nextElementSibling;
+ const track=range.nextElementSibling,fill=track.firstElementChild,thumb=track.lastElementChild;
+ const dayLabel=el.querySelector('[data-time-label]'),hint=el.querySelector('[data-time-help]');
+ let lastInstant=null,lastStart=null,lastEnd=null;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
  return update;
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
-  stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
-  const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
-  range.value=value;
-  // The native control remains authoritative even when its track is composited.
-  {
-   track.firstElementChild.style.transform='scaleX('+value/1000+')';
-   track.lastElementChild.style.transform='translateX('+value/10+'%)';
+  // Resuming the selected instant keeps the native thumb in place.
+  if(lastInstant!==s.at||lastStart!==s.start||lastEnd!==s.end||s.mode!=='playing'){
+   lastInstant=s.at;
+   lastStart=s.start;lastEnd=s.end;
+   stamp.dateTime=new Date(s.at).toISOString();
+   const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+   range.value=value;
+   fill.style.transform='scaleX('+value/1000+')';
+   thumb.style.transform='translateX('+value/10+'%)';
   }
+  text(stamp,time);
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
@@ -268,7 +274,7 @@ function controls(host){
   const nextKey=[s.mode,s.date,s.zone,language(),s.allowed,offset,s.at>=s.end-1].join('|');
   if(nextKey===key)return;
   key=nextKey;
-  text(el.querySelector('[data-time-label]'),t('day'));
+  text(dayLabel,t('day'));
   text(play,t(s.mode==='playing'?'pause':'play'));
   const reason=!s.allowed?t('motion'):s.mode==='selected'&&s.at>=s.end-1?t('endOfDay'):'';
   if(play.disabled!==Boolean(reason))play.disabled=Boolean(reason);
@@ -279,7 +285,7 @@ function controls(host){
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
   text(mode,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
-  const hint=el.querySelector('[data-time-help]');
+
   // Reserve the exact translated height, including wrapping at large text sizes.
   hint.hidden=false;
   hint.style.visibility=reason?'visible':'hidden';
@@ -441,7 +447,7 @@ function renderFirstSky(s,orbit,x,y){
   delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');text(time,'');
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
- if(s.mode==='playing'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
+ if(s.mode!=='now'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
   previewCache={x,y,circle:moving,parent:firstSky.parentNode,zone:s.zone,panel:today,button,time,orbit,loc:placeLabel(s.loc),lang:language()};
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),now=Date.now();
@@ -478,8 +484,17 @@ const stageObserver=typeof IntersectionObserver==='function'?new IntersectionObs
  stageVisible=entry.isIntersecting;
  if(stageVisible&&playing&&today.closest('.nr-route.active'))renderToday(snapshot());
 }):null;
+let plot;
 function renderToday(s){
- const loc=s.loc, panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
+ const panel=today;
+ if(plot?.panel!==panel||!plot.svg.isConnected){
+  const svg=panel.querySelector('svg'),stage=panel.querySelector('.sr-time-stage');
+  plot={panel,svg,marker:panel.querySelector('[data-time-sun]'),shade:stage.querySelector('.sr-time-shade'),
+   glow:stage.querySelector('.sr-time-glow'),nowG:svg.querySelector('[data-time-nowtick]'),progress:svg.querySelector('[data-time-progress]'),
+   caption:panel.querySelector('[data-time-alt]'),orbit:svg.querySelector('path[data-time-orbit]')};
+ }
+ const {svg,marker,shade,glow,nowG,progress,caption,orbit}=plot;
+ const loc=s.loc, key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
   if(chartKey!==key){
    solarPath=Array.from({length:73},(_,i)=>{
@@ -501,32 +516,43 @@ function renderToday(s){
    prepareSolarPath(panel.querySelector('[data-time-sun]').ownerSVGElement);
    chartKey=key;
   }
+  // A resume has already painted this exact instant, including its preview and caption.
+  if(s.resuming&&renderToday.owner===panel&&renderToday.readyClock===key&&
+     plot.at===s.at&&panel.dataset.clockMode==='selected'&&marker.dataset.at===new Date(s.at).toISOString()){
+   writeAttribute(panel,'data-clock-mode',s.mode);
+   if(stageVisible){
+    followSolarPath(marker.ownerSVGElement,s);
+    marker.toggleAttribute('data-motion-path',!!sunMotion);
+   }
+   updateControls(s);
+   return;
+  }
+  plot.at=s.at;
   const alt=sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
-  try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
+  try{renderFirstSky(s,orbit.getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
   if(stageVisible||s.mode!=='playing'){
    const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
-   const marker=panel.querySelector('[data-time-sun]');
+
    if(!sunMotion)marker.ownerSVGElement.style.transform=shiftSun(x.toFixed(2),y.toFixed(2));
    followSolarPath(marker.ownerSVGElement,s);
    if(marker.hasAttribute("data-motion-path")!==!!sunMotion)marker.toggleAttribute("data-motion-path",!!sunMotion);
    marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
-   const stage=panel.querySelector('.sr-time-stage');
-   const shade=stage.querySelector('.sr-time-shade'),glow=stage.querySelector('.sr-time-glow');
+
    shade.style.opacity=String(Math.max(0,1-daylight-.75*twilight));
    glow.style.opacity=String(twilight);
    if(twilight>0||s.mode!=='playing')glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
 
    // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
-   const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
+   if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
     if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
-   svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
+   progress.setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
   }
   writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
   writeAttribute(panel,'data-clock-mode',s.mode);
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
   if(stageVisible||s.mode!=='playing'){
-   const caption=panel.querySelector('[data-time-alt]');
+
    let clock=caption.firstElementChild;
    if(!clock){
     clock=document.createElement('time');

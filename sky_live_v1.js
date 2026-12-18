@@ -288,14 +288,17 @@ function writeText(el,value){
  if(el.firstChild?.nodeType===Node.TEXT_NODE&&el.childNodes.length===1)el.firstChild.data=value;
  else el.textContent=value;
 }
+let sunElements;
 function updateSun(card,c){
+ if(sunElements?.card!==card)sunElements={card,svg:card.querySelector('svg'),symbol:card.querySelector('[data-sun-symbol]'),labelNode:card.querySelector('small')};
+ const {svg,symbol,labelNode}=sunElements;
  const {altitude,azimuth}=c.hz.Sun,up=altitude>0,y=(48-altitude*.39).toFixed(3);
  const label=tr(up?'над горизонтом':'під горизонтом')+(up?' · '+direction(azimuth):'');
  card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=c.time.toISOString();
- const svg=card.querySelector('svg');
+
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- card.querySelector('[data-sun-symbol]').style.transform='translate3d(0,'+((y-48)*100/96)+'%,0)';
- writeText(card.querySelector('small'),label);
+ symbol.style.transform='translate3d(0,'+((y-48)*100/96)+'%,0)';
+ writeText(labelNode,label);
 }
 function listHtml(c){
  if(!c.loc)return '<p class="nr-sl-noloc">'+esc(tr('Натисніть «Місце» й виберіть місто, щоб побачити, які світила над горизонтом.'))+'</p>';
@@ -402,8 +405,13 @@ function watchMoon(box){
  });
  moonObserver.observe(box);
 }
+let moonNodes;
 function drawMoon(c,stopping=false){
- const box=host?.querySelector('.nr-sl-moonbox'),svg=box?.querySelector('.nr-sl-moon');if(!svg)return;
+ if(!moonNodes?.svg.isConnected){
+  const box=host?.querySelector('.nr-sl-moonbox'),svg=box?.querySelector('.nr-sl-moon');if(!svg)return;
+  moonNodes={box,svg};
+ }
+ const {box,svg}=moonNodes;
  svg.dataset.at=c.time.toISOString();
  const size=152,r=size/2-4,k=c.fraction,rx=Math.abs(1-2*k)*r,sweep=k>0.5?1:0,th=rad(c.limb);
  const label=moonLight(Math.round(k*100));
@@ -484,7 +492,7 @@ function markSkyReady(ready){
  const classes=document.body.classList;
  if(classes.contains('sr-live-sky-ready')!==ready)classes.toggle('sr-live-sky-ready',ready);
 }
-let clockContext;
+let clockContext,frameNodes;
 function render(state){
  if(!active()||!window.SRSkyTime)return;
  if(!mount()){clearTimeout(retry);retry=setTimeout(render,250);return;}
@@ -563,24 +571,29 @@ function render(state){
   const details=content.querySelector('.nr-sl-positions');if(horizonWasOpen&&details)details.open=true;
   const credit=window.SRP0Layout?.cosmosCredit?.();if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
  }
+ if(!frameNodes?.overlay.isConnected||frameNodes.content!==content){
+  const find=selector=>content.querySelector(selector);
+  frameNodes={content,overlay:find('.nr-sl-light'),sun:find('.nr-sl-suncard'),details:find('.nr-sl-positions'),
+   sky:find('.nr-sl-sky'),moon:find('.nr-sl-moonbox>span'),note:find('.nr-sl-moonbox>small'),aurora:find('[data-aurora-content]'),foot:find('.nr-sl-foot')};
+ }
  // Keep the animated opacity on its own layer, outside the inherited style tree.
- const overlay=content.querySelector('.nr-sl-light');
+ const overlay=frameNodes.overlay;
  if(+overlay.style.opacity!==+light)overlay.style.opacity=light;
  if(c.loc){
-  updateSun(content.querySelector('.nr-sl-suncard'),c);
-  const details=content.querySelector('.nr-sl-positions');
-  if(details.open||!content.querySelector('.nr-sl-sky')?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
+  updateSun(frameNodes.sun,c);
+  const details=frameNodes.details;
+  if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
    const air=content.querySelector('.nr-sl-air');
    if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
-   updateSky(content.querySelector('.nr-sl-sky'),c);
+   updateSky(frameNodes.sky,c);
    updateList(content.querySelector('.nr-sl-list'),c);
   }
  }
- writeText(content.querySelector('.nr-sl-moonbox>span'),moonLabel+' · '+tr(c.waxing?'росте':'спадає'));
- writeText(content.querySelector('.nr-sl-moonbox>small'),c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
- const aurora=content.querySelector('[data-aurora-content]'),forecast=s.mode==='now'?auroraHtml(c):'';
+ writeText(frameNodes.moon,moonLabel+' · '+tr(c.waxing?'росте':'спадає'));
+ writeText(frameNodes.note,c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
+ const aurora=frameNodes.aurora,forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
- if(footVisible||(s.mode!=='playing'&&!s.playbackStop))writeText(content.querySelector('.nr-sl-foot'),tr('Розрахунок')+': astronomy-engine 2.1.19 · '+SRSkyTime.timeText(s.at,zone)+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
+ if(footVisible||(s.mode!=='playing'&&!s.playbackStop))writeText(frameNodes.foot,tr('Розрахунок')+': astronomy-engine 2.1.19 · '+SRSkyTime.timeText(s.at,zone)+' '+zone+(c.loc?' · '+c.loc.lat.toFixed(2)+', '+c.loc.lon.toFixed(2):'')+'. '+tr('Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.'));
  drawMoon(c,s.playbackStop);
 }
 function sync(){
