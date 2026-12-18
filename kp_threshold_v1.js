@@ -95,15 +95,15 @@ function bannerHtml(pref,hit){const g=gLevel(hit.kp);
  const what=hit.kind==='obs'?t('obs'):level?t('horizon'):t('fc')+' '+slotText(hit.start);
  return `<div class="sr-kpt-alert" role="${level==='watch'?'status':'alert'}" data-kp-level="${level||'personal'}" data-kp-threshold-alert data-kp-hit="${hit.kp}" data-kp-kind="${hit.kind}" data-kp-slot="${new Date(hit.start).toISOString()}"><p><b>${esc(title)}:</b> Kp ${esc(nf(hit.kp))}${g?` (${esc(level==='watch'?t('label'):level?'G'+g:t('g')+g)})`:''} — ${esc(what.replace(/\.$/,''))}.</p><button type="button" data-kp-threshold-dismiss>${esc(t('dismiss'))}</button></div>`}
 const windCopy=[
- ['Сонячний вітер і магнітне поле','Немає свіжої пари вимірів NOAA.','Сильне збурення сонячного вітру','Умови для збурення','Без вираженого сигналу','Середні за попередню годину','Дослідний індикатор. Сам по собі не підтверджує бурі.','км/с','нТл'],
- ['Solar wind and magnetic field','No fresh paired NOAA data.','Strong solar wind disturbance','Disturbance possible','No marked signal','Previous hour averages','Experimental indicator. It cannot confirm a storm on its own.','km/s','nT'],
- ['Viento solar y campo magnético','No hay mediciones simultáneas recientes de NOAA.','Perturbación fuerte del viento solar','Posible perturbación','Sin señal destacada','Promedios de la última hora completa','Indicador experimental. Por sí solo no confirma una tormenta.','km/s','nT'],
- ['Vent solaire et champ magnétique','Aucune mesure simultanée récente de la NOAA.','Forte perturbation du vent solaire','Perturbation possible','Aucun signal marqué','Moyennes de la dernière heure complète','Indicateur expérimental. Il ne confirme pas à lui seul une tempête.','km/s','nT']
+ ['Сонячний вітер і магнітне поле','Немає свіжої пари вимірів NOAA.','Сильний сигнал','Умови для збурення','Сигналу немає','Середні значення за годину','Дослідний індикатор. Сам по собі не підтверджує бурі.','км/с','нТл'],
+ ['Solar wind and magnetic field','No fresh paired NOAA data.','Strong signal','Disturbance possible','No marked signal','Previous hour averages','Experimental indicator. It cannot confirm a storm on its own.','km/s','nT'],
+ ['Viento solar y campo magnético','No hay mediciones simultáneas recientes de NOAA.','Señal fuerte','Posible perturbación','Sin señal destacada','Promedios de la última hora completa','Indicador experimental. Por sí solo no confirma una tormenta.','km/s','nT'],
+ ['Vent solaire et champ magnétique','Aucune mesure simultanée récente de la NOAA.','Signal fort','Perturbation possible','Aucun signal marqué','Moyennes de la dernière heure complète','Indicateur expérimental. Il ne confirme pas à lui seul une tempête.','km/s','nT']
 ];
 // Experimental wind context only. Never feed the Kp resolver, alert or score.
 function windLevel(v,b,z){
  if(v>=500&&z<=-10)return 2;
- return v*(3*b-z)>=12500?1:0;
+ return (v>=550||v*(3*b-z)>=12500)?1:0;
 }
 function pairedHour(mag,wind,now){
  const end=Math.floor(now/hour)*hour;
@@ -121,8 +121,8 @@ function pairedHour(mag,wind,now){
  let n=0,V=0,B=0,Z=0,last=0,source=null;
  for(const [at,a] of [...m].sort((x,y)=>x[0]-y[0])){
   const p=w.get(at);
-  if(!a||!p||!a.source||a.source!==p.source||a.overall_quality!==0||p.overall_quality!==0||
-     !(a.sample_size>0&&p.proton_sample_size>0)||a.manual_mode===true)continue;
+  if(!a||!p||typeof a.source!=='string'||!a.source.trim()||a.source!==p.source||a.overall_quality!==0||p.overall_quality!==0||
+     !(Number.isFinite(a.sample_size)&&a.sample_size>0&&Number.isFinite(p.proton_sample_size)&&p.proton_sample_size>0)||a.manual_mode===true)continue;
   const v=p.proton_speed,b=a.bt,z=a.bz_gsm;
   if(![v,b,z].every(Number.isFinite)||v<100||v>2500||b<=0||b>=200||Math.abs(z)>b+.2)continue;
   if(source&&source!==a.source)return null;
@@ -136,7 +136,7 @@ function showWind(){
  const c=windCopy[ix()],a=solar,now=Date.now();
  const valid=a&&navigator.onLine!==false&&now>=a.end&&now<a.end+hour;
  const label=valid?c[4-a.level]:c[1];
- const values=valid?[Math.round(a.v)+' '+c[7],'B '+nf(a.b)+' '+c[8],'Bz (GSM) '+nf(a.z)+' '+c[8]].join(' · '):'';
+ const values=valid?[Math.round(a.v)+'\u00a0'+c[7],'B '+nf(a.b)+'\u00a0' +c[8],'Bz (GSM) '+nf(a.z)+'\u00a0' +c[8]].join(' · '):'';
  for(const el of document.querySelectorAll('[data-wind-context],#solarWindBadge')){
   const full=el.hasAttribute('data-wind-context');
   const lines=[c[0],label];
