@@ -7,7 +7,7 @@ const KEY='sr_kp_threshold_v1',SEEN='sr_kp_threshold_seen_v1',LEVELS=[4,5,6,7,8]
 const T={
  label:['позначка NOAA G1','NOAA label G1','etiqueta G1 de NOAA','mention G1 de la NOAA'],
  dual:['Два рівні NOAA','Two NOAA levels','Dos niveles NOAA','Deux niveaux NOAA'],
- hint:['Попередній сигнал — прогноз Kp 4,67 із позначкою G1. Основне попередження — Kp від 5. Показуємо найсильніший сигнал за найближчі 72 години.','Watch for Kp 4.67 marked G1. Alert at Kp 5 or above. The strongest signal within 72 hours is shown.','Aviso previo para Kp 4,67 con G1. Alerta desde Kp 5. Se muestra la señal más intensa en 72 horas.','Vigilance pour Kp 4,67 avec G1. Alerte dès Kp 5. Le signal le plus fort sur 72 heures est affiché.'],
+ hint:['Попередній сигнал — прогноз Kp 4,67 з позначкою G1 і Kp від 4 у сусідньому тригодинному інтервалі. Основне попередження — Kp від 5. Показуємо найсильніший сигнал за найближчі 72 години.','Watch for Kp 4.67 marked G1 with Kp 4 or higher in an adjacent 3-hour interval. Alert at Kp 5 or above. The strongest signal within 72 hours is shown.','Aviso previo para Kp 4,67 con G1 y Kp de 4 o más en un intervalo contiguo de 3 horas. Alerta desde Kp 5. Se muestra la señal más intensa en 72 horas.','Vigilance pour Kp 4,67 avec G1 et Kp de 4 ou plus sur un créneau voisin de 3 heures. Alerte dès Kp 5. Le signal le plus fort sur 72 heures est affiché.'],
  horizon:['прогноз NOAA на найближчі 72 години. Час збурення може змінитися','NOAA forecast for the next 72 hours. Timing may change','previsión de NOAA para las próximas 72 horas. El momento puede variar','prévision de la NOAA pour les 72 prochaines heures. L’horaire peut changer'],
  watch:['Можливе збурення','Possible disturbance','Posible perturbación','Perturbation possible'],
  storm:['Прогноз магнітної бурі','Geomagnetic storm forecast','Previsión de tormenta geomagnética','Prévision de tempête géomagnétique'],
@@ -75,7 +75,11 @@ function check(threshold,now=Date.now()){
  if(observed?.provider==='noaa'&&!observed.provisional&&observed.usable&&Number.isFinite(observed.expiresAt)&&observed.expiresAt>=now&&Number.isFinite(observed.kp)&&observed.kp<=9&&observed.kp>=limit)
   hits.push({kind:'obs',kp:observed.kp,start:observed.expiresAt-6*hour});
  if(fresh(forecast?.at,now)){
-  for(const hit of forecast.rows)if(hit.start+slot>now&&hit.start<=now+72*hour&&(hit.kp>=limit||(dual&&hit.watch)))hits.push(hit);
+  const eligible=forecast.rows.filter(hit=>hit.start+slot>now&&hit.start<=now+72*hour);
+  const support=dual?new Set(eligible.filter(hit=>hit.kp>=4).map(hit=>hit.start)):null;
+  for(const hit of eligible){
+   if(hit.kp>=limit||(dual&&hit.watch&&(support.has(hit.start-slot)||support.has(hit.start+slot))))hits.push(hit);
+  }
  }
  return hits.sort((a,b)=>b.kp-a.kp||a.start-b.start);
 }
