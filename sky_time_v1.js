@@ -1,6 +1,28 @@
 /* One session clock for the civil-day Sun view and the local sky. No forecast inputs. */
 (() => {
 'use strict';
+// Worker and synchronous fallback share the identical ephemeris function.
+if(typeof window==='undefined'){
+ importScripts('./astronomy-engine-2.1.19.min.js');
+ self.onmessage=({data:{generation,loc,batch}})=>{
+  self.postMessage({generation,values:batch.map(at=>[at,sun(at,loc)])});
+ };
+ return;
+}
+const solarURL=document.currentScript?.src, solarFrames=new Map();
+let solarWorker=null,solarGeneration=0,solarFailed=false;
+function warmSolar(){
+ if(solarWorker||solarFailed||!solarURL||!window.Worker)return;
+ try{
+  solarWorker=new Worker(solarURL);
+  solarWorker.onmessage=({data})=>{
+   if(data.generation!==solarGeneration)return;
+   for(const [at,alt] of data.values)if(Number.isFinite(alt))solarFrames.set(at,alt);
+  };
+  solarWorker.onerror=()=>{solarFailed=true;solarWorker?.terminate();solarWorker=null;};
+ }catch{solarFailed=true;}
+}
+function clearSolar(){solarGeneration++;solarFrames.clear();}
 const KYIV={lat:50.454,lon:30.524,zone:'Europe/Kyiv',example:true};
 // City centers from GeoNames. The selector runs entirely on the device.
 const cities=[
@@ -121,7 +143,7 @@ function notify(playbackStop=false,resuming=false,day=null){
  const state=day?{...day,at:selected,mode:playing?'playing':'selected',allowed:allowed()}:snapshot();
  if(resuming===true)state.resuming=true;
  if(playbackStop===true)state.playbackStop=true;
- if(state.mode!=='playing'&&!state.playbackStop)previewCache=null;
+ if(state.mode!=='playing'&&!state.playbackStop){previewCache=null;clearSolar();}
  if(today?.closest('.nr-route.active'))renderToday(state);
  window.dispatchEvent(new CustomEvent('sr:sky-time',{detail:state}));
 }
@@ -153,14 +175,19 @@ function toggle(){
  // playback. Skip missed samples on slow devices without stretching the day.
  const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
  const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
+ clearSolar();
+ const solar=!live&&today?.closest('.nr-route.active')&&solarWorker;
  let cursor=0,prepared=0;
  function fill(){
-  if(!live?.prepare||prepared>cursor+3||atTick(prepared)===end)return;
+  if((!live?.prepare&&!solar)||prepared>cursor+3||atTick(prepared)===end)return;
   const batch=[];
   prepared=Math.max(prepared,cursor);
   // Publish the first few instants before the next tick, then refill ahead of the clock.
   while(batch.length<5&&atTick(prepared)<end)batch.push(atTick(++prepared));
-  live.prepare(s.loc,batch,cursor===0);
+  if(solar){
+   const {lat,lon,elevation}=s.loc;
+   try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
+  }else live.prepare(s.loc,batch,cursor===0);
  }
  fill();
  function step(now){
@@ -176,6 +203,12 @@ function toggle(){
   if(playing)frame=requestAnimationFrame(step);
  }
  notify(false,s.mode==='selected',s);frame=requestAnimationFrame(step);
+}
+// Only HH:MM has a bounded layout. Leave translated event dates in flow.
+function clockText(el,value){
+ const compact=/^\d{2}:\d{2}$/.test(value);
+ if(el.classList.contains('sr-digits')!==compact)el.classList.toggle('sr-digits',compact);
+ text(el,value);
 }
 function text(el,value){
  const first=el.firstChild;
@@ -195,6 +228,7 @@ function isolateClock(){
  style.textContent=`
  .sr-time-controls time,.sr-time-stage time,.sr-p0-sky-preview time{
   font-variant-numeric:tabular-nums;white-space:nowrap}
+ :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview) time.sr-digits{contain:layout size;inline-size:calc(4ch + .5em);block-size:1lh;vertical-align:middle}
  .sr-time-controls label{position:relative}
  .sr-time-controls [data-time-mode]{padding-block-start:8px}
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
@@ -266,7 +300,7 @@ function controls(host){
    fill.style.transform='scaleX('+value/1000+')';
    thumb.style.transform='translateX('+value/10+'%)';
   }
-  text(stamp,time);
+  clockText(stamp,time);
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
@@ -405,7 +439,7 @@ function renderFirstSky(s,orbit,x,y){
   // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
   if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
   circle.style.transform=shiftSun(x,y);
-  button.dataset.at=iso;time.dateTime=iso;text(time,label);
+  button.dataset.at=iso;time.dateTime=iso;clockText(time,label);
   writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
   return;
  }
@@ -444,7 +478,7 @@ function renderFirstSky(s,orbit,x,y){
  writeAttribute(firstSky,'aria-label',t('lens'));
  if(button.disabled!==!event)button.disabled=!event;
  if(!event){
-  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');text(time,'');
+  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');clockText(time,'');
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
  if(s.mode!=='now'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
@@ -455,7 +489,7 @@ function renderFirstSky(s,orbit,x,y){
  const eventTime=newDay?new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',month:'short',day:'numeric'}).format(moment):timeText(event.at,s.zone);
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
- text(time,eventTime);
+ clockText(time,eventTime);
  text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
@@ -497,6 +531,7 @@ function renderToday(s){
  const loc=s.loc, key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
   if(chartKey!==key){
+   warmSolar();
    solarPath=Array.from({length:73},(_,i)=>{
     const f=i/72,at=s.start+(s.end-s.start)*f;
     const x=X(f).toFixed(2),y=Y(sun(at,loc)).toFixed(2);
@@ -528,7 +563,8 @@ function renderToday(s){
    return;
   }
   plot.at=s.at;
-  const alt=sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
+  const buffered=(s.mode==='playing'||s.playbackStop)?solarFrames.get(s.at):undefined;
+  const alt=buffered??sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
   try{renderFirstSky(s,orbit.getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
   if(stageVisible||s.mode!=='playing'){
    const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
@@ -558,7 +594,7 @@ function renderToday(s){
     clock=document.createElement('time');
     caption.replaceChildren(clock,document.createTextNode(''));
    }
-   text(clock,timeText(s.at,s.zone));
+   clockText(clock,timeText(s.at,s.zone));
    const suffix=' · '+t(alt>=0?'sun':'below');
    if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
   }

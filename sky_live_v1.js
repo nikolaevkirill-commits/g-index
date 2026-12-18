@@ -502,7 +502,7 @@ function render(state){
  // The final selected instant still needs dynamic content but not a second
  // pass over unchanged navigation, source links and observer settings.
  const moving=(s.mode==='playing'||(s.playbackStop&&host.dataset.clockMode==='playing'))&&clockContext===context&&host.dataset.state==='ready'&&host.querySelector('.nr-sl-top')&&host.dataset.clockMode!=='now';
- const same=moving&&s.resuming&&last&&+last.time===s.at;
+ const same=moving&&s.resuming&&frameNodes&&Object.values(frameNodes).every(node=>!node||node.isConnected)&&last&&+last.time===s.at;
  clockContext=context;
  last=c;
  if(host.dataset.state!=='ready')host.dataset.state='ready';
@@ -571,7 +571,7 @@ function render(state){
   const details=content.querySelector('.nr-sl-positions');if(horizonWasOpen&&details)details.open=true;
   const credit=window.SRP0Layout?.cosmosCredit?.();if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
  }
- if(!frameNodes?.overlay.isConnected||frameNodes.content!==content){
+ if(!frameNodes||frameNodes.content!==content||Object.values(frameNodes).some(node=>node&&!node.isConnected)){
   const find=selector=>content.querySelector(selector);
   frameNodes={content,overlay:find('.nr-sl-light'),sun:find('.nr-sl-suncard'),details:find('.nr-sl-positions'),
    sky:find('.nr-sl-sky'),moon:find('.nr-sl-moonbox>span'),note:find('.nr-sl-moonbox>small'),aurora:find('[data-aurora-content]'),foot:find('.nr-sl-foot')};
