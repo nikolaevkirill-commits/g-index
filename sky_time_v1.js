@@ -303,20 +303,25 @@ function shiftSun(x,y){
  const unit=' * min(100cqw / 390, 100cqh / 106)';
  return 'translate(calc('+x+unit+'),calc('+y+unit+'))';
 }
+// Parse the same path as the static chart once per observer and civil day.
+// Playback scrubs only the presentation layer. The clock and pause use exact ephemerides.
+let orbitEffect=null;
+function prepareSolarPath(marker){
+ orbitEffect=null;
+ if(!window.KeyframeEffect||!window.Animation)return;
+ try{
+  const frames=solarPath.map((sample,i)=>({offset:i/(solarPath.length-1),transform:sample.transform}));
+  orbitEffect=new KeyframeEffect(marker,frames,{duration:PLAY_MS,easing:'linear',fill:'both'});
+ }catch{ /* Direct positioning remains available without compositing. */ }
+}
 function followSolarPath(marker,s){
- if(s.mode!=='playing'||sunMotion||!marker.animate||!solarPath.length)return;
- const until=s.end-1,remaining=until-s.at;
- if(remaining<=0)return;
- const loc=s.loc;
- const transform=at=>shiftSun(X((at-s.start)/(s.end-s.start)).toFixed(2),Y(sun(at,loc)).toFixed(2));
- const frames=[{offset:0,transform:transform(s.at)}];
- for(const sample of solarPath){
-  if(sample.at>s.at&&sample.at<until)frames.push({offset:(sample.at-s.at)/remaining,transform:sample.transform});
- }
- frames.push({offset:1,transform:transform(until)});
- // Chromium and WebKit can interpolate a transform between clock samples.
- // JS still owns the instant used by labels, pause, and the deep link.
- sunMotion=marker.animate(frames,{duration:PLAY_MS*remaining/(s.end-s.start-1),easing:'linear',fill:'both'});
+ if(s.mode!=='playing'||sunMotion||orbitEffect?.target!==marker||s.at>=s.end-1)return;
+ try{
+  const motion=new Animation(orbitEffect,document.timeline);
+  motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
+  motion.play();
+  sunMotion=motion;
+ }catch{orbitEffect=null;}
 }
 const X=f=>18+354*f, Y=h=>51-.48*h;
 let headerVisible=true;
@@ -492,6 +497,7 @@ function renderToday(s){
    const rise=find('rise'),set=find('set'),noon=find('noon');
    mark(rise,'↑ '+t('rise'),100);mark(set,'↓ '+t('set'),100);
    if(noon){const na=sun(+noon,loc);mark(noon,t('noon'),Math.max(10,Y(na)-7).toFixed(1));}
+   prepareSolarPath(panel.querySelector('[data-time-sun]').ownerSVGElement);
    chartKey=key;
   }
   const alt=sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
