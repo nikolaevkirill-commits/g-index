@@ -198,8 +198,8 @@ function isolateClock(){
  .sr-time-controls [data-time-mode]{padding-block-start:8px}
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
   display:inline-block;contain:layout;isolation:isolate}
- .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
-  inline-size:calc(4ch + .4em);contain:layout inline-size;transform:translateZ(0)}
+ .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage [data-time-alt] time{
+  transform:translateZ(0)}
  @media(prefers-reduced-motion:no-preference){
   .sr-sky-motion .sr-time-controls{transform:translateZ(0)}
   .sr-sky-motion :is(.sr-time-glow,.sr-time-shade,.nr-sl-light){will-change:opacity}
