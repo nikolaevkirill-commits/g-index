@@ -116,8 +116,9 @@ function sun(at,loc){
  return Astronomy.Horizon(time,obs,eq.ra,eq.dec,'normal').altitude;
 }
 function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
-function notify(playbackStop=false,resuming=false){
- const state=snapshot();
+function notify(playbackStop=false,resuming=false,day=null){
+ // Location changes call live() and cancel the current playback session.
+ const state=day?{...day,at:selected,mode:playing?'playing':'selected',allowed:allowed()}:snapshot();
  if(resuming===true)state.resuming=true;
  if(playbackStop===true)state.playbackStop=true;
  if(state.mode!=='playing'&&!state.playbackStop)previewCache=null;
@@ -168,12 +169,12 @@ function toggle(){
    if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
    cursor=tick;selected=finished?end:atTick(tick);
    if(selected===end)stop();else fill();
-   notify(!playing);
+   notify(!playing,false,s);
    if(!playing)live?.clearFrames?.();
   }
   if(playing)frame=requestAnimationFrame(step);
  }
- notify(false,s.mode==='selected');frame=requestAnimationFrame(step);
+ notify(false,s.mode==='selected',s);frame=requestAnimationFrame(step);
 }
 function text(el,value){
  if(el.textContent===value)return;
@@ -196,7 +197,12 @@ function isolateClock(){
  .sr-time-controls [data-time-mode]{padding-block-start:8px}
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
   display:inline-block;contain:layout;isolation:isolate}
- .sr-time-controls[data-mode=playing] time{transform:translateZ(0)}
+ .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
+  inline-size:calc(4ch + .4em);contain:layout inline-size;transform:translateZ(0)}
+ @media(prefers-reduced-motion:no-preference){
+  .sr-sky-motion .sr-time-controls{transform:translateZ(0)}
+  .sr-sky-motion :is(.sr-time-glow,.sr-time-shade,.nr-sl-light){will-change:opacity}
+ }
  .sr-time-controls label .sr-time-track{display:none}
  @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
   .sr-time-controls input:not(:focus):not(:active){opacity:0;content-visibility:hidden}
@@ -204,7 +210,7 @@ function isolateClock(){
    display:block;position:absolute;bottom:11px;left:7px;right:7px;height:4px;
    background:#70819a;border-radius:4px;pointer-events:none}
   .sr-time-track i,.sr-time-track b{position:absolute;inset:0}
-  .sr-time-controls[data-mode=playing] .sr-time-track :is(i,b){will-change:transform}
+  .sr-sky-motion .sr-time-controls .sr-time-track :is(i,b){will-change:transform}
   .sr-time-track i{background:#f3c879;transform-origin:left}
   .sr-time-track b::after{content:'';position:absolute;left:-7px;top:-5px;
    width:14px;height:14px;border-radius:50%;background:#f3c879}
@@ -237,7 +243,7 @@ function controls(host){
  watcher?.observe(el);
  el.addEventListener('focusin',()=>{if(!visible&&playing)refresh();});
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
- let key='',layerRelease=0;
+ let key='';
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
  const track=range.nextElementSibling;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
@@ -262,24 +268,6 @@ function controls(host){
   if(nextKey===key)return;
   key=nextKey;
   text(el.querySelector('[data-time-label]'),t('day'));
-  // Retain the composited layers until the final transform is painted.
-  {
-   cancelAnimationFrame(layerRelease);
-   const glow=host.querySelector('.sr-time-glow'),shade=host.querySelector('.sr-time-shade,.nr-sl-light');
-   if(s.mode==='playing')el.style.willChange='transform';
-   if(s.mode==='playing'&&glow)glow.style.willChange='transform,opacity';
-   if(s.mode==='playing'&&shade)shade.style.willChange='opacity';
-   if(s.mode!=='playing'){
-    let left=3;
-    const release=()=>{
-     if(--left){layerRelease=requestAnimationFrame(release);return;}
-     el.style.willChange='';
-     if(glow)glow.style.willChange='';
-     if(shade)shade.style.willChange='';
-    };
-    layerRelease=requestAnimationFrame(release);
-   }
-  }
   text(play,t(s.mode==='playing'?'pause':'play'));
   const reason=!s.allowed?t('motion'):s.mode==='selected'&&s.at>=s.end-1?t('endOfDay'):'';
   if(play.disabled!==Boolean(reason))play.disabled=Boolean(reason);
@@ -556,7 +544,7 @@ function renderToday(s){
   updateControls(s);
   return;
  }
- renderToday.readyClock=s.mode==='playing'?key:null;renderToday.owner=panel;
+ renderToday.readyClock=key;renderToday.owner=panel;
  panel.querySelector('[data-time-sun]').style.visibility='';
  text(panel.querySelector('h2'),t('title'));
  // FP569f (R-08): a saved place without a name is «Ваше місце», not an IANA identifier; the zone stays in the controls line.
