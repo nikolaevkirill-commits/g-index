@@ -11,6 +11,21 @@ const sky=JSON.parse(fs.readFileSync(path.join(root,'consumer_cloud/sky.json'),'
 // The fixed clock must not precede the feed's generated_at, or the page (correctly) shows a clock-skew notice and re-renders.
 const feedAt=Date.parse(JSON.parse(fs.readFileSync(path.join(root,'consumer_cloud/forecast.json'),'utf8')).generated_at||0)||0;
 const NOW=new Date(Math.max(Date.parse(sky.daily[0].date+'T07:00:00Z'),feedAt+3600e3));
+// The current Kyiv day uses the live instant. Compare it independently with
+// Swiss Ephemeris at the same fixed clock. Other days retain the noon oracle.
+const todayKey=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(NOW);
+const currentGrahas=JSON.parse(require('node:child_process').execFileSync(process.env.PYTHON||'python',['-c',`
+import json,sys,swisseph as swe
+swe.set_sid_mode(swe.SIDM_LAHIRI)
+jd=float(sys.argv[1])/86400000+2440587.5
+out={}
+for name,body in [('Moon',swe.MOON),('Jupiter',swe.JUPITER),('Saturn',swe.SATURN)]:
+    pos,flags=swe.calc_ut(jd,body,swe.FLG_MOSEPH|swe.FLG_SIDEREAL|swe.FLG_SPEED)
+    assert flags & swe.FLG_MOSEPH
+    out[name]=dict(sign=int(pos[0]/30),nakshatra=int(pos[0]*27/360))
+print(json.dumps(out))
+`,String(+NOW)],{encoding:'utf8'}));
+console.log('Natal reference',todayKey,NOW.toISOString(),'Moon nakshatra (zero based)',currentGrahas.Moon.nakshatra);
 const NATAL_SIGN=10,NATAL_NAK=24,TARA=['Janma','Sampat','Vipat','Kshema','Pratyak','Sadhana','Naidhana','Mitra','Atimitra'];
 const TARA_UK=['Джанма','Сампат','Віпат','Кшема','Пратьяк','Садхана','Найдхана','Мітра','Атімітра'];
 const fixture={name:'',date:'1990-06-15',time:'14:20',utcOff:4,tz:'Europe/Kyiv',profile:'general'};
@@ -57,7 +72,7 @@ try{await require('./verify local horoscope.cjs')(b,'http://127.0.0.1:'+srv.addr
  const dates=await p.evaluate(()=>[...document.querySelector('#nrRoute-today [data-overview="today"] select').options].map(o=>o.value));
  if(process.argv.includes('--slow-render'))await p.evaluate(()=>{const raf=requestAnimationFrame,caf=cancelAnimationFrame,jobs=new Map();let seq=0;window.requestAnimationFrame=cb=>{const id=--seq,job={};jobs.set(id,job);job.timer=setTimeout(()=>{job.frame=raf(t=>{jobs.delete(id);cb(t)})},650);return id};window.cancelAnimationFrame=id=>{const job=jobs.get(id);if(!job)return caf(id);clearTimeout(job.timer);if(job.frame!==undefined)caf(job.frame);jobs.delete(id)}});
  for(const day of sky.daily.slice(0,10)){if(!dates.includes(day.date))continue;
-  const g=day.grahas,grp=((g.Moon.nakshatra-NATAL_NAK)%27+27)%27%9+1;
+  const g=day.date===todayKey?currentGrahas:day.grahas,grp=((g.Moon.nakshatra-NATAL_NAK)%27+27)%27%9+1;
   const expectedTara=(lang==='uk'?TARA_UK:TARA)[grp-1];
   await p.evaluate(ds=>{const sel=document.querySelector('#nrRoute-today [data-overview="today"] select');sel.value=ds;sel.dispatchEvent(new Event('change',{bubbles:true}));},day.date);
   // Consumer refresh and rAF can rebuild this card after 350 ms. Read one atomic snapshot
