@@ -8,6 +8,7 @@ const T={
  label:['позначка NOAA G1','NOAA label G1','etiqueta G1 de NOAA','mention G1 de la NOAA'],
  dual:['Два рівні NOAA','Two NOAA levels','Dos niveles NOAA','Deux niveaux NOAA'],
  hint:['Попередній сигнал — прогноз Kp 4,67 із позначкою G1. Основне попередження — Kp від 5. Показуємо найсильніший сигнал за найближчі 72 години.','Watch for Kp 4.67 marked G1. Alert at Kp 5 or above. The strongest signal within 72 hours is shown.','Aviso previo para Kp 4,67 con G1. Alerta desde Kp 5. Se muestra la señal más intensa en 72 horas.','Vigilance pour Kp 4,67 avec G1. Alerte dès Kp 5. Le signal le plus fort sur 72 heures est affiché.'],
+ horizon:['прогноз NOAA на найближчі 72 години. Час збурення може змінитися','NOAA forecast for the next 72 hours. Timing may change','previsión de NOAA para las próximas 72 horas. El momento puede variar','prévision de la NOAA pour les 72 prochaines heures. L’horaire peut changer'],
  watch:['Можливе збурення','Possible disturbance','Posible perturbación','Perturbation possible'],
  storm:['Прогноз магнітної бурі','Geomagnetic storm forecast','Previsión de tormenta geomagnética','Prévision de tempête géomagnétique'],
  actual:['Зафіксовано магнітну бурю','Geomagnetic storm observed','Tormenta geomagnética observada','Tempête géomagnétique observée'],
@@ -87,7 +88,7 @@ function gLevel(kp){return globalThis.NRThreeDayForecast.noaaG(kp)}
 function bannerHtml(pref,hit){const g=gLevel(hit.kp);
  const level=pref.kp==='dual'?(hit.kind==='obs'?'actual':hit.watch?'watch':'storm'):null;
  const title=level?t(level):t('hit')+' '+pref.kp;
- const what=hit.kind==='obs'?t('obs'):level==='storm'?'NOAA · '+slotText(hit.start):t('fc')+' '+slotText(hit.start);
+ const what=hit.kind==='obs'?t('obs'):level?t('horizon'):t('fc')+' '+slotText(hit.start);
  return `<div class="sr-kpt-alert" role="${level==='watch'?'status':'alert'}" data-kp-level="${level||'personal'}" data-kp-threshold-alert data-kp-hit="${hit.kp}" data-kp-kind="${hit.kind}" data-kp-slot="${new Date(hit.start).toISOString()}"><p><b>${esc(title)}:</b> Kp ${esc(nf(hit.kp))}${g?` (${esc(level==='watch'?t('label'):level?'G'+g:t('g')+g)})`:''} — ${esc(what.replace(/\.$/,''))}.</p><button type="button" data-kp-threshold-dismiss>${esc(t('dismiss'))}</button></div>`}
 function settingsHtml(pref){
  const dual=pref?.kp==='dual';
