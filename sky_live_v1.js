@@ -18,8 +18,9 @@ const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
  self.onmessage=({data:{id,loc,times}})=>{
-  const frames=times.map(at=>compute(new Date(at),loc));
-  self.postMessage({id,frames});
+  // A later sample must not hold up the first one on a slow CPU.
+  if(times.length)self.postMessage({id,frames:[compute(new Date(times[0]),loc)]});
+  if(times.length>1)self.postMessage({id,frames:times.slice(1).map(at=>compute(new Date(at),loc))});
  };
  return;
 }

@@ -155,10 +155,11 @@ function toggle(){
  const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
  let cursor=0,prepared=0;
  function fill(){
-  if(!live?.prepare||prepared>cursor+6||atTick(prepared)===end)return;
+  if(!live?.prepare||prepared>cursor+3||atTick(prepared)===end)return;
   const batch=[];
   prepared=Math.max(prepared,cursor);
-  while(batch.length<14&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  // Publish the first few instants before the next tick, then refill ahead of the clock.
+  while(batch.length<5&&atTick(prepared)<end)batch.push(atTick(++prepared));
   live.prepare(s.loc,batch,cursor===0);
  }
  fill();
