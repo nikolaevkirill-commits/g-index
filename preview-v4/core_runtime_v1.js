@@ -15305,6 +15305,7 @@ function runDataRefresh(reason){
         const btn=el('btnRefresh');if(btn)btn.disabled=false;
         window.__lastRefreshCycle={reason:activeReason,startedAt:started,finishedAt:Date.now(),
           generation,status:errorCount?'partial':'completed',errorCount,pendingReason:_pendingRefreshReason};
+        window.dispatchEvent(new Event('sr:kp-settled'));
       }
       next=_pendingRefreshReason;
     }while(next);
