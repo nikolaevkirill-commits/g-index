@@ -23,7 +23,7 @@ module.exports = async function verifyPolarMap(browser, base) {
    localStorage.setItem('gidx_onboard_done_v2','1');localStorage.setItem('srPrivacyNoticeDismissed','1');
    const proto=CanvasRenderingContext2D.prototype, fill=proto.fillText, draw=proto.drawImage;
    proto.fillText=function(text,...args){
-    if(this.canvas.closest('.sr-pu-art')&&text.endsWith(' полюс'))window.lastPolarLabel=text;
+    if(this.canvas.closest('.sr-pu-art')&&text.endsWith(' полюс')){window.lastPolarLabel=text;window.lastPolarCanvas=this.canvas;}
     return fill.call(this,text,...args);
    };
    proto.drawImage=function(layer,...args){
@@ -42,9 +42,26 @@ module.exports = async function verifyPolarMap(browser, base) {
   await p.waitForFunction(()=>document.querySelector('[data-kp-pulse]')?.dataset.tone==='unsettled');
   const firstLabels=[];
   for(const [id,pole] of [['kyiv','Північний полюс'],['sao-paulo','Південний полюс'],['tokyo','Північний полюс']]){
-   await p.evaluate(city=>NRLocalContext.choose(SRSkyTime.cityPresets().find(v=>v.cityId===city)),id);
-   await canvas.scrollIntoViewIfNeeded();
-   await p.waitForFunction(expected=>window.lastPolarLabel===expected,pole);
+   const zone=await p.evaluate(city=>{
+    const selected=SRSkyTime.cityPresets().find(v=>v.cityId===city);
+    if(!NRLocalContext.choose(selected))throw Error('city rejected: '+city);
+    return selected.zone;
+   },id);
+   // Changing city can move the canvas after scroll. Painting is visibility-gated.
+   // Confirm the new city and its own visible canvas, never a previous label.
+   await p.waitForFunction(({zone,pole})=>{
+    const host=document.querySelector('[data-kp-pulse]'),c=host?.querySelector('canvas');
+    const sig=host?.querySelector('.sr-pu-bars')?.dataset.sig;
+    if(!c||!sig||JSON.parse(sig)[1]!==zone)return false;
+    const rect=c.getBoundingClientRect();
+    if(!rect.height||rect.bottom<=0||rect.top>=innerHeight){
+     c.scrollIntoView({block:'center',behavior:'instant'});return false;
+    }
+    return window.lastPolarCanvas===c&&window.lastPolarLabel===pole;
+   },{zone,pole}).catch(async error=>{
+    console.error('Polar paint timeout',id,await canvas.evaluate(c=>({y:c.getBoundingClientRect().y,visible:c.closest('[data-kp-pulse]').srVisible,hidden:document.hidden,label:window.lastPolarLabel})));
+    throw error;
+   });
    assert.equal(await bars.count(),8);
    firstLabels.push(await bars.first().getAttribute('aria-label'));
   }

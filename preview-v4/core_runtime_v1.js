@@ -564,11 +564,20 @@ const sunriseUTC = d => {
   } catch(e2){ window.NRDiagnostics?.record('legacy.catch.51','recoverable'); }
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 3, 51, 0));
 };
-// v87.90 fix: localWeekday — день тижня у локальній зоні (для Vara/Hora).
-// Раніше використовувався dateUTC.getUTCDay() — це баг для юзерів, які перетинають межі дня:
-// Київ 02:00 ночі понеділка = UTC 23:00 неділі → getUTCDay()=0 (Sun), а має бути 1 (Mon).
-// Vara і Hora — астрономічні концепти "за локальним сходом сонця", тому локал-день правильний.
-const localWeekday = d => new Date(d).getDay(); // 0=Sun..6=Sat у локальному часі браузера
+// The historical research path keeps its own convention. UI uses the selected observer.
+const localWeekday = d => new Date(d).getDay();
+function varaLocation(){
+  return globalThis.NRLocalContext?.current?.() || {lat:50.45,lon:30.52,zone:'Europe/Kyiv'};
+}
+function varaDay(at,place=varaLocation()){
+  if(!globalThis.Astronomy?.SearchRiseSet||!globalThis.SkyRhythmCivil?.solarDay)return null;
+  return globalThis.SkyRhythmCivil.solarDay(at,place);
+}
+function renderObserverPanchanga(){
+  const now=new Date(),day=varaDay(now);
+  renderPanchanga(day?new Date(day.rise):now);
+}
+
 const sameUTCDay = (a,b)=> a.getUTCFullYear()===b.getUTCFullYear() && a.getUTCMonth()===b.getUTCMonth() && a.getUTCDate()===b.getUTCDate();
 const addDays = (dateUTC, n)=> new Date(Date.UTC(dateUTC.getUTCFullYear(), dateUTC.getUTCMonth(), dateUTC.getUTCDate()+n));
 
@@ -4836,7 +4845,7 @@ function _computeAiRaw(dateTimeUTC, kp=null){
     // Це призводило до Pᵢ-стрибків коли Hero перетинала межу tithi всередині дня.
     const _dayRef = (typeof sunriseUTC === 'function') ? sunriseUTC(dateTimeUTC) : dateTimeUTC;
     if(_dayRef._solarUnavailable) throw new Error('solar_unavailable');
-    const panch = computePanchanga(_dayRef);
+    const panch = computePanchanga(_dayRef,null,null);
     // v30.1: часткові Tithi scores додані в Pi
     // Amavasya(idx=29,score=-3) і Purnima(idx=14,score=0,нейтральна v14.2) виключені — вже в Li
     // Ekadashi(idx=10,25) виключено — вже в ei через ICS
@@ -7274,14 +7283,15 @@ const PANCHAK_TYPES_BY_WEEKDAY = {
   6: 'Mrityu Panchak' // Saturday — death risk (most severe)
 };
 
-function computePanchanga(dateUTC, displayLunar = null){
+function computePanchanga(dateUTC, displayLunar = null, observer = varaLocation()){
+  const solar = observer ? varaDay(dateUTC,observer) : null;
   // v137.1 correctness: cache by exact requested timestamp, not by rounded minute.
   // Tithi/nakshatra/yoga may cross a boundary anywhere within a minute.
   // Identical timestamp requests still share the expensive calculation; the 20-entry bound remains.
   let _pKey;
   try {
     const _pMs = dateUTC instanceof Date ? dateUTC.getTime() : new Date(dateUTC).getTime();
-    _pKey = Number.isFinite(_pMs) ? [_pMs, _userLat, _userLon, displayLunar ? "shared-lunar-display" : "legacy"].join('|') : null;
+    _pKey = Number.isFinite(_pMs) ? [_pMs, _userLat, _userLon, observer?.zone, observer?.lat, observer?.lon, solar?.rise, displayLunar ? "shared-lunar-display" : "legacy"].join('|') : null;
     if (!window.__panchMemo) window.__panchMemo = {};
     if (_pKey !== null && window.__panchMemo[_pKey]) return window.__panchMemo[_pKey];
   } catch(_e) { globalThis.NRDiagnostics?.record('catch.132','recoverable');  _pKey = null; }
@@ -7315,9 +7325,8 @@ function computePanchanga(dateUTC, displayLunar = null){
     nextScore: nextTithiIdx !== null ? TITHI_SCORE[nextTithiIdx] : null,
   };
 
-  // Vara: v87.90 fix — локальний день тижня (раніше getUTCDay() давав неправильний результат вночі)
-  const varaIdx = localWeekday(dateUTC); // 0=Sun,1=Mon,...,6=Sat у локальному часі
-  const vara = VARA_DATA[varaIdx];
+  const varaIdx = observer ? solar?.weekday : localWeekday(dateUTC);
+  const vara = VARA_DATA[varaIdx] || {available:false,name:'—',planet:'—',score:null,note:'Немає даних про схід Сонця'};
 
   // Nakshatra: Meeus Ch.47 точний місячний алгоритм
   // Ідентичний блоку personal-розрахунку — уникає ±3–5° похибки простого синусоїда
@@ -7335,7 +7344,7 @@ function computePanchanga(dateUTC, displayLunar = null){
   const gandaMoolDetails = isGandaMool ? GANDA_MOOL_DETAILS[nakIdx] : null;
   // v88.8.16: Panchak detection
   const isPanchak = PANCHAK_INDICES.includes(nakIdx);
-  const panchakWeekday = localWeekday(dateUTC);
+  const panchakWeekday = varaIdx;
   const panchakType = isPanchak ? (PANCHAK_TYPES_BY_WEEKDAY[panchakWeekday] || '') : '';
   // v88.8.41-fp102: ВИПРАВЛЕНО — за Pulippani bird визначається через JANMA nakshatra
   // людини (фіксований назавжди), не nakshatra поточного дня. Поточний день впливає
@@ -7415,10 +7424,10 @@ function computePanchanga(dateUTC, displayLunar = null){
     karana = {name:'Нага',nameEn:'Naga',type:'Стала',score:0,note:'Небезпечні ситуації — обережно',isVishti:false};
   }
 
-  // Rahu/Yama/Gulika use the same canonical Meeus sunrise/sunset anchor as
-  // computeAi and the rest of Panchanga. This changes display windows only;
+  // Rahu/Yama/Gulika use the observer sunrise in the UI. Only the legacy
+  // computeAi path retains its original Meeus sunrise/sunset anchor;
   // frozen scores and Pi are untouched.
-  const _solarPair = sunRiseSetUTC_Meeus(dateUTC, _userLat, _userLon);
+  const _solarPair = observer ? {sunrise:new Date(solar?.rise??NaN),sunset:new Date(solar?.set??NaN)} : sunRiseSetUTC_Meeus(dateUTC, _userLat, _userLon);
   const _dayStartMs = Date.UTC(dateUTC.getUTCFullYear(),dateUTC.getUTCMonth(),dateUTC.getUTCDate());
   const srH = (_solarPair.sunrise.getTime()-_dayStartMs)/3600000;
   const ssH = (_solarPair.sunset.getTime()-_dayStartMs)/3600000;
@@ -7446,7 +7455,7 @@ function computePanchanga(dateUTC, displayLunar = null){
   // Усі три (Rahu/Yama/Gulika) — інаусп. Tradition: avoid important work.
   const YAMA_ORDER = [5,4,3,2,1,7,6];
   const GULIKA_ORDER = [7,6,5,4,3,2,1];
-  const wday = localWeekday(dateUTC); // v87.90: локальний день
+  const wday = varaIdx; // v87.90: локальний день
   const rahuStartH = srH + segH * (RAHU_ORDER[wday] - 1); // UTC
   const rahuEndH   = rahuStartH + segH;
   const yamaStartH = srH + segH * (YAMA_ORDER[wday] - 1);
@@ -7465,13 +7474,13 @@ function computePanchanga(dateUTC, displayLunar = null){
     end:   toHHMM(rahuEndH),
     active: rahuActive,
     score: rahuActive ? -1 : 0,
-    note: Number.isFinite(srH)&&Number.isFinite(ssH) ? 'UTC · Meeus canonical sunrise' : 'Недоступно: немає сходу/заходу Сонця для цього дня',
+    note: Number.isFinite(srH)&&Number.isFinite(ssH) ? (observer ? 'UTC · Astronomy Engine' : 'UTC · Meeus canonical sunrise') : 'Недоступно: немає сходу/заходу Сонця для цього дня',
     // v88.8.12: додаткові канонічні windows для повної панчанги
     yamagandam: { start: toHHMM(yamaStartH), end: toHHMM(yamaEndH), active: yamaActive },
     gulika:     { start: toHHMM(gulikaStartH), end: toHHMM(gulikaEndH), active: gulikaActive }
   };
 
-  const _pResult = { tithi, vara, nakshatra, yoga, karana, rahu, phaseDeg };
+  const _pResult = { tithi, vara, varaIdx, nakshatra, yoga, karana, rahu, phaseDeg };
   try {
     if (_pKey !== null && window.__panchMemo) {
       window.__panchMemo[_pKey] = _pResult;
@@ -7600,7 +7609,7 @@ function computePanchangaState(dateUTC){
 
   // Advice sources
   const tAdv = TITHI_ADVICE[p.tithi.num - 1] || null;
-  const vAdv = VARA_ADVICE[localWeekday(dateUTC)] || null; // v87.90: локальний день
+  const vAdv = VARA_ADVICE[p.varaIdx] || null; // v87.90: локальний день
   const nAdv = NAKSHATRA_ADVICE[p.nakshatra.type] || null;
   const yAdv = YOGA_ADVICE[p.yoga.num - 1] || null;
   const kAdv = p.karana.isVishti
@@ -7648,7 +7657,7 @@ function computePanchangaState(dateUTC){
   // Discrepancy real-time vs noon
   let panchDiscrepancy = '';
   try {
-    const pSunrise = computePanchanga(sunriseUTC(dateUTC));
+    const pSunrise = computePanchanga(new Date(varaDay(dateUTC)?.rise ?? +dateUTC));
     const diffs = [];
     if(p.yoga.name !== pSunrise.yoga.name) diffs.push(`Yoga: зараз ${p.yoga.name}, на сході Сонця ${pSunrise.yoga.name}`);
     if(p.nakshatra.name !== pSunrise.nakshatra.name) diffs.push(`Nak: зараз ${p.nakshatra.name}, на сході Сонця ${pSunrise.nakshatra.name}`);
@@ -8918,6 +8927,11 @@ function _renderSolarRhythm(refDateUTC){
 }
 
 // v85b: renderPanchanga — backward-compatible wrapper
+if(typeof document!=='undefined'){
+  document.addEventListener('nr:location',()=>{
+    if(document.querySelector('#panchGrid')?.childElementCount)renderObserverPanchanga();
+  });
+}
 function renderPanchanga(dateUTC){
   const state = computePanchangaState(dateUTC);
   _lastPanchCtx = state.ctx;
@@ -8960,7 +8974,7 @@ function renderDayForecast(last3D, kUse, ai) {
   // v87.9: якщо Панчанга вже рендерена раніше — оновити panchBestTime з новими slots
   try {
     if (document.getElementById('panchBestTime') && typeof _lastPanchCtx !== 'undefined' && _lastPanchCtx) {
-      renderPanchanga(sunriseUTC(new Date(todayKyivStr()+'T12:00:00Z')));
+      renderObserverPanchanga();
     }
   } catch(e){ window.NRDiagnostics?.record('legacy.catch.112','recoverable'); }
   // fp24: heat strip must re-render from same _daySlots as panchBestTime — avoids stale data-gval mismatch
@@ -14121,7 +14135,7 @@ function renderAntiAction(){
 
   const _now = new Date(todayKyivStr()+'T12:00:00Z');
   // v87.90 fix: використовую noonUTC щоб узгодити з Panchanga картою (раніше Anti-action міг показувати інший Tithi через time-of-day shift)
-  const _refDate = (typeof sunriseUTC === 'function') ? sunriseUTC(_now) : _now;
+  const _refDate = _now;
   let _panch = null;
   try { if(typeof computePanchanga === 'function') _panch = computePanchanga(_refDate); } catch(e){ globalThis.NRDiagnostics?.record('catch.193','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
 
@@ -14133,7 +14147,7 @@ function renderAntiAction(){
   const _items = [];
   try {
     const _tAdv = (typeof TITHI_ADVICE !== 'undefined') ? TITHI_ADVICE[_panch.tithi.num - 1] : null;
-    const _vAdv = (typeof VARA_ADVICE !== 'undefined') ? VARA_ADVICE[localWeekday(_refDate)] : null; // v87.90: локальний день
+    const _vAdv = (typeof VARA_ADVICE !== 'undefined') ? VARA_ADVICE[_panch.varaIdx] : null; // v87.90: локальний день
     const _nAdv = (typeof NAKSHATRA_ADVICE !== 'undefined') ? NAKSHATRA_ADVICE[_panch.nakshatra.type] : null;
     const _yAdv = (typeof YOGA_ADVICE !== 'undefined') ? YOGA_ADVICE[_panch.yoga.num - 1] : null;
     const _kVishti = _panch.karana && _panch.karana.isVishti;
@@ -14718,7 +14732,7 @@ async function loadAllLite(){
     const _yield = () => new Promise(r => (typeof requestIdleCallback==='function' ? requestIdleCallback(()=>r(), {timeout:500}) : setTimeout(r,0)));
     (async () => {
       await _yield();
-      try{ renderPanchanga(sunriseUTC(new Date(todayKyivStr()+'T12:00:00Z'))); }catch(e){ globalThis.NRDiagnostics?.record('catch.221','recoverable');  console.warn('[fp138 lite panch]', e.message); }
+      try{ renderObserverPanchanga(); }catch(e){ globalThis.NRDiagnostics?.record('catch.221','recoverable');  console.warn('[fp138 lite panch]', e.message); }
       await _yield();
       try{
         const _syn27 = Array.from({length:27},(_,i)=>{ const d=new Date(todayKyivStr()+'T12:00:00Z'); d.setUTCHours(0,0,0,0); d.setUTCDate(d.getUTCDate()+i-7); return {date:d, flux:null, Ap:null, kpMax:kp0, _synthetic:true}; });
@@ -15137,7 +15151,7 @@ async function loadAll(){
   }
 
   try{
-    renderPanchanga(sunriseUTC(new Date(todayKyivStr()+'T12:00:00Z'))); // v37.6: noon для консистентності з G
+    renderObserverPanchanga(); // v37.6: noon для консистентності з G
   }catch(e){ globalThis.NRDiagnostics?.record('catch.238','recoverable');  console.error('renderPanchanga error:', e); }
 
   // 27-day (P0: fallback на 45-day-forecast.json)
@@ -15756,19 +15770,11 @@ function calcSunTimes(dateUTC) {
 }
 
 function _horaSolarDay(dateUTC){
-  const now = dateUTC.getTime();
-  // Scan UTC anchors: solar sunrise can fall on an adjacent UTC date by longitude.
-  for(let offset=-2;offset<=1;offset++){
-    const anchor=addDays(dateUTC,offset), next=addDays(anchor,1);
-    const pair=sunRiseSetUTC_Meeus(anchor,_userLat,_userLon);
-    const nextPair=sunRiseSetUTC_Meeus(next,_userLat,_userLon);
-    const rise=pair.sunrise.getTime(), set=pair.sunset.getTime(), nextRise=nextPair.sunrise.getTime();
-    if(Number.isFinite(rise)&&rise<set&&set<nextRise&&now>=rise&&now<nextRise){
-      return {rise,set,nextRise,firstIdx:HORA_DAY_LORD[localWeekday(pair.sunrise)]};
-    }
-  }
-  return null;
+  const day=varaDay(dateUTC);
+  if(!day||!(day.rise<day.set&&day.set<day.nextRise&&+dateUTC<day.nextRise))return null;
+  return {...day,firstIdx:HORA_DAY_LORD[day.weekday]};
 }
+
 function calcHora(dateUTC) {
   const day=_horaSolarDay(dateUTC);
   if(!day)return {planet:null,end:'—',minLeft:0,unavailable:true};
@@ -15778,7 +15784,7 @@ function calcHora(dateUTC) {
   const slot=Math.min(11,Math.floor((now-start)/duration));
   const endMs=start+(slot+1)*duration;
   return {planet:HORA_ORDER[(day.firstIdx+(isDay?0:12)+slot)%7],
-    end:new Date(endMs).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}),
+    end:new Date(endMs).toLocaleTimeString('uk-UA',{timeZone:varaLocation().zone,hour:'2-digit',minute:'2-digit'}),
     minLeft:Math.ceil((endMs-now)/60000),endMs};
 }
 

@@ -83,5 +83,30 @@
     if(+cursor!==+end)throw new Error('INCOMPLETE_DAY');
     return {status:'available',date,zone,start,end,segments,source:L?L.version:'astronomy_engine_geometric_phase',scope:'astronomical_tithi_intervals_not_religious_observances'};
   }
-  root.SkyRhythmCivil=Object.freeze({civilDay,sunrise,atSunrise,dayIntervals});
+  // Use the observer's civil calendar, not the machine's timezone.
+  const solarCache=new Map();
+  function solarEvents(date,lat,lon,zone){
+    const key=[date,lat,lon,zone].join('|');
+    if(solarCache.has(key))return solarCache.get(key);
+    const start=sunrise(date,lat,lon,zone);
+    const set=start&&root.Astronomy.SearchRiseSet('Sun',new root.Astronomy.Observer(lat,lon,0),-1,start,1.5);
+    const item={rise:start?+start:NaN,set:set?+set.date:NaN};
+    if(solarCache.size>=32)solarCache.delete(solarCache.keys().next().value);
+    solarCache.set(key,item);
+    return item;
+  }
+  function solarDay(at,{lat,lon,zone}){
+    const now=+at;
+    let date=civilDay(new Date(now),zone);
+    const shift=(d,n)=>new Date(Date.parse(d+'T00:00Z')+n*86400000).toISOString().slice(0,10);
+    let pair=solarEvents(date,lat,lon,zone);
+    if(now<pair.rise){
+      date=shift(date,-1);
+      pair=solarEvents(date,lat,lon,zone);
+    }
+    if(!(now>=pair.rise))return null;
+    const nextRise=solarEvents(shift(date,1),lat,lon,zone).rise;
+    return {...pair,nextRise,date,weekday:new Date(date+'T00:00Z').getUTCDay()};
+  }
+  root.SkyRhythmCivil=Object.freeze({solarDay,civilDay,sunrise,atSunrise,dayIntervals});
 })(typeof window==='undefined'?globalThis:window);

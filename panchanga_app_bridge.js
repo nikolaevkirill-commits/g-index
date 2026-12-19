@@ -8,7 +8,7 @@
    if(!result.sunrise)return result;
    const lunar=root.SkyRhythmLunar;
    const shared=lunar?.available?.()&&result.source===lunar.version?lunar.at(+result.sunrise):null;
-   const p=root.computePanchanga(result.sunrise,shared);
+   const p=root.computePanchanga(result.sunrise,shared,input);
    // Engines can disagree near a boundary: expose it, never silently combine labels.
    const conflict=p.tithi.num!==result.tithi;
    return {...result,status:conflict?'conflicting':result.status,

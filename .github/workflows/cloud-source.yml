@@ -103,8 +103,26 @@ jobs:
           if [ -f consumer_cloud/market_proxy.json ]; then git add -- consumer_cloud/market_proxy.json; fi
           git diff --cached --check -- consumer_cloud/forecast.json
           git commit -m "Refresh verified cloud consumer calculation"
-          git pull --rebase origin deploy
-          git push origin HEAD:deploy
+          # Only transient transport failures are retryable. Never force or rebase a failed push.
+          retry_transport() {
+            local attempt status log
+            for attempt in 1 2 3; do
+              if log=$(LC_ALL=C git "$@" 2>&1); then
+                printf '%s\n' "$log"
+                return 0
+              else
+                status=$?
+              fi
+              printf '%s\n' "$log" >&2
+              if [[ $attempt == 3 ]] || ! grep -Eq 'Failed to connect to github.com port 443|Could not resolve host: github.com|Connection timed out' <<< "$log"; then
+                return "$status"
+              fi
+              sleep "$((attempt * 10))"
+            done
+          }
+          retry_transport fetch origin deploy
+          git rebase FETCH_HEAD
+          retry_transport push origin HEAD:deploy
           echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   deploy_pages:
     needs: publish

@@ -2,6 +2,41 @@ const fs=require('fs'),path=require('path'),http=require('http'),assert=require(
 const root=path.resolve(__dirname,'../..'),out=path.resolve(process.argv[2]||'cache-evidence');fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((q,r)=>{const f=path.resolve(root,'.'+new URL(q.url,'http://local').pathname);if(!f.startsWith(root+path.sep)){r.writeHead(403);return r.end()}fs.readFile(f,(e,b)=>{r.writeHead(e?404:200,{'Content-Type':f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':f.endsWith('.json')?'application/json':'text/html; charset=utf-8'});r.end(e?'':b)})});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,b=await chromium.launch();const rows=[];try{
+for(const entry of ['index.html','classic.html'])for(const timezoneId of ['America/Los_Angeles','Europe/Kyiv','Asia/Tokyo']){
+ const p=await b.newPage({timezoneId,locale:'uk-UA',serviceWorkers:'block'});
+ try{
+ await p.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+ await p.goto(base+'/'+entry+'?channel=play#panch',{waitUntil:'domcontentloaded'});
+ await p.waitForFunction(()=>window.computePanchanga&&window.SkyRhythmCivil&&window.Astronomy&&window.NRLocalContext);
+ const checked=await p.evaluate(()=>{
+ const days=['Равівара','Сомавара','Мангалавара','Будхавара','Гурувара','Шукравара','Шанівара'];
+ let checks=0;
+ for(const [zone,lat,lon] of [['Europe/Kyiv',50.45,30.52],['Europe/Madrid',41.39,2.17],['Asia/Tokyo',35.68,139.69],['America/Los_Angeles',34.05,-118.24],['Pacific/Kiritimati',1.87,-157.4]]){
+ const loc={lat,lon,zone};NRLocalContext.choose(loc);
+ for(const date of ['2026-12-18','2027-03-28','2027-10-31','2027-03-14','2027-11-07']){
+ const rise=+SkyRhythmCivil.sunrise(date,lat,lon,zone);
+ if(!rise)throw Error('missing reference sunrise');
+ const weekday=new Date(date+'T00:00Z').getUTCDay();
+ for(const delta of [-1,0,1]){
+ const t=new Date(rise+delta),wanted=days[(weekday+(delta<0?6:0))%7],actual=computePanchanga(t).vara.name;
+ if(actual!==wanted)throw Error([zone,date,delta,actual,wanted].join(' '));
+ const day=_horaSolarDay(t);
+ if(!day||day.firstIdx!==HORA_DAY_LORD[days.indexOf(wanted)]||day.rise>+t||day.nextRise<=+t)throw Error('hora '+zone+date+delta);
+ checks++;
+ }
+ }
+ }
+ const noon=new Date('2026-12-18T12:00:00Z');
+ NRLocalContext.choose({lat:50.45,lon:30.52,zone:'Europe/Kyiv'});
+ renderPanchanga(noon);
+ if(!document.querySelector('#panchGrid').textContent.includes('Шукравара'))throw Error('Kyiv table');
+ NRLocalContext.choose({lat:69.65,lon:18.96,zone:'Europe/Oslo'});
+ if(computePanchanga(noon).vara.available!==false||_horaSolarDay(noon)!==null)throw Error('polar fallback');
+ return checks;
+ });
+ console.log('PASS sunrise ±1 ms, hora, Kyiv table, polar unavailability',entry,timezoneId,checked);
+ }finally{await p.context().close()}
+}
 for(const entry of ['classic.html','index.html'])for(const zone of ['UTC','Europe/Kyiv']){
 const c=await b.newContext({timezoneId:zone,viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});await c.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await c.newPage();await p.goto(base+'/'+entry+'?channel=play#panch');await p.waitForFunction(()=>typeof computePanchanga==='function'&&typeof renderPanchanga==='function');
 const result=await p.evaluate(()=>{
