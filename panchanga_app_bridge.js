@@ -8,7 +8,10 @@
    if(!result.sunrise)return result;
    const lunar=root.SkyRhythmLunar;
    const shared=lunar?.available?.()&&result.source===lunar.version?lunar.at(+result.sunrise):null;
-   const p=root.computePanchanga(result.sunrise,shared,input);
+   // An instant-only provider has no local solar day. Keep the lunar
+   // components independent of the current UI location in that case.
+   const observer=input.lat===undefined && input.lon===undefined && input.zone===undefined ? null : input;
+   const p=root.computePanchanga(result.sunrise,shared,observer);
    // Engines can disagree near a boundary: expose it, never silently combine labels.
    const conflict=p.tithi.num!==result.tithi;
    return {...result,status:conflict?'conflicting':result.status,
