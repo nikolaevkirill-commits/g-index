@@ -19,7 +19,7 @@ function load(now=Date.now()){
   return response.json();
  };
  loading=Promise.allSettled([
-  get('consumer_cloud/space_weather.json'),get('consumer_cloud/forecast.json')
+  get('consumer_cloud/space_weather.json'),window.NRConsumerAuthority?.startupSceneFeed?.() ?? get('consumer_cloud/forecast.json')
  ]).then(([sw,fc])=>{
   snapshot={sw:sw.value??snapshot.sw,fc:fc.value??snapshot.fc};
   return snapshot;

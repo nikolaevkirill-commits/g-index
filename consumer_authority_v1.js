@@ -155,6 +155,11 @@ function selectFeeds(results,now=Date.now()){
  if(!accepted)throw new Error('No verified consumer delivery');
  return Object.freeze({schema:'independent_forecast_feed_v1',days:Object.freeze(days),expertModels:Object.freeze(expertModels)});
 }
+// Read-only scene input for this page's initial render. Never used by the resolver.
+let sceneFeed=null,sceneAt=0;
+function startupSceneFeed(){
+ return sceneFeed && Date.now()>=sceneAt && Date.now()-sceneAt<15000 ? sceneFeed : null;
+}
 async function loadFeeds(scope){
  // No local fallback: a cloud gap remains missing. Only this fixed endpoint is
  // eligible, including its same-origin SW cache; source freshness stays in resolve.
@@ -162,6 +167,7 @@ async function loadFeeds(scope){
  const loopback=['127.0.0.1','localhost','[::1]'].includes(base.hostname);
  if(requested.href!==base.href||(base.protocol!=='https:'&&!(base.protocol==='http:'&&loopback)))throw new Error('Untrusted consumer scope');
  const url=new URL('consumer_cloud/forecast.json',base);
+ sceneFeed=null;
  const controller=new AbortController();let timer;
  try{
   const result=await Promise.race([(async()=>{
@@ -171,7 +177,9 @@ async function loadFeeds(scope){
    const result=freeze({feed:await response.json(),cloud:true,cached:response.headers?.get('x-gindex-delivery')==='cached'});
    deliveredResults.add(result);return result;
   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('consumer source deadline'))},3500)})]);
-  const selected=selectFeeds([result]);await loadExpertDecisions(base);
+  const selected=selectFeeds([result]);
+  if(host.document){sceneFeed=result.feed;sceneAt=Date.now();}
+  await loadExpertDecisions(base);
   // Transport only. Neither a fallback timestamp for stale rows nor authority for a score.
   const stamp=result.feed.generated_at;
   host.__nrConsumerDeliveryAt=typeof stamp==='string'&&Number.isFinite(Date.parse(stamp))?stamp:null;
@@ -182,6 +190,6 @@ async function loadFeeds(scope){
   await loadExpertDecisions(base);throw e}
  finally{clearTimeout(timer)}
 }
-const api=Object.freeze({resolve,resolveFinal,expertFor,scopedFor,registryStatus,present,selectFeeds,loadFeeds,CLOCK_SKEW_MS});host.NRConsumerAuthority=api;
+const api=Object.freeze({resolve,resolveFinal,expertFor,scopedFor,registryStatus,present,selectFeeds,loadFeeds,startupSceneFeed,CLOCK_SKEW_MS});host.NRConsumerAuthority=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -17,12 +17,12 @@ def validate_paths(root):
         rel=p.relative_to(root).as_posix()
         if p.is_file() and rel!=registry and not re.fullmatch(allowed,rel):raise ValueError('Unexpected publication path')
 
-def validate(root):
+def validate(root, *, previous_ref='HEAD'):
     root=Path(root)
     validate_paths(root)
     feed=json.loads((root/'consumer_cloud/forecast.json').read_text('utf-8'))
     # Compare against publisher checkout, not only the earlier calculation checkout.
-    previous=json.loads(subprocess.check_output(['git','show','HEAD:consumer_cloud/forecast.json'],cwd=root,text=True,encoding='utf-8'))
+    previous=json.loads(subprocess.check_output(['git','show',previous_ref+':consumer_cloud/forecast.json'],cwd=root,text=True,encoding='utf-8'))
     reject_downgrade(previous,feed,datetime.now(timezone.utc))
     proof=feed.get('source_integrity',{})
     if feed.get('executor')!='github-actions-source-only-v1' or proof.get('status')!='PASS' or proof.get('replayed_days')!=27:raise ValueError('Missing replay proof')

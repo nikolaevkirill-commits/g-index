@@ -27,4 +27,35 @@ class ReleaseScope(unittest.TestCase):
         self.commit('unrelated','x');other=self.git('rev-parse','HEAD').strip();self.git('checkout','-q',self.base)
         self.commit('consumer_cloud/forecast.json','{}');self.assertEqual(classify(other,self.root),'full')
 
+    def cloud(self):
+        return classify(self.base,self.root,cloud_sha=self.git('rev-parse','HEAD').strip())
+    def test_cloud_replays_before_reuse(self):
+        from unittest.mock import patch
+        self.commit('consumer_cloud/forecast.json','{}')
+        for name in ('sky','space_weather','market_proxy'):
+            self.commit('consumer_cloud/'+name+'.json','{}')
+        self.assertEqual(classify(self.base,self.root),'full')
+        self.assertEqual(classify(self.base,self.root,cloud_sha=self.base),'full')
+        with patch('validate_publication.validate') as check:
+            self.assertEqual(self.cloud(),'data')
+            check.assert_called_once_with(self.root,previous_ref='HEAD^')
+            check.side_effect=ValueError('invalid context')
+            with self.assertRaises(ValueError):
+                self.cloud()
+        self.commit('consumer_cloud/final_score_decisions.json','{}')
+        self.assertEqual(self.cloud(),'full')
+    def test_cloud_never_covers_shell_or_unknown_noaa(self):
+        self.commit('consumer_cloud/forecast.json','{}')
+        self.commit('consumer_cloud/noaa/unexpected.js','x')
+        self.assertEqual(self.cloud(),'full')
+        self.git('mv','consumer_cloud/noaa/unexpected.js','runtime.js')
+        self.git('commit','-qm','runtime')
+        self.assertEqual(self.cloud(),'full')
+    def test_cloud_cannot_hide_removal(self):
+        self.commit('consumer_cloud/sky.json','{}')
+        self.base=self.git('rev-parse','HEAD').strip()
+        self.git('rm','consumer_cloud/sky.json')
+        self.commit('consumer_cloud/forecast.json','{}')
+        self.assertEqual(self.cloud(),'full')
+
 if __name__=='__main__':unittest.main(verbosity=2)

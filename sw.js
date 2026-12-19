@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'vara-20261219-1';
+const CACHE_VERSION = 'cold-20261219-1';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -311,8 +311,8 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './preview-v4/product_shell_v1.js': '7abfd15b00d53e414fa20a7d3f4e251b88c228607715e46a1f1b31230a19013d',
-  './product_shell_v1.js': 'cf09d30e2879f9467357d70b0101a6744381272c5a099c3f18f1e05890251d3d',
+  './preview-v4/product_shell_v1.js': '0abd7fd676b3eb758303dd4b5af414e6df479805db6b42135991dd01b3b3d8a3',
+  './product_shell_v1.js': 'f381507db5146152cf294d92fdedc4a820a290af0ed5877155fa3d26940abf6a',
   './core_runtime_v1.js': '387f4480b6e1e5c38e690157fe9f9e8d558897f0b8c77d2232ba315019b393c4',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': '7c5fb4f7c0c330bffc7eae9268154f87317a0629b550faefa70db8b2a481f1b8',

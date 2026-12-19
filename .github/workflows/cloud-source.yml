@@ -84,6 +84,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {ref: deploy}
+      - name: Require the source revision used for generation
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/download-artifact@v4
         with:
           name: cloud-consumer-data
@@ -121,7 +123,9 @@ jobs:
             done
           }
           retry_transport fetch origin deploy
-          git rebase FETCH_HEAD
+          # A different parent invalidates the artifact validation. Never
+          # rebase data across an unverified code or registry change.
+          test "$(git rev-parse HEAD^)" = "$(git rev-parse FETCH_HEAD)"
           retry_transport push origin HEAD:deploy
           echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   deploy_pages:
