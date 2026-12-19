@@ -89,6 +89,8 @@ function drawHeroSky(canvas,state,t){
  const scrim=g.createLinearGradient(0,0,W,0);scrim.addColorStop(0,'rgba(6,10,28,.78)');scrim.addColorStop(.45,'rgba(6,10,28,.5)');scrim.addColorStop(1,'rgba(6,10,28,.08)');g.fillStyle=scrim;g.fillRect(0,0,W,band);
 }
 function syncHeroSky(root){
+ const route=root.closest('#nrRoute-today');
+ if(route&&!route.classList.contains('active')){cancelAnimationFrame(HERO_SKY.raf);return;}
  const hero=root.querySelector(':scope > .nr-o-hero');if(!hero)return;
  let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
@@ -98,7 +100,7 @@ function syncHeroSky(root){
  cancelAnimationFrame(HERO_SKY.raf);
  const animate=!reduce&&(state.sun.alt<-6||state.level>0);
  let last=0;
- const frame=t=>{if(!canvas.isConnected||document.hidden)return;if(!animate||t-last>=66){last=t;drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
+ const frame=t=>{if(!canvas.isConnected||document.hidden||(route&&!route.classList.contains('active')))return;if(!animate||t-last>=66){last=t;drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
  frame(animate?performance.now():0);
 }
 // FP573: Today keeps the day card, Sun, space weather, day line, week and signals open. NOAA warnings, the planet
@@ -142,8 +144,10 @@ function watch(){
  if(observed===root){arrange(root);return}observer?.disconnect();observed=root;root.dataset.appToday='';
  arrange(root);
  observer=new MutationObserver(()=>arrange(root));observer.observe(root,{childList:true});
+ const route=root.closest('#nrRoute-today');
+ if(route)observer.observe(route,{attributes:true,attributeFilter:['class']});
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
- for(const ev of ['sr:sky-time','resize','visibilitychange'])window.addEventListener(ev,()=>syncHeroSkySoon(root));
+ for(const ev of ['sr:sky-time','resize','visibilitychange','hashchange'])window.addEventListener(ev,()=>syncHeroSkySoon(root));
  document.addEventListener('visibilitychange',()=>syncHeroSkySoon(root));
  // The space card updates its tone in place or by replacement; the hero may re-render its children.
  new MutationObserver(()=>syncAlert(root)).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-tone','data-level']});

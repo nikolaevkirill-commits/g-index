@@ -441,6 +441,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   const reference=route.querySelector('.sr-sky-reference > summary'),referenceLabel=REFERENCE[language()]||REFERENCE[0];
   if(reference&&reference.textContent!==referenceLabel)reference.textContent=referenceLabel;
+  if(!route.classList.contains('active'))return;
   const heads=[...route.querySelectorAll('h2')].filter(h=>h.offsetParent&&!h.closest('.sr-sky-toc,.sr-sky-reference')&&h.textContent.trim());
   const sig=heads.map(h=>h.textContent.trim()).join('|')+language();
   let nav=route.querySelector(':scope > .sr-sky-toc');
@@ -460,7 +461,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  if(!document.getElementById('srSkyTocStyle'))document.head.append(style);
  // The route node is created later by the shell; watch the body (throttled) instead of a missing node.
  const start=()=>{new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});soon();};
- addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);
+ addEventListener('hashchange',soon);addEventListener('sr:sky-open',soon);document.addEventListener('nr:language',soon);
  document.addEventListener('focusout',e=>{if(e.target.closest?.('#nrRoute-panch'))soon();});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

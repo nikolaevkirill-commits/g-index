@@ -9,6 +9,6 @@ function load(){
  s.onerror=()=>{loading=false;s.remove();};document.head.append(s);
  const gl=document.createElement('script');gl.src='moon_gl_v1.js?v=fp569n-integrated';gl.defer=true;gl.onload=()=>window.NRSkyLive?.render();document.head.append(gl);
 }
-window.addEventListener('hashchange',load);window.addEventListener('sr:sky-time',load);document.addEventListener('visibilitychange',load);
+window.addEventListener('sr:sky-open',load);window.addEventListener('hashchange',load);window.addEventListener('sr:sky-time',load);document.addEventListener('visibilitychange',load);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load);else load();
 })();

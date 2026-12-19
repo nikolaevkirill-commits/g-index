@@ -1,8 +1,15 @@
 /* Presentation-only civil-day adapter. No consumer score or festival rules. */
 (function(root){
   'use strict';
+  const dayFormats=new Map();
   function civilDay(date, zone){
-    const parts=new Intl.DateTimeFormat('en',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+    let format=dayFormats.get(zone);
+    if(!format){
+      format=new Intl.DateTimeFormat('en',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
+      if(dayFormats.size>=32)dayFormats.delete(dayFormats.keys().next().value);
+      dayFormats.set(zone,format);
+    }
+    const parts=format.formatToParts(date);
     const get=k=>parts.find(p=>p.type===k).value;
     return `${get('year')}-${get('month')}-${get('day')}`;
   }

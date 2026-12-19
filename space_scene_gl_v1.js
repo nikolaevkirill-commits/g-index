@@ -71,7 +71,12 @@ function mount(canvas,overlay,m,animate,tx){
  let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  const P=Array.from({length:110+lvl*40},()=>({p:rnd(),y:rnd()*2-1,s:.7+rnd()*.6,leak:rnd()}));
  function size(){const b=canvas.getBoundingClientRect();dpr=Math.min(1.75,devicePixelRatio||1);W=Math.max(1,b.width);H=Math.max(1,Math.round(W*.56));
-  for(const c of [canvas,overlay]){c.style.height=H+'px';c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+  for(const c of [canvas,overlay]){
+   const width=Math.round(W*dpr),height=Math.round(H*dpr);
+   if(c.style.height!==H+'px')c.style.height=H+'px';
+   if(c.width!==width)c.width=width;
+   if(c.height!==height)c.height=height;
+  }
   gl.viewport(0,0,canvas.width,canvas.height);og.setTransform(dpr,0,0,dpr,0,0)}
  // geometry in CSS px
  const geo=()=>{const sr=H*.40,sx=sr*.12,sy=H*.5,er=H*.135,ex=W*.74,ey=H*.52;return {sx,sy,sr,ex,ey,er}};
