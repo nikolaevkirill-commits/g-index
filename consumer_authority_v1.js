@@ -156,8 +156,9 @@ function selectFeeds(results,now=Date.now()){
  return Object.freeze({schema:'independent_forecast_feed_v1',days:Object.freeze(days),expertModels:Object.freeze(expertModels)});
 }
 // Read-only scene input for this page's initial render. Never used by the resolver.
-let sceneFeed=null,sceneAt=0;
-function startupSceneFeed(){
+let sceneFeed=null,sceneAt=0,scenePending=null;
+function startupSceneFeed(retry){
+ if(scenePending&&typeof retry==='function')return scenePending.then(feed=>feed??retry());
  return sceneFeed && Date.now()>=sceneAt && Date.now()-sceneAt<15000 ? sceneFeed : null;
 }
 async function loadFeeds(scope){
@@ -168,6 +169,21 @@ async function loadFeeds(scope){
  if(requested.href!==base.href||(base.protocol!=='https:'&&!(base.protocol==='http:'&&loopback)))throw new Error('Untrusted consumer scope');
  const url=new URL('consumer_cloud/forecast.json',base);
  sceneFeed=null;
+ // A scene can mount while the first verified response is still in flight.
+ // It may wait for that response, but cannot supply data to the authority.
+ let finishScene;
+ const pending=host.document?new Promise(resolve=>{finishScene=resolve}):null;
+ scenePending=pending;
+ function settleScene(feed){
+  if(!finishScene)return;
+  if(scenePending===pending){
+   scenePending=null;
+   sceneFeed=feed;
+   sceneAt=Date.now();
+  }
+  finishScene(feed);
+  finishScene=null;
+ }
  const controller=new AbortController();let timer;
  try{
   const result=await Promise.race([(async()=>{
@@ -178,13 +194,13 @@ async function loadFeeds(scope){
    deliveredResults.add(result);return result;
   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('consumer source deadline'))},3500)})]);
   const selected=selectFeeds([result]);
-  if(host.document){sceneFeed=result.feed;sceneAt=Date.now();}
+  settleScene(result.feed);
   await loadExpertDecisions(base);
   // Transport only. Neither a fallback timestamp for stale rows nor authority for a score.
   const stamp=result.feed.generated_at;
   host.__nrConsumerDeliveryAt=typeof stamp==='string'&&Number.isFinite(Date.parse(stamp))?stamp:null;
   return selected;
- }catch(e){host.NRDiagnostics?.record('consumer.source','recoverable');
+ }catch(e){settleScene(null);host.NRDiagnostics?.record('consumer.source','recoverable');
   // v115: the expert registry is a separate controlled endpoint; a missing/failed formula feed
   // must not hide a verified expert decision (18.10 governance: expert > formula).
   await loadExpertDecisions(base);throw e}

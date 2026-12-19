@@ -356,7 +356,7 @@ function mount(){
 }
 async function load(){
  const get=u=>fetch(u,{cache:'no-cache',signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
- const [s,f,w]=await Promise.allSettled([get('consumer_cloud/sky.json'),window.NRConsumerAuthority?.startupSceneFeed?.() ?? get('consumer_cloud/forecast.json'),get('consumer_cloud/space_weather.json')]);
+ const [s,f,w]=await Promise.allSettled([get('consumer_cloud/sky.json'),window.NRConsumerAuthority?.startupSceneFeed?.(()=>get('consumer_cloud/forecast.json')) ?? get('consumer_cloud/forecast.json'),get('consumer_cloud/space_weather.json')]);
  weather=w.status==='fulfilled'&&w.value?.schema==='space_weather_v1'&&w.value.score_adjustment===0?w.value:null;
  feed=f.status==='fulfilled'?f.value:null;
  if(s.status==='fulfilled'&&s.value?.schema==='sky_transits_v1'&&Array.isArray(s.value.daily)&&s.value.daily.length===27&&s.value.convention?.score_adjustment===0&&Array.isArray(s.value.events)&&Array.isArray(s.value.intervals)){sky=s.value;state='ready'}else state='missing';
