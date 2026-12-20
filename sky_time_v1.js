@@ -484,6 +484,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  html:not(.nr-design-motion-off) body .sr-sky-toc button[type=button]::after{transition:transform 140ms ease-out}
  html:not(.nr-design-motion-off) body .sr-sky-toc button[type=button]:active::after{transform:translateY(3px) rotate(45deg)}
  }
+ @media(max-width:700px),(max-width:900px) and (max-height:500px){
+  #nrRoute-panch #panchCard,#nrRoute-panch #panchCard *{min-width:0;overflow-wrap:anywhere}
+  #nrRoute-panch #panchCard :is(.flex,.pbt-row,[style*="display:flex"]){flex-wrap:wrap!important}
+  #nrRoute-panch #panchCard :is(span,td,th){white-space:normal!important;max-width:100%}
+  #nrRoute-panch #panchGrid table{width:100%;table-layout:fixed}
+  #nrRoute-panch #panchUpcomingList>div{display:grid!important;grid-template-columns:max-content minmax(0,1fr);align-items:start!important;gap:4px 8px!important}
+  #nrRoute-panch #panchUpcomingList>div>span:nth-child(n+2){grid-column:2;margin-left:0!important;text-align:start!important}
+ }
  @media(forced-colors:active){html body .sr-sky-toc button[type=button]::after{border-color:ButtonText}}
  `;
  if(!document.getElementById('srSkyTocStyle'))document.head.append(style);
