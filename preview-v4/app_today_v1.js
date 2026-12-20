@@ -2,12 +2,76 @@
    Інші модулі переставляють свої блоки під час рендеру, тому порядок відновлюється після кожної зміни
    складу секції (до відмальовування, без мерехтіння). */
 (()=>{'use strict';
+// The same versioned script serves as a classic worker. No blob URL or extra shell asset.
+if(typeof document==='undefined'){
+ importScripts('../astronomy-engine-2.1.19.min.js');
+ const surface=new OffscreenCanvas(1,1);
+ self.onmessage=({data})=>{
+  const state=heroSkyState(data.snap,data.level,self.Astronomy);
+  if(!state){self.postMessage(null);return;}
+  drawHeroSky(surface,state,data.t,data.size);
+  const bitmap=surface.transferToImageBitmap();
+  self.postMessage({image:bitmap,animate:state.sun.alt<-6||state.level>0},[bitmap]);
+ };
+ return;
+}
+const scriptURL=document.currentScript?.src;
+let painter,painting,queued,failed=false,epoch=0,stopAt=null;
+function stopPainting(){epoch++;queued=null;}
+function background(job){
+ if(failed||!scriptURL||!window.Worker||!window.OffscreenCanvas)return false;
+ if(painting){queued=job;return true;}
+ const fallback=()=>{
+  failed=true;painter?.terminate();painter=null;
+  const retry=queued||painting||job;
+  queued=painting=null;
+  if(retry.epoch===epoch)syncHeroSkySoon(retry.root);
+ };
+ try{
+  if(!painter){
+   painter=new Worker(scriptURL);
+   painter.onerror=painter.onmessageerror=fallback;
+   painter.onmessage=({data})=>{
+    const image=data?.image;
+    if(!image){fallback();return;}
+    const current=painting;
+    try{
+     const {root,canvas}=current;
+     if(current.epoch===epoch&&canvas.isConnected&&heroActive(root)&&HERO_SKY.visible){
+      if(canvas.width!==image.width)canvas.width=image.width;
+      if(canvas.height!==image.height)canvas.height=image.height;
+      const g=canvas.getContext('2d');
+      g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
+      canvas.hidden=false;
+      if(current.stopped)canvas.dispatchEvent(new CustomEvent('sr:sky-painted',{bubbles:true,detail:{at:current.payload.snap.at}}));
+      // Continue night-time twinkling after the exact terminal bitmap is displayed.
+      if(current.stopped&&data.animate&&!queued){
+       const advance=t=>{
+        if(current.epoch!==epoch||!HERO_SKY.visible||!canvas.isConnected||!heroActive(root)||heroMotionReduced||SRSkyTime.snapshot().mode!=='selected')return;
+        if(t-current.payload.t<66){HERO_SKY.raf=requestAnimationFrame(advance);return;}
+        background({...current,payload:{...current.payload,t}});
+       };
+       HERO_SKY.raf=requestAnimationFrame(advance);
+      }
+     }
+    }catch{fallback();return;}finally{image.close();}
+    painting=null;
+    const next=queued;queued=null;
+    if(next&&next.epoch===epoch)background(next);
+   };
+  }
+  painting=job;painter.postMessage(job.payload);return true;
+ }catch{fallback();return false;}
+}
 const ORDER=[':scope > .nr-o-hero',':scope > .sr-expert-caution',':scope > [data-space-scene=today][data-tone=storm]:is([data-level="3"],[data-level="4"],[data-level="5"])',':scope > .sr-time-sun',':scope > [data-space-scene=today]:not([data-tone=storm]:is([data-level="3"],[data-level="4"],[data-level="5"]))',':scope > .sr-dayline',':scope > [data-week-strip]',':scope > [data-p0-signals]',':scope > [data-today-more]',':scope > .nr-o-weather-brief','[data-sky-now]',':scope > .nr-o-journey',':scope > [data-day-you]',':scope > [data-p0-details]'];
 // FP573: G3–G5 keep the full space-weather card above the Sun clock (NOAA scale: satellite navigation and HF radio
 // problems start at G3). Watch and G1–G2 get one line inside the day card; the full card follows the Sun clock.
 const ALERT_MORE={uk:'Детально ↓',en:'Details ↓',es:'Detalles ↓',fr:'Détails ↓'};
 let heroSkyPending=0;
-function syncHeroSkySoon(root){if(heroSkyPending)return;heroSkyPending=requestAnimationFrame(()=>{heroSkyPending=0;try{syncHeroSky(root);}catch(_){}});}
+function heroActive(root){return !document.hidden&&!!root.closest('.nr-route.active');}
+function syncHeroSkySoon(root){
+ if(!heroActive(root)){stopPainting();cancelAnimationFrame(heroSkyPending);heroSkyPending=0;cancelAnimationFrame(HERO_SKY.raf);return;}
+ if(heroSkyPending)return;heroSkyPending=requestAnimationFrame(()=>{heroSkyPending=0;try{syncHeroSky(root);}catch(_){}});}
 function syncAlert(root){
  const hero=root.querySelector(':scope > .nr-o-hero'),scene=root.querySelector(':scope > [data-space-scene=today]');
  let alert=hero?.querySelector(':scope > [data-space-alert]');
@@ -29,15 +93,25 @@ function syncAlert(root){
 // FP573: «Живе небо» — the day card shows the real sky of the shown moment and place: colour from the Sun altitude,
 // Sun and Moon at their azimuth/altitude (view to the south, east on the left), the Moon in its real phase, stars
 // after civil dusk and an aurora band only when NOAA forecasts a storm. Decorative: aria-hidden, no layout change.
-const HERO_SKY={raf:0,timer:0,size:'',key:''};
-function heroSkyState(){
- const A=window.Astronomy,snap=window.SRSkyTime?.snapshot?.();if(!A||!snap?.loc)return null;
+const HERO_SKY={raf:0,timer:0,hero:null,visible:true,observer:null};
+function watchHero(hero,root){
+ if(HERO_SKY.hero===hero)return;
+ HERO_SKY.observer?.disconnect();HERO_SKY.hero=hero;HERO_SKY.visible=true;
+ if(!window.IntersectionObserver)return;
+ HERO_SKY.observer=new IntersectionObserver(entries=>{const entry=entries.at(-1);
+  if(entry.target!==HERO_SKY.hero)return;
+  HERO_SKY.visible=entry.isIntersecting;
+  if(HERO_SKY.visible)syncHeroSkySoon(root);
+  else cancelAnimationFrame(HERO_SKY.raf);
+ });
+ HERO_SKY.observer.observe(hero);
+}
+function heroSkyState(snap,level,A){
+ if(!A||!snap?.loc)return null;
  const at=new Date(snap.mode==='now'?Date.now():snap.at),loc=snap.loc,obs=new A.Observer(loc.lat,loc.lon,loc.elevation||0);
  const pos=body=>{const eq=A.Equator(body,at,obs,true,true),h=A.Horizon(at,obs,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth};};
  let sun,moon,phase,illum;
  try{sun=pos('Sun');moon=pos('Moon');phase=A.MoonPhase(at);illum=A.Illumination('Moon',at).phase_fraction;}catch(_){return null;}
- const scene=document.querySelector('#nrRoute-today [data-space-scene=today]');
- const level=Number(scene?.dataset.level)||0;
  return {at:+at,sun,moon,phase,illum,level};
 }
 function skyColours(alt){
@@ -48,9 +122,9 @@ function skyColours(alt){
  if(alt<8)return ['#1f3a78','#5a6fae','#e3a77a'];
  return ['#173a7a','#3d6fb3','#86b3df'];
 }
-function drawHeroSky(canvas,state,t){
- const r=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
- if(canvas.width!==W*dpr||canvas.height!==H*dpr){canvas.width=W*dpr;canvas.height=H*dpr;}
+function drawHeroSky(canvas,state,t,size){
+ const r=size||window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect(),dpr=size?.dpr||Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
+ if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);}
  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  const band=Math.min(H,300),horizon=band*0.88,c=skyColours(state.sun.alt);
  const sky=g.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,c[0]);sky.addColorStop(.6,c[1]);sky.addColorStop(1,c[2]);
@@ -88,19 +162,35 @@ function drawHeroSky(canvas,state,t){
  const ground=g.createLinearGradient(0,horizon,0,Math.min(H,band+60));ground.addColorStop(0,'rgba(10,15,36,1)');ground.addColorStop(1,'rgba(10,15,36,0)');g.fillStyle=ground;g.fillRect(0,horizon,W,Math.min(H,band+60)-horizon);
  const scrim=g.createLinearGradient(0,0,W,0);scrim.addColorStop(0,'rgba(6,10,28,.78)');scrim.addColorStop(.45,'rgba(6,10,28,.5)');scrim.addColorStop(1,'rgba(6,10,28,.08)');g.fillStyle=scrim;g.fillRect(0,0,W,band);
 }
+const heroMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let heroMotionReduced=heroMotion.matches;
+heroMotion.addEventListener('change',e=>{heroMotionReduced=e.matches;if(observed)syncHeroSkySoon(observed);});
 function syncHeroSky(root){
- const route=root.closest('#nrRoute-today');
- if(route&&!route.classList.contains('active')){cancelAnimationFrame(HERO_SKY.raf);return;}
+ cancelAnimationFrame(HERO_SKY.raf);
+ if(!heroActive(root))return;
  const hero=root.querySelector(':scope > .nr-o-hero');if(!hero)return;
+ watchHero(hero,root);
+ if(!HERO_SKY.visible)return;
  let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
- const state=heroSkyState();if(!state){canvas.hidden=true;return;}
- canvas.hidden=false;
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
- cancelAnimationFrame(HERO_SKY.raf);
+ const snap=window.SRSkyTime?.snapshot?.();
+ const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
+ const stopped=snap?.mode==='selected'&&snap.at===stopAt;
+ stopAt=null;
+ if((snap?.mode==='playing'||stopped)&&snap.loc&&!heroMotionReduced&&!failed){
+  const {width,height}=window.SRSkyTime.canvasSize?.(canvas)||canvas.getBoundingClientRect();
+  const size={width,height,dpr:Math.min(2,window.devicePixelRatio||1)};
+  const {at,mode,loc}=snap;
+  if(width&&height&&background({epoch,root,canvas,stopped,payload:{snap:{at,mode,loc},level,size,t:performance.now()}}))return;
+ }
+ // A seek, stop or end must win over every outstanding worker frame.
+ stopPainting();
+ const state=heroSkyState(snap,level,window.Astronomy);if(!state){canvas.hidden=true;return;}
+ if(canvas.hidden)canvas.hidden=false;
+ const reduce=heroMotionReduced||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
  const animate=!reduce&&(state.sun.alt<-6||state.level>0);
  let last=0;
- const frame=t=>{if(!canvas.isConnected||document.hidden||(route&&!route.classList.contains('active')))return;if(!animate||t-last>=66){last=t;drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
+ const frame=t=>{if(!canvas.isConnected||!heroActive(root))return;if(!animate||t-last>=66){last=t;drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
  frame(animate?performance.now():0);
 }
 // FP573: Today keeps the day card, Sun, space weather, day line, week and signals open. NOAA warnings, the planet
@@ -151,19 +241,39 @@ function arrange(root){
  }
  return moved;
 }
-let observed=null,observer;
+let observed=null,observer,routeObserver,alertObserver,clockEvents;
 function watch(){
  const root=document.querySelector('#nrRoute-today [data-overview="today"]');if(!root){setTimeout(watch,250);return}
- if(observed===root){arrange(root);return}observer?.disconnect();observed=root;root.dataset.appToday='';
+ if(observed===root){arrange(root);return}
+ observer?.disconnect();routeObserver?.disconnect();alertObserver?.disconnect();clockEvents?.abort();clockEvents=new AbortController();
+ observed=root;root.dataset.appToday='';
  arrange(root);
  observer=new MutationObserver(()=>arrange(root));observer.observe(root,{childList:true});
- const route=root.closest('#nrRoute-today');
- if(route)observer.observe(route,{attributes:true,attributeFilter:['class']});
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
- for(const ev of ['sr:sky-time','resize','visibilitychange','hashchange'])window.addEventListener(ev,()=>syncHeroSkySoon(root));
- document.addEventListener('visibilitychange',()=>syncHeroSkySoon(root));
+ const refresh=event=>{
+  // Worker messages can arrive before the next rAF. Invalidate synchronously.
+  if(event?.detail?.resuming){
+   // Already painted for this exact selected instant. Discard queued older bitmaps.
+   stopPainting();cancelAnimationFrame(HERO_SKY.raf);return;
+  }
+  stopAt=event?.detail?.playbackStop?event.detail.at:null;
+  if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing')stopPainting();
+  // Send the selected instant before the browser paints the stop controls.
+  // The worker and the canvas size cache are already warm during playback.
+  if(stopAt!==null&&painter&&!failed&&HERO_SKY.visible&&heroActive(root)){
+   cancelAnimationFrame(heroSkyPending);heroSkyPending=0;
+   try{syncHeroSky(root);return;}catch(_){stopAt=event.detail.at;}
+  }
+  syncHeroSkySoon(root);
+ };
+ routeObserver=new MutationObserver(refresh);
+ routeObserver.observe(root.closest('.nr-route'),{attributes:true,attributeFilter:['class']});
+ for(const ev of ['sr:sky-time','resize','hashchange'])window.addEventListener(ev,refresh,{signal:clockEvents.signal});
+ document.addEventListener('visibilitychange',refresh,{signal:clockEvents.signal});
  // The space card updates its tone in place or by replacement; the hero may re-render its children.
- new MutationObserver(()=>syncAlert(root)).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-tone','data-level']});
+ alertObserver=new MutationObserver(records=>{
+  if(records.some(({target})=>target!==root&&target.closest?.('.nr-o-hero,[data-space-scene=today]')))syncAlert(root);
+ });alertObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-tone','data-level']});
 }
 window.NRAppToday={arrange:()=>{const r=document.querySelector('#nrRoute-today [data-overview="today"]');return r?arrange(r):false},order:ORDER};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();

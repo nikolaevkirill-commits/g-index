@@ -73,13 +73,13 @@ const STYLE=`.sr-evening{margin:0 0 16px;padding:16px 18px;border-radius:20px;bo
 .sr-ev-note{font-size:.85rem;opacity:.75}`;
 let last='';
 function render(){
+ if(document.hidden||location.hash.split('?')[0]!=='#panch')return;
  if(!document.getElementById('srEveningStyle')){const s=document.createElement('style');s.id='srEveningStyle';s.textContent=STYLE;document.head.append(s);}
  const route=document.getElementById('nrRoute-panch');if(!route||!window.SRSkyTime||!window.Astronomy)return;
  const anchor=route.querySelector('[data-sky-live]');if(!anchor)return;
- const s=SRSkyTime.snapshot(),day=new Intl.DateTimeFormat('en-CA',{timeZone:s.zone}).format(new Date(s.at)),key=[day,s.zone,s.loc?.lat,s.loc?.lon,s.loc?.elevation,li()].join('|');
+ const s=SRSkyTime.snapshot(),key=[s.date,s.zone,s.loc?.lat,s.loc?.lon,s.loc?.elevation,li()].join('|');
  let el=route.querySelector('[data-sky-evening]');
  if(el&&key===last&&el.previousElementSibling===anchor)return;
- if(document.hidden||location.hash.split('?')[0]!=='#panch')return;
  let c=null;try{c=compute(s.at,s.loc)}catch(_){c=null}
  const h=html(c,s.zone);last=key;
  if(!h){el?.remove();return;}
@@ -87,8 +87,14 @@ function render(){
  el?.remove();
  anchor.after(next);
 }
-let pending=0;const soon=()=>{clearTimeout(pending);pending=setTimeout(()=>{try{render()}catch(e){console.warn('sky_evening',e)}},200)};
-for(const ev of ['hashchange','nr:locale','sr:sky-time'])window.addEventListener(ev,soon);document.addEventListener('nr:location',soon);
+let pending=0;
+const soon=()=>{
+ if(pending||document.hidden||location.hash.split('?')[0]!=='#panch')return;
+ pending=setTimeout(()=>{pending=0;try{render()}catch(e){console.warn('sky_evening',e)}},200);
+};
+window.addEventListener('sr:sky-time',e=>{const s=e.detail;if(s&&last===[s.date,s.zone,s.loc?.lat,s.loc?.lon,s.loc?.elevation,li()].join('|'))return;soon();});
+for(const ev of ['hashchange','nr:locale'])window.addEventListener(ev,soon);
+document.addEventListener('visibilitychange',soon);document.addEventListener('nr:location',soon);
 function watch(){const r=document.getElementById('nrRoute-panch');if(!r){setTimeout(watch,400);return}new MutationObserver(soon).observe(r,{childList:true});soon()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
 window.SRSkyEvening=Object.freeze({compute,render});

@@ -147,6 +147,11 @@ try{await require('./verify local horoscope.cjs')(b,'http://127.0.0.1:'+srv.addr
   assert.equal(new URL(p.url()).searchParams.get('channel'),'play');
   assert.equal(await p.locator('#city').inputValue(),'');
   assert.equal(await p.locator('#zone').inputValue(),'');
+  assert.equal(await p.locator('#date').inputValue(),saved.date);
+  assert.equal(await p.locator('#time').inputValue(),saved.time);
+  assert.equal(await p.locator('#result dt').count(),9);
+  assert.equal(await p.locator('#result li').count(),0);
+  await p.locator('#time').fill('');
   await p.locator('#date').fill(fixture.date);
   await p.locator('#calculate').click();
   await p.locator('#result h2').waitFor();

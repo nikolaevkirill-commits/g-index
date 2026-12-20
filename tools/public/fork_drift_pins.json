@@ -1,22 +1,22 @@
 {
  "preview-v4/product_shell_v1.js#buildShell": {
-  "pair": "f47ba1583f0aedb7:71c5dbbd0d219045",
+  "pair": "ebc803c51a38f8cf:6080dc91c5d10caa",
   "reason": "design-specific shell markup per entry (pre-existing at 19189e5); nav Today В· Sky В· Forecast В· Calendar В· More applied to all three (02.11.2026); preview-v4 (main index.html since 02.11.2026) adds a More card linking to classic.html | FP569j: same birth-date sentence change applied to root and fork (reviewed 09.11) + Claude 13.11 FP571: personal day line card in More",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#cancelConsumerRetry": {
   "pair": "e8abb5b4b3757991:3d15e96168b0c7de",
-  "reason": "v4 retry-state UI (NRA-01), intentional",
+  "reason": "v4 records retry metadata before a single receipt paint (NRA-01)",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#retryConsumerForecast": {
-  "pair": "5802e388c08bfeb4:d5e779506fc443b7",
-  "reason": "v4 retry-state UI (NRA-01), intentional",
+  "pair": "5802e388c08bfeb4:486e2e5512d4956a",
+  "reason": "v4 records retry metadata before a single receipt paint (NRA-01)",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#loadConsumerForecast": {
-  "pair": "174748ce345836c1:041367938ff3e8f7",
-  "reason": "v4 retry state / b17 __nrConsumerLoadState; feed, expertModels, stamp, journal and consumer-ready event aligned with index (audit FP549)",
+  "pair": "2eb86b04c30e082c:33ce99758c7e4e4b",
+  "reason": "v4 schedules retry before receipt rendering / b17 __nrConsumerLoadState; feed, expertModels, stamp, journal and consumer-ready event aligned with index (audit FP549)",
   "since": "19189e5"
  },
  "preview-v4/product_shell_v1.js#renderPanchGuide": {
@@ -40,7 +40,7 @@
   "since": "19189e5"
  },
  "preview-b17/product_shell_v1.js#buildShell": {
-  "pair": "f47ba1583f0aedb7:66813960d40416d1",
+  "pair": "ebc803c51a38f8cf:e4497d55bdb50fc0",
   "reason": "design-specific shell markup per entry (pre-existing at 19189e5); nav Today В· Sky В· Forecast В· Calendar В· More applied to all three (02.11.2026) | FP569j: same birth-date sentence change applied to root and fork (reviewed 09.11) + Claude 13.11 FP571: personal day line card in More",
   "since": "19189e5"
  },
@@ -50,8 +50,8 @@
   "since": "19189e5"
  },
  "preview-b17/product_shell_v1.js#loadConsumerForecast": {
-  "pair": "174748ce345836c1:37b7466c934d1a1d",
-  "reason": "v4 retry state / b17 __nrConsumerLoadState; feed, expertModels, stamp, journal and consumer-ready event aligned with index (audit FP549)",
+  "pair": "2eb86b04c30e082c:b939879fe52d0a5c",
+  "reason": "v4 schedules retry before receipt rendering / b17 __nrConsumerLoadState; feed, expertModels, stamp, journal and consumer-ready event aligned with index (audit FP549)",
   "since": "19189e5"
  },
  "preview-b17/product_shell_v1.js#renderIndependentForecasts": {
@@ -89,8 +89,8 @@
   "reason": "fork hero/date-strip layout (pre-existing; authority boundary note present in all three) | FP569m: plain NOAA-unavailable wording and renamed Forecast buttons in the main design (reviewed 09.11) | 4a9b989: all three defer forecast-period buttons to the shared date handler; reviewed 10.11 + Claude 13.11: v4 hero strips orphan 02/03 step numbers"
  },
  "preview-v4/consumer_overview_v1.js#buttons": {
-  "pair": "750f6e9718f22a89:2dcae81d6859034c",
-  "reason": "fork date-strip markup (pre-existing)",
+  "pair": "750f6e9718f22a89:22a0039d4a37bff2",
+  "reason": "Main date strip preserves score elements and skips identical writes; date labels, horizons and accessibility semantics retained.",
   "since": "19189e5"
  },
  "preview-v4/consumer_overview_v1.js#render": {
@@ -139,7 +139,7 @@
   "since": "FP569k"
  },
  "preview-v4/consumer_overview_v1.js#settings": {
-  "pair": "19cc9602c89d52f7:c2fdcf27e536b6e1",
+  "pair": "20df6a45aeb5205d:3c0110409435ad09",
   "reason": "FP569k (Claude, 09.11): main design (index) is dark-only until a designed light palette exists; classic/b17 keep the light/auto choice",
   "since": "FP569k"
  },

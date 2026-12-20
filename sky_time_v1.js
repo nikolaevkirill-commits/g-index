@@ -1,6 +1,29 @@
 /* One session clock for the civil-day Sun view and the local sky. No forecast inputs. */
 (() => {
 'use strict';
+// Worker and synchronous fallback share the identical ephemeris function.
+if(typeof window==='undefined'){
+ importScripts('./astronomy-engine-2.1.19.min.js');
+ self.onmessage=({data:{generation,loc,batch}})=>{
+  self.postMessage({generation,values:batch.map(at=>[at,sun(at,loc)])});
+ };
+ return;
+}
+const solarURL=document.currentScript?.src, solarFrames=new Map();
+let solarWorker=null,solarGeneration=0,solarFailed=false,solarEngine;
+function warmSolar(){
+ if(solarWorker||solarFailed||!solarURL||!window.Worker)return;
+ try{
+  solarEngine={equator:Astronomy.Equator,horizon:Astronomy.Horizon,observer:Astronomy.Observer};
+  solarWorker=new Worker(solarURL);
+  solarWorker.onmessage=({data})=>{
+   if(data.generation!==solarGeneration)return;
+   for(const [at,alt] of data.values)if(Number.isFinite(alt))solarFrames.set(at,alt);
+  };
+  solarWorker.onerror=()=>{solarFailed=true;solarWorker?.terminate();solarWorker=null;};
+ }catch{solarFailed=true;}
+}
+function clearSolar(){solarGeneration++;solarFrames.clear();}
 const KYIV={lat:50.454,lon:30.524,zone:'Europe/Kyiv',example:true};
 // City centers from GeoNames. The selector runs entirely on the device.
 const cities=[
@@ -14,6 +37,9 @@ const cities=[
 ['tokyo',['Токіо','Tokyo','Tokio','Tokyo'],35.6762,139.6503,'Asia/Tokyo'],
 ['sao-paulo',['Сан-Паулу','São Paulo','São Paulo','São Paulo'],-23.5505,-46.6333,'America/Sao_Paulo']
 ];
+const narrowQuery=matchMedia('(max-width:600px)');
+let narrowScreen=narrowQuery.matches;
+narrowQuery.addEventListener('change',e=>{narrowScreen=e.matches;});
 const DAY=86400000, PLAY_MS=16000, STEP_MS=72;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const reducedData=matchMedia('(prefers-reduced-data: reduce)');
@@ -24,6 +50,7 @@ const copy={
  below:['Сонце під горизонтом','Sun below the horizon','Sol bajo el horizonte','Soleil sous l’horizon'],
  title:['Шлях Сонця','Sun path','Trayectoria solar','Trajectoire solaire'],
  day:['Час доби','Time of day','Hora del día','Heure de la journée'],
+ endOfDay:['Кінець доби. Оберіть раніший час.','End of day. Choose an earlier time.','Fin del día. Elige una hora anterior.','Fin de la journée. Choisissez une heure antérieure.'],
  play:['▶ Програти добу','▶ Play day','▶ Reproducir día','▶ Lire la journée'],
  pause:['Ⅱ Пауза','Ⅱ Pause','Ⅱ Pausa','Ⅱ Pause'],
  now:['Зараз','Now','Ahora','Maintenant'],
@@ -63,6 +90,7 @@ function place(example=false){
  return window.NRLocalContext?.valid(loc,false)?loc:(example||exampleChosen?KYIV:null);
 }
 function localDay(at,zone){
+ if(rangeCache?.zone===zone&&at>=rangeCache.start&&at<rangeCache.end)return rangeCache;
  const key=NRCivilTime.dayKey(at,zone);
  if(rangeCache?.date===key&&rangeCache.zone===zone)return rangeCache;
  const noon=Date.parse(key+'T12:00:00Z');
@@ -90,15 +118,19 @@ function snapshot(){
  const loc=place(true), zone=loc.zone, at=selected??Date.now();
  return {...localDay(at,zone),at,loc,mode:playing?'playing':selected===null?'now':'selected',allowed:allowed()};
 }
+// The same instant appears in the slider, chart and first-screen preview.
+let lastClockAt,lastClockLabel;
 function timeText(at,zone){
  const locale=window.NRLocale?.locale||'uk-UA',key=locale+'|'+zone;
  if(formatterKey!==key){
   formatter=new Intl.DateTimeFormat(locale,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   dateFormatter=new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'short'});
   offsetFormatter=new Intl.DateTimeFormat(locale,{timeZone:zone,timeZoneName:'shortOffset'});
-  formatterKey=key;
+  formatterKey=key;lastClockAt=undefined;
  }
- return formatter.format(at);
+ if(typeof at!=='number')return formatter.format(at);
+ if(at!==lastClockAt){lastClockLabel=formatter.format(at);lastClockAt=at;}
+ return lastClockLabel;
 }
 function sun(at,loc){
  const obs=new Astronomy.Observer(loc.lat,loc.lon,loc.elevation||0);
@@ -107,14 +139,18 @@ function sun(at,loc){
  return Astronomy.Horizon(time,obs,eq.ra,eq.dec,'normal').altitude;
 }
 function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
-function notify(){
- const state=snapshot();
+function notify(playbackStop=false,resuming=false,day=null){
+ // Location changes call live() and cancel the current playback session.
+ const state=day?{...day,at:selected,mode:playing?'playing':'selected',allowed:allowed()}:snapshot();
+ if(resuming===true)state.resuming=true;
+ if(playbackStop===true)state.playbackStop=true;
+ if(state.mode!=='playing'&&!state.playbackStop){previewCache=null;clearSolar();}
  if(today?.closest('.nr-route.active'))renderToday(state);
  window.dispatchEvent(new CustomEvent('sr:sky-time',{detail:state}));
 }
 function stop(){
  if(!playing)return;
- cancelAnimationFrame(frame);playing=false;
+ cancelAnimationFrame(frame);playing=false;sunMotion?.cancel();sunMotion=null;
 }
 function seek(value){
  stop();const s=snapshot();
@@ -129,55 +165,226 @@ function selectMoment(instant){
  return true;
 }
 function toggle(){
- if(playing){stop();notify();return;}
+ if(playing){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  if(!allowed())return;
  const s=snapshot(), length=s.end-s.start-1;
- const from=s.mode==='now'||s.at>=s.end-1000?s.start:s.at;
+ const from=s.at;
+ if(from>=s.end-1)return;
  selected=from;playing=true;
  const started=performance.now();
- let previous=-Infinity;
+ // A fixed sampling grid lets the worker prepare exact instants ahead of
+ // playback. Skip missed samples on slow devices without stretching the day.
+ const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
+ const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
+ clearSolar();
+ const solar=!live&&today?.closest('.nr-route.active')&&solarWorker;
+ let cursor=0,prepared=0;
+ function fill(){
+  if((!live?.prepare&&!solar)||prepared>cursor+3||atTick(prepared)===end)return;
+  const batch=[];
+  prepared=Math.max(prepared,cursor);
+  // Publish the first few instants before the next tick, then refill ahead of the clock.
+  while(batch.length<5&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  if(solar){
+   const {lat,lon,elevation}=s.loc;
+   try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
+  }else live.prepare(s.loc,batch,cursor===0);
+ }
+ fill();
  function step(now){
-  if(!allowed()){stop();notify();return;}
-  const next=Math.min(s.end-1,from+(now-started)*length/PLAY_MS);
-  if(now-previous>=STEP_MS||next>=s.end-1){
-   selected=Math.round(next);previous=now;
-   if(next>=s.end-1)stop();
-   notify();
+  const elapsed=now-started, tick=Math.floor(elapsed/STEP_MS);
+  const finished=elapsed*length>=(end-from)*PLAY_MS;
+  if(tick>cursor||finished){
+   if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
+   cursor=tick;selected=finished?end:atTick(tick);
+   if(selected===end)stop();else fill();
+   notify(!playing,false,s);
+   if(!playing)live?.clearFrames?.();
   }
   if(playing)frame=requestAnimationFrame(step);
  }
- notify();frame=requestAnimationFrame(step);
+ notify(false,s.mode==='selected',s);frame=requestAnimationFrame(step);
+}
+// Only HH:MM has a bounded layout. Leave translated event dates in flow.
+function clockText(el,value){
+ const compact=/^\d{2}:\d{2}$/.test(value);
+ const box=el.parentElement;
+ if(compact&&!box?.classList.contains('sr-clock-box')){
+  const slot=document.createElement('span');
+  slot.className='sr-clock-box';el.before(slot);slot.append(el);
+ }else if(!compact&&box?.classList.contains('sr-clock-box'))box.replaceWith(el);
+ text(el,value);
+}
+function text(el,value){
+ const first=el.firstChild;
+ if(first?.nodeType===3&&!first.nextSibling){if(first.data!==value)first.data=value;}
+ else if(el.textContent===value)return;
+ else el.textContent=value;
+}
+function writeAttribute(el,key,value){
+ const next=String(value);
+ if(el.getAttribute(key)!==next)el.setAttribute(key,next);
+}
+// Keep frequent text, native thumb and vector updates in independent layout roots.
+// Never constrain the height of wrapping captions or translated button groups.
+function isolateClock(){
+ if(document.getElementById('sr-clock-layers'))return;
+ const style=document.createElement('style');style.id='sr-clock-layers';
+ style.textContent=`
+ .sr-time-controls time,.sr-time-stage time,.sr-p0-sky-preview time{
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+ .sr-clock-box{display:inline-block;position:relative;vertical-align:middle;
+  inline-size:calc(4ch + .5em);block-size:1lh;font-variant-numeric:tabular-nums;white-space:nowrap}
+ [data-sky-live] .sr-clock-box{inline-size:calc(4ch + .85em)}
+ .sr-time-controls .sr-clock-box{font-size:20px;font-weight:700;margin-inline-start:auto}
+ :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview,.nr-sl-foot) .sr-clock-box>time{
+  display:block;position:absolute;inset:0;contain:strict;overflow:hidden;
+  font:inherit;font-variant-numeric:tabular-nums;margin:0;white-space:nowrap}
+ .sr-time-controls label{position:relative}
+ .sr-time-controls [data-time-mode]{padding-block-start:8px}
+ .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
+  display:inline-block;contain:layout;isolation:isolate}
+ .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage [data-time-alt] time{
+  transform:translateZ(0)}
+ @media(prefers-reduced-motion:no-preference){
+  .sr-sky-motion .sr-time-controls{transform:translateZ(0)}
+  .sr-sky-motion :is(.sr-time-glow,.sr-time-shade,.nr-sl-light){will-change:opacity}
+ }
+ .sr-time-controls label .sr-time-track{display:none}
+ @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
+  .sr-time-controls input:not(:focus):not(:active){opacity:0;content-visibility:hidden}
+  .sr-time-controls input:not(:focus):not(:active)+.sr-time-track{
+   display:block;position:absolute;bottom:11px;left:7px;right:7px;height:4px;
+   background:#70819a;border-radius:4px;pointer-events:none}
+  .sr-time-track i,.sr-time-track b{position:absolute;inset:0}
+  .sr-sky-motion .sr-time-controls .sr-time-track :is(i,b){will-change:transform}
+  .sr-time-track i{background:#f3c879;transform-origin:left}
+  .sr-time-track b::after{content:'';position:absolute;left:-7px;top:-5px;
+   width:14px;height:14px;border-radius:50%;background:#f3c879}
+ }
+ .sr-orbit-box{display:block;position:relative;min-width:0}
+ .sr-orbit-layer{display:block;position:absolute;inset:0;pointer-events:none;
+  overflow:clip;overflow-clip-margin:16px;container-type:size}
+ .sr-orbit-layer>svg{width:100%!important;height:100%!important;overflow:visible!important}
+ .sr-orbit-box>svg{
+  contain:layout size;transform:translateZ(0)}
+ .sr-p0-sky-preview,.sr-time-stage,.nr-sl-summary,.sr-time-controls{contain:layout}
+ `;
+ document.head.append(style);
 }
 function controls(host){
+ isolateClock();
  const el=document.createElement('div');
  el.className='sr-time-controls';
- el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
+ el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"><span class="sr-time-track" aria-hidden="true"><i></i><b></b></span></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
+ // The small preview and the full slider are often several screens apart.
+ // Keep every seek, focus and stop exact, including a stop outside the viewport.
+ let visible=true;
+ const refresh=()=>update(snapshot());
+ const watcher=window.IntersectionObserver&&new IntersectionObserver(entries=>{
+  if(!el.isConnected){watcher.disconnect();return;}
+  const was=visible;
+  visible=entries[entries.length-1].isIntersecting;
+  if(!was&&visible&&playing)refresh();
+ },{rootMargin:'48px'});
+ watcher?.observe(el);
+ el.addEventListener('focusin',()=>{if(!visible&&playing)refresh();});
+ const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
+ let key='';
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
+ const track=range.nextElementSibling,fill=track.firstElementChild,thumb=track.lastElementChild;
+ const dayLabel=el.querySelector('[data-time-label]'),hint=el.querySelector('[data-time-help]');
+ let lastInstant=null,lastStart=null,lastEnd=null;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
- return s=>{
+ return update;
+ function update(s){
+  if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
   const time=timeText(s.at,s.zone);
-  el.querySelector('[data-time-label]').textContent=t('day');
-  range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+  // Resuming the selected instant keeps the native thumb in place.
+  if(lastInstant!==s.at||lastStart!==s.start||lastEnd!==s.end||s.mode!=='playing'){
+   lastInstant=s.at;
+   lastStart=s.start;lastEnd=s.end;
+   stamp.dateTime=new Date(s.at).toISOString();
+   const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+   range.value=value;
+   fill.style.transform='scaleX('+value/1000+')';
+   thumb.style.transform='translateX('+value/10+'%)';
+  }
+  clockText(stamp,time);
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
-  range.setAttribute('aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
-  play.textContent=t(s.mode==='playing'?'pause':'play');
-  play.disabled=!s.allowed;
-  play.title=s.allowed?'':t('motion');
-  play.setAttribute('aria-pressed',String(s.mode==='playing'));
-  now.textContent=t('now');now.setAttribute('aria-pressed',String(s.mode==='now'));
-  const stamp=el.querySelector('time');stamp.dateTime=new Date(s.at).toISOString();stamp.textContent=time;
+  writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
+  // Keep the numeric clock live. Only rebuild the static controls at a state or offset change.
+  const nextKey=[s.mode,s.date,s.zone,language(),s.allowed,offset,s.at>=s.end-1].join('|');
+  if(nextKey===key)return;
+  key=nextKey;
+  text(dayLabel,t('day'));
+  text(play,t(s.mode==='playing'?'pause':'play'));
+  const reason=!s.allowed?t('motion'):s.mode==='selected'&&s.at>=s.end-1?t('endOfDay'):'';
+  if(play.disabled!==Boolean(reason))play.disabled=Boolean(reason);
+  if(play.title!==reason)play.title=reason;
+  writeAttribute(play,'aria-pressed',String(s.mode==='playing'));
+  text(now,t('now'));writeAttribute(now,'aria-pressed',String(s.mode==='now'));
+
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
-  el.querySelector('[data-time-mode]').textContent=[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · ');
-  const hint=el.querySelector('[data-time-help]');hint.hidden=s.allowed;hint.textContent=s.allowed?'':t('motion');
-  el.dataset.mode=s.mode;
+  text(mode,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
+
+  // Reserve the exact translated height, including wrapping at large text sizes.
+  hint.hidden=false;
+  hint.style.visibility=reason?'visible':'hidden';
+  text(hint,reason||t('endOfDay'));
+  writeAttribute(el,'data-mode',s.mode);
  };
 }
-let updateControls;
+let updateControls,sunMotion=null,solarPath=[];
+// Both SVGs share the same viewBox and letterboxing. Translate an outer
+// layer in CSS pixels so the path and labels are never part of the motion.
+function separateSun(svg,selector){
+ const box=document.createElement('div'),layer=document.createElement('div');
+ const moving=document.createElementNS(svg.namespaceURI,'svg');
+ box.className='sr-orbit-box';layer.className='sr-orbit-layer';
+ layer.setAttribute('aria-hidden','true');
+ moving.setAttribute('viewBox',svg.getAttribute('viewBox'));
+ svg.before(box);box.append(svg,layer);layer.append(moving);
+ moving.append(svg.querySelector(selector));
+ return moving;
+}
+function shiftSun(x,y){
+ const unit=' * min(100cqw / 390, 100cqh / 106)';
+ return 'translate(calc('+x+unit+'),calc('+y+unit+'))';
+}
+// Parse the same path as the static chart once per observer and civil day.
+// Playback scrubs only the presentation layer. The clock and pause use exact ephemerides.
+let orbitEffect=null;
+function prepareSolarPath(marker){
+ orbitEffect=null;
+ if(!window.KeyframeEffect||!window.Animation)return;
+ try{
+  const frames=solarPath.map((sample,i)=>({offset:i/(solarPath.length-1),transform:sample.transform}));
+  orbitEffect=new KeyframeEffect(marker,frames,{duration:PLAY_MS,easing:'linear',fill:'both'});
+ }catch{ /* Direct positioning remains available without compositing. */ }
+}
+function followSolarPath(marker,s){
+ if(s.mode!=='playing'||sunMotion||orbitEffect?.target!==marker||s.at>=s.end-1)return;
+ try{
+  const motion=new Animation(orbitEffect,document.timeline);
+  motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
+  motion.play();
+  sunMotion=motion;
+ }catch{orbitEffect=null;}
+}
 const X=f=>18+354*f, Y=h=>51-.48*h;
+let headerVisible=true;
+const headerObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ const entry=entries.at(-1);
+ if(!entry||entry.target!==firstSun)return;
+ headerVisible=entry.isIntersecting;
+ if(headerVisible&&playing&&today?.closest('.nr-route.active'))renderToday(snapshot());
+},{rootMargin:'64px'}):null;
 function renderFirstSun(s,above){
+ if(s.mode==='playing'&&!headerVisible&&firstSun?.isConnected&&!firstSun.hidden)return;
  const subtitle=document.getElementById('headerSub');
  if(!subtitle)return;
  if(!firstSun?.isConnected){
@@ -187,13 +394,14 @@ function renderFirstSun(s,above){
   firstSun.setAttribute('translate','no');
   firstSun.style.cssText='max-width:min(22rem,calc(100vw - 115px));margin-top:3px;font-size:.75rem;line-height:1.35;color:var(--nr-text,#eef3fb);overflow-wrap:anywhere';
   subtitle.after(firstSun);
+  headerVisible=true;headerObserver?.disconnect();headerObserver?.observe(firstSun);
  }
  const loc=s.loc, label=placeLabel(loc);
  const status=above===null?t('unavailable'):t(above?'sun':'below');
  const text=status+' · '+label+' · '+timeText(s.at,s.zone);
  const state=above===null?'unavailable':above?'above':'below';
  if(firstSun.dataset.state!==state)firstSun.dataset.state=state;
- if(firstSun.textContent!==text)firstSun.textContent=text;
+ if(firstSun.firstChild?.nodeType===Node.TEXT_NODE){if(firstSun.firstChild.data!==text)firstSun.firstChild.data=text;}else firstSun.textContent=text;
  showFirstSun(!!today.closest('.nr-route.active'));
 }
 function showFirstSun(show){
@@ -202,7 +410,7 @@ function showFirstSun(show){
  const subtitle=document.getElementById('headerSub');
  if(subtitle&&subtitle.hidden!==show)subtitle.hidden=show;
 }
-let firstSky=null,nextSkyCache=null;
+let firstSky=null,nextSkyCache=null,largeDuringPlayback=null;
 function nextSkyEvent(loc,now){
  const key=[loc.lat,loc.lon,loc.elevation].join('|');
  if(nextSkyCache?.key===key&&nextSkyCache.time<=now&&nextSkyCache.until>now)return nextSkyCache.event;
@@ -227,11 +435,31 @@ function nextSkyEvent(loc,now){
  return event;
 }
 
+let previewCache,previewVisible=true;
+const previewObserver=window.IntersectionObserver?new IntersectionObserver(entries=>{
+ const entry=entries.at(-1);
+ previewVisible=entry.isIntersecting;
+ if(previewVisible&&playing&&firstSky?.isConnected&&today?.closest('.nr-route.active'))renderToday(snapshot());
+}):null;
 function renderFirstSky(s,orbit,x,y){
+ if((s.mode==='playing'||s.playbackStop)&&previewCache?.panel===today&&firstSky?.isConnected&&!firstSky.hidden&&
+    firstSky.parentNode===previewCache.parent&&previewCache.orbit===orbit&&previewCache.loc===placeLabel(s.loc)&&
+    previewCache.lang===language()&&previewCache.zone===s.zone&&previewCache.button.isConnected&&largeDuringPlayback!==null){
+  const {circle,button,time}=previewCache;
+  const iso=new Date(s.at).toISOString(),label=timeText(s.at,s.zone);
+  // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
+  if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
+  circle.style.transform=shiftSun(x,y);
+  button.dataset.at=iso;time.dateTime=iso;clockText(time,label);
+  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
+  return;
+ }
+ previewCache=null;
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
- if(!hero||!matchMedia('(max-width:600px)').matches){if(firstSky)firstSky.hidden=true;return;}
+ if(!hero||!narrowScreen){if(firstSky)firstSky.hidden=true;return;}
  if(!firstSky?.isConnected){
   firstSky=document.createElement('section');
+  previewObserver?.disconnect();previewVisible=true;previewObserver?.observe(firstSky);
   firstSky.className='sr-p0-sky-preview';
   firstSky.dataset.placement='after-hero';
   firstSky.setAttribute('translate','no');
@@ -241,40 +469,47 @@ function renderFirstSky(s,orbit,x,y){
    if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
- const style=getComputedStyle(document.documentElement);
- const large=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+ if(s.mode!=='playing'||largeDuringPlayback===null){
+  const style=getComputedStyle(document.documentElement);
+  largeDuringPlayback=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+ }
+ const large=largeDuringPlayback;
  firstSky.toggleAttribute('data-large-text',large);
  const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
  if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
- firstSky.hidden=false;
+ if(firstSky.hidden)firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
  const button=firstSky.querySelector('button'),time=button.querySelector('time');
  const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):{at:s.at,kind:'selected'};
  const preview=firstSky.querySelector('svg');
- preview.setAttribute('aria-label',t('title'));
- preview.querySelector('path').setAttribute('d',orbit);
- preview.querySelector('circle').setAttribute('cx',x);
- preview.querySelector('circle').setAttribute('cy',y);
- firstSky.setAttribute('aria-label',t('lens'));
- button.disabled=!event;
+ writeAttribute(preview,'aria-label',t('title'));
+ writeAttribute(preview.querySelector('path'),'d',orbit);
+ const moving=preview.querySelector('circle')?separateSun(preview,'circle'):firstSky.querySelector('.sr-orbit-layer svg');
+ moving.style.transform=shiftSun(x,y);
+ writeAttribute(firstSky,'aria-label',t('lens'));
+ if(button.disabled!==!event)button.disabled=!event;
  if(!event){
-  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');time.textContent='';
+  delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');clockText(time,'');
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
  }
+ if(s.mode!=='now'&&s.at>=s.start&&s.at<s.end&&Date.now()>=s.start&&Date.now()<s.end)
+  previewCache={x,y,circle:moving,parent:firstSky.parentNode,zone:s.zone,panel:today,button,time,orbit,loc:placeLabel(s.loc),lang:language()};
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
- const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
- const format=new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
+ const moment=new Date(event.at),now=Date.now();
+ const newDay=now>=s.start&&now<s.end?(event.at<s.start||event.at>=s.end):NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(now,s.zone);
+ const eventTime=newDay?new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',month:'short',day:'numeric'}).format(moment):timeText(event.at,s.zone);
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
- time.textContent=format.format(moment);
- button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc);
- button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
+ clockText(time,eventTime);
+ text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
+ writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
 
 function paintNextSky(panel,s,loc){
  const button=panel.querySelector('[data-time-open]');
  // A moment chosen by the person stays authoritative: the nearest event is offered only in live mode.
  const next=s.mode==='now'?nextSkyEvent(loc,Date.now()):null;
+ if(!next && !button.firstElementChild && button.textContent===t('open'))return;
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
  const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();time.textContent=timeText(next.at,s.zone);
@@ -283,18 +518,37 @@ function paintNextSky(panel,s,loc){
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
  const line=document.createElement('small');line.className='sr-time-next';line.append(short,time,long);
  button.append(line);
- button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);button.dataset.at=time.dateTime;
+ button.toggleAttribute('data-p0-next-sky',!narrowScreen);button.dataset.at=time.dateTime;
  const city=placeLabel(loc);
  button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
+let stageVisible=true;
+const stageObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ const entry=entries.at(-1);
+ if(!entry||!today?.contains(entry.target))return;
+ stageVisible=entry.isIntersecting;
+ if(stageVisible&&playing&&today.closest('.nr-route.active'))renderToday(snapshot());
+}):null;
+let plot;
 function renderToday(s){
- const loc=place(true), panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
+ const panel=today;
+ if(plot?.panel!==panel||!plot.svg.isConnected){
+  const svg=panel.querySelector('svg'),stage=panel.querySelector('.sr-time-stage');
+  plot={panel,svg,marker:panel.querySelector('[data-time-sun]'),shade:stage.querySelector('.sr-time-shade'),
+   glow:stage.querySelector('.sr-time-glow'),nowG:svg.querySelector('[data-time-nowtick]'),progress:svg.querySelector('[data-time-progress]'),
+   caption:panel.querySelector('[data-time-alt]'),orbit:svg.querySelector('path[data-time-orbit]')};
+ }
+ const {svg,marker,shade,glow,nowG,progress,caption,orbit}=plot;
+ const loc=s.loc, key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
   if(chartKey!==key){
-   const samples=Array.from({length:73},(_,i)=>{
-    const f=i/72;
-    return (i?'L':'M')+X(f).toFixed(2)+' '+Y(sun(s.start+(s.end-s.start)*f,loc)).toFixed(2);
-   }).join(' ');
+   warmSolar();
+   solarPath=Array.from({length:73},(_,i)=>{
+    const f=i/72,at=s.start+(s.end-s.start)*f;
+    const x=X(f).toFixed(2),y=Y(sun(at,loc)).toFixed(2);
+    return {at,x,y,transform:shiftSun(x,y)};
+   });
+   const samples=solarPath.map((sample,i)=>(i?'L':'M')+sample.x+' '+sample.y).join(' ');
    for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.setAttribute('d',samples);
    // FP569d: sunrise, noon and sunset are written on the picture (owner: pictures must explain themselves).
    let g=svg.querySelector('[data-time-labels]');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.dataset.timeLabels='';g.setAttribute('aria-hidden','true');svg.append(g);}
@@ -305,40 +559,78 @@ function renderToday(s){
    const rise=find('rise'),set=find('set'),noon=find('noon');
    mark(rise,'↑ '+t('rise'),100);mark(set,'↓ '+t('set'),100);
    if(noon){const na=sun(+noon,loc);mark(noon,t('noon'),Math.max(10,Y(na)-7).toFixed(1));}
+   prepareSolarPath(panel.querySelector('[data-time-sun]').ownerSVGElement);
    chartKey=key;
   }
-  const alt=sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
-  const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
-  const marker=svg.querySelector('[data-time-sun]');
-  marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
-  marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
-  panel.style.setProperty('--sky-light',daylight.toFixed(3));
-  panel.style.setProperty('--sky-twilight',twilight.toFixed(3));
-  panel.style.setProperty('--sun-x',(100*x/390).toFixed(2)+'%');
+  // A resume has already painted this exact instant, including its preview and caption.
+  if(s.resuming&&renderToday.owner===panel&&renderToday.readyClock===key&&
+     plot.at===s.at&&panel.dataset.clockMode==='selected'&&marker.dataset.at===new Date(s.at).toISOString()){
+   writeAttribute(panel,'data-clock-mode',s.mode);
+   if(stageVisible){
+    followSolarPath(marker.ownerSVGElement,s);
+    marker.toggleAttribute('data-motion-path',!!sunMotion);
+   }
+   updateControls(s);
+   return;
+  }
+  plot.at=s.at;
+  // A replacement ephemeris must take effect even for already prepared instants.
+  const compatible=solarEngine&&solarEngine.equator===Astronomy.Equator&&solarEngine.horizon===Astronomy.Horizon&&solarEngine.observer===Astronomy.Observer;
+  const buffered=compatible&&(s.mode==='playing'||s.playbackStop)?solarFrames.get(s.at):undefined;
+  const alt=buffered??sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
+  try{renderFirstSky(s,orbit.getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
+  if(stageVisible||s.mode!=='playing'){
+   const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
 
-  // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
-  const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
-   if(inDay){const nx=X((n-s.start)/(s.end-s.start));nowG.setAttribute('transform','translate('+nx.toFixed(2)+' 0)');nowG.querySelector('text').textContent=t('nowTick')+' '+timeText(n,s.zone);}}
-  try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
-  panel.dataset.sun=alt>=0?'above':'below';
+   if(!sunMotion)marker.ownerSVGElement.style.transform=shiftSun(x.toFixed(2),y.toFixed(2));
+   followSolarPath(marker.ownerSVGElement,s);
+   if(marker.hasAttribute("data-motion-path")!==!!sunMotion)marker.toggleAttribute("data-motion-path",!!sunMotion);
+   marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
+
+   shade.style.opacity=String(Math.max(0,1-daylight-.75*twilight));
+   glow.style.opacity=String(twilight);
+   if(twilight>0||s.mode!=='playing')glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
+
+   // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
+   if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
+    if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
+   progress.setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
+  }
+  writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
-  panel.dataset.clockMode=s.mode;
-  svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
-  svg.setAttribute('aria-label',t(alt>=0?'sun':'below'));
-  panel.querySelector('[data-time-alt]').textContent=(s.mode==='selected'?t('selected')+' · ':'')+timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below');
+  writeAttribute(panel,'data-clock-mode',s.mode);
+  writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
+  if(stageVisible||s.mode!=='playing'){
+
+   let clock=caption.querySelector('time');
+   if(!clock){
+    clock=document.createElement('time');
+    caption.replaceChildren(clock,document.createTextNode(''));
+   }
+   clockText(clock,timeText(s.at,s.zone));
+   const suffix=' · '+t(alt>=0?'sun':'below');
+   if(caption.lastChild.data!==suffix)caption.lastChild.data=suffix;
+  }
  }catch{
+  renderToday.readyClock=null;
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
-  svg.querySelector('[data-time-sun]').style.visibility='hidden';
+  panel.querySelector('[data-time-sun]').style.visibility='hidden';
   panel.querySelector('[data-time-alt]').textContent=t('unavailable');
   if(firstSky)firstSky.hidden=true;
   renderFirstSun(s,null);
   return;
  }
- svg.querySelector('[data-time-sun]').style.visibility='';
- panel.querySelector('h2').textContent=t('title');
+ if((s.mode==='playing'||s.playbackStop)&&renderToday.readyClock===key&&renderToday.owner===panel){
+  if(s.playbackStop)renderToday.readyClock=null;
+  updateControls(s);
+  return;
+ }
+ renderToday.readyClock=key;renderToday.owner=panel;
+ panel.querySelector('[data-time-sun]').style.visibility='';
+ text(panel.querySelector('h2'),t('title'));
  // FP569f (R-08): a saved place without a name is «Ваше місце», not an IANA identifier; the zone stays in the controls line.
- panel.querySelector('[data-time-place]').textContent=placeLabel(loc);
+ text(panel.querySelector('[data-time-place]'),placeLabel(loc));
  paintNextSky(panel,s,loc);
  updateControls(s);
 }
@@ -348,7 +640,9 @@ function mount(){
  if(!overview)return;
  today=document.createElement('section');today.className='sr-time-sun';today.dataset.skyClock='';today.dataset.placement='after-hero';
  today.setAttribute('translate','no');today.setAttribute('aria-labelledby','srTimeSunTitle');
- today.innerHTML='<div class="sr-time-stage"><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
+ today.innerHTML='<div class="sr-time-stage"><span aria-hidden="true" class="sr-time-shade"></span><span aria-hidden="true" class="sr-time-lighting"><span class="sr-time-glow"></span></span><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
+ separateSun(today.querySelector('svg'),'[data-time-sun]');
+ stageVisible=true;stageObserver?.disconnect();stageObserver?.observe(today.querySelector('.sr-time-stage'));
  today.querySelector('[data-time-open]').onclick=e=>{if(!place())exampleChosen=true;const at=e.currentTarget.dataset.at;if(at)selectMoment(at);window.fp434Go('panch',true);};
  updateControls=controls(today);
  // FP569d: verdict and score come first (owner decision 01.11); the Sun clock follows the day overview card.
@@ -358,13 +652,68 @@ function mount(){
  renderToday(snapshot());
 }
 function sync(){
+ largeDuringPlayback=null;
  if(document.hidden||!['#today','#panch',''].includes(location.hash)||!allowed())stop();
  mount();
  if(!today?.closest('.nr-route.active'))showFirstSun(false);
  if(!document.hidden)notify();
 }
 // FP569k: live() exported so other views (Лінія дня) can return the one shared clock to «now».
-window.SRSkyTime=Object.freeze({live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+// Coalesce clock ticks, including the final one. Panels always read the latest
+// shared clock on paint. Hidden panels keep their dirty bit until entry.
+const clockQueue=new Set();
+let clockFrame=0;
+function drainClock(){
+ clockFrame=0;
+ const job=clockQueue.values().next().value;
+ if(!job)return;
+ clockQueue.delete(job);
+ try{job();}finally{if(clockQueue.size&&!clockFrame)clockFrame=requestAnimationFrame(drainClock);}
+}
+function watchPanelClock(selector,refresh){
+ let panel=null,inView=false,dirty=false;
+ function paint(){
+  if(!dirty||document.hidden||!panel?.closest('#nrRoute-panch.active'))return;
+  if(!inView&&!panel.contains(document.activeElement))return;
+  dirty=false;refresh();
+ }
+ function schedule(){
+  if(!dirty||(!inView&&!panel?.contains(document.activeElement)))return;
+  clockQueue.add(paint);
+  if(!clockFrame)clockFrame=requestAnimationFrame(drainClock);
+ }
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.target===panel)inView=entry.isIntersecting;
+  schedule();
+ });
+ window.addEventListener('sr:sky-time',()=>{
+  const route=document.querySelector('#nrRoute-panch.active');
+  if(!route)return;
+  if(!panel?.isConnected){
+   observer.disconnect();inView=false;panel=route.querySelector(selector);
+   if(panel)observer.observe(panel);
+  }
+  dirty=true;schedule();
+ });
+ document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('focusin',e=>{if(panel?.contains(e.target))paint();});
+}
+const canvasSizes=new WeakMap();
+function canvasSize(canvas){
+ if(!window.ResizeObserver)return canvas.getBoundingClientRect();
+ let size=canvasSizes.get(canvas);
+ if(!size){
+  size=canvas.getBoundingClientRect();
+  canvasSizes.set(canvas,size);
+  new ResizeObserver(entries=>{
+   for(const {target,contentRect} of entries){
+    if(contentRect.width&&contentRect.height)canvasSizes.set(target,contentRect);
+   }
+  }).observe(canvas);
+ }
+ return size;
+}
+window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
@@ -404,7 +753,9 @@ function watchRoutes(){
   const route=document.getElementById(id);
   if(route)observer.observe(route,{attributes:true,attributeFilter:['class']});
   if(id==='nrRoute-panch'&&route){
-   const picker=new MutationObserver(mountCityPicker);
+   const picker=new MutationObserver(()=>{
+    if(!document.querySelector('#nrLocalContext [data-sky-city-picker]'))mountCityPicker();
+   });
    picker.observe(route,{childList:true,subtree:true});
    mountCityPicker();
   }
@@ -412,6 +763,7 @@ function watchRoutes(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchRoutes);else watchRoutes();
 window.addEventListener('popstate',sync);
+window.addEventListener('resize',()=>{largeDuringPlayback=null;});
 window.addEventListener('nr:locale',()=>{sync();mountCityPicker();});
 document.addEventListener('nr:overview-rendered',()=>{mount();mountCityPicker();});
 document.addEventListener('visibilitychange',sync);
@@ -440,9 +792,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   target.scrollIntoView({block:'start'});
  }
  function build(){
-  const route=document.getElementById('nrRoute-panch');if(!route)return;
+  const route=document.getElementById('nrRoute-panch');if(!route?.classList.contains('active'))return;
   const live=route.querySelector(':scope > [data-sky-live]'),evening=route.querySelector(':scope > [data-sky-evening]');
-  const local=route.querySelector(':scope > #srCivilPanel'),anchor=evening||live;
+  const orrery=route.querySelector(':scope > [data-sky-orrery]');
+  const local=route.querySelector(':scope > #srCivilPanel'),anchor=orrery||evening||live;
   if(anchor&&local&&anchor.nextElementSibling!==local&&!local.contains(document.activeElement))anchor.after(local);
   const guide=route.querySelector(':scope > #nrPanchGuide'),legacy=route.querySelector(':scope > #nrPanchLive');
   if(local&&guide&&!guide.contains(document.activeElement)&&!legacy?.contains(document.activeElement)){
@@ -496,16 +849,34 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  `;
  if(!document.getElementById('srSkyTocStyle'))document.head.append(style);
  // The route node is created later by the shell; watch the body (throttled) instead of a missing node.
- const start=()=>{new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});soon();};
+ const start=()=>{
+  function watch(){
+   const route=document.getElementById('nrRoute-panch');
+   if(!route)return false;
+   new MutationObserver(records=>{
+    if(!route.classList.contains('active'))return;
+    for(const r of records){
+     const parent=r.target.nodeType===1?r.target:r.target.parentElement;
+     if(parent===route||parent?.closest('h2')){soon();return;}
+     for(const node of [...r.addedNodes,...r.removedNodes]){
+      if(node.nodeType===1&&(node.matches('h2')||node.querySelector('h2'))){soon();return;}
+     }
+    }
+   }).observe(route,{childList:true,subtree:true,characterData:true});
+   route.addEventListener('toggle',soon,true);soon();return true;
+  }
+  if(!watch()){const found=new MutationObserver(()=>{if(watch())found.disconnect();});found.observe(document.body,{childList:true,subtree:true});}
+ };
  addEventListener('hashchange',soon);addEventListener('sr:sky-open',soon);document.addEventListener('nr:language',soon);
  document.addEventListener('focusout',e=>{if(e.target.closest?.('#nrRoute-panch'))soon();});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 })();
 
+if(typeof window!=="undefined"){
 // the Sun, Mars, Jupiter and Saturn on lanes in the classical (Chaldean) order; each at its sidereal longitude
 // (Swiss Lahiri, SkyRhythmLunar), so the sign on the ring equals the sign used by the panchanga. R marks apparent
-// retrograde motion. The camera tilt and slow turn are decorative; positions follow the shared sky clock.
+// retrograde motion. The camera is fixed so movement represents the shared sky clock.
 (function(){
 'use strict';
 const BODIES=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn'];
@@ -533,30 +904,76 @@ function state(){
  for(const b of BODIES){try{const lon=norm(L.bodyLongitude(at,b));const later=norm(L.bodyLongitude(at+6*3600000,b));let d=later-lon;if(d>180)d-=360;if(d<-180)d+=360;out.push({body:b,lon,retro:b!=='Sun'&&b!=='Moon'&&d<0});}catch(_){return null;}}
  return {at,bodies:out};
 }
-const view={yaw:-90,raf:0,last:0,state:null,host:null};
-function draw(canvas,s,t){
- const r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),Wd=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
- if(canvas.width!==Wd*dpr||canvas.height!==H*dpr){canvas.width=Wd*dpr;canvas.height=H*dpr;}
+const labelWidths=new Map();
+document.fonts?.addEventListener?.('loadingdone',()=>labelWidths.clear());
+function compactLabels(items,g,w,width,height){
+ const pad=4,gap=5,labelHeight=17;
+ g.font='600 11px system-ui';
+ const labels=items.map(item=>{
+  const text=w.names[item.body]+(item.retro?' R':'');
+  if(!labelWidths.has(text))labelWidths.set(text,Math.ceil(g.measureText(text).width)+2*pad);
+  return {item,text,width:labelWidths.get(text)};
+ }).sort((a,b)=>a.item.p.y-b.item.p.y);
+ const groups=[labels.slice(0,3),labels.slice(3)];
+ groups.forEach((group,side)=>{
+  group.sort((a,b)=>a.item.p.x-b.item.p.x);
+  const total=group.reduce((sum,label)=>sum+label.width,0)+gap*(group.length-1);
+  const mid=Math.ceil(group.length/2);
+  const rows=total<=width-2*pad?[group]:[group.slice(0,mid),group.slice(mid)];
+  rows.forEach((row,index)=>{
+   // Keep the names ordered like their bodies and reserve space for neighbours.
+   let right=width-pad;
+   for(const label of row.slice().reverse()){
+    label.left=Math.min(label.item.p.x-label.width/2,right-label.width);
+    right=label.left-gap;
+   }
+   let left=pad;
+   for(const label of row){
+    label.left=Math.max(left,label.left);
+    left=label.left+label.width+gap;
+    label.top=side?height-pad-labelHeight-index*(labelHeight+gap):pad+index*(labelHeight+gap);
+    label.edge=side?label.top:label.top+labelHeight;
+   }
+  });
+ });
+ return labels;
+}
+function draw(canvas,s){
+ const r=window.SRSkyTime.canvasSize(canvas),dpr=Math.min(2,devicePixelRatio||1),Wd=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
+ if(canvas.width!==Math.round(Wd*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(Wd*dpr);canvas.height=Math.round(H*dpr);}
  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,Wd,H);
  const w=words(),cx=Wd/2,cy=H*0.5,R=Math.min(Wd*0.37,H*0.78),tilt=0.5;
- const proj=(deg,rad)=>{const a=(deg+view.yaw)*Math.PI/180;return {x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad*tilt,z:Math.sin(a)};};
+ const proj=(deg,rad)=>{const a=(deg-90)*Math.PI/180;return {x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad*tilt,z:Math.sin(a)};};
  // background stars
  let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let i=0;i<Math.round(Wd*H/1800);i++){g.globalAlpha=.25+.5*rnd();g.fillStyle='#fff';g.fillRect(rnd()*Wd,rnd()*H,1,1);}g.globalAlpha=1;
+ const items=s.bodies.map(o=>{const i=BODIES.indexOf(o.body),rad=R*(0.24+i*0.105),p=proj(o.lon,rad);return {...o,p,rad};}).sort((a,b)=>a.p.z-b.p.z);
+ const compact=Wd<=360?compactLabels(items,g,w,Wd,H):null;
+ if(compact){
+  g.globalAlpha=.65;
+  for(const {item,left,width,edge} of compact){
+   g.strokeStyle=COLOR[item.body];g.lineWidth=1;g.beginPath();g.moveTo(item.p.x,item.p.y);g.lineTo(left+width/2,edge);g.stroke();
+  }
+  g.globalAlpha=1;
+ }
  // zodiac ring: 12 sidereal signs (sign i spans i*30..i*30+30)
- const rIn=R*0.93,rOut=R*1.04;
+ const rIn=R*0.95,rOut=R*1.025,boxes=[];
  for(let i=0;i<12;i++){
   g.beginPath();for(let d=0;d<=30;d+=3){const p=proj(i*30+d,rOut);d?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);}for(let d=30;d>=0;d-=3){const p=proj(i*30+d,rIn);g.lineTo(p.x,p.y);}g.closePath();
-  g.fillStyle=i%2?'rgba(120,140,220,.16)':'rgba(170,140,230,.22)';g.fill();
-  const m=proj(i*30+15,R*1.17);g.fillStyle='rgba(225,230,255,'+(m.z>0?.95:.6)+')';g.font=(m.z>0?'600 11px':'500 10px')+' system-ui';g.textAlign='center';const tw=g.measureText(w.signs[i]).width/2;g.fillText(w.signs[i],Math.min(Wd-tw-2,Math.max(tw+2,m.x)),m.y+4);
+  g.fillStyle=i%2?'rgba(91,151,173,.10)':'rgba(185,177,143,.16)';g.fill();
+  g.strokeStyle='rgba(150,184,191,.25)';g.lineWidth=.7;g.stroke();
+  const m=proj(i*30+15,R*1.2);
+  g.fillStyle=m.z>0?'#e4edf7':'#bacbdc';g.font='500 10px system-ui';g.textAlign='center';
+  const tw=g.measureText(w.signs[i]).width/2,x=Math.min(Wd-tw-2,Math.max(tw+2,m.x));
+  g.fillText(w.signs[i],x,m.y+4);
+  boxes.push([x-tw-3,m.y-6,x+tw+3,m.y+7]);
  }
  // lanes
- BODIES.forEach((b,i)=>{const rad=R*(0.24+i*0.105);g.beginPath();for(let d=0;d<=360;d+=4){const p=proj(d,rad);d?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);}g.strokeStyle='rgba(160,180,240,.18)';g.lineWidth=1;g.stroke();});
+ BODIES.forEach((b,i)=>{const rad=R*(0.24+i*0.105);g.beginPath();for(let d=0;d<=360;d+=4){const p=proj(d,rad);d?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);}g.strokeStyle='rgba(132,180,197,.24)';g.lineWidth=1;g.stroke();});
  // Earth
  const eg=g.createRadialGradient(cx-3,cy-3,1,cx,cy,11);eg.addColorStop(0,'#9fd3ff');eg.addColorStop(.6,'#2d6fbf');eg.addColorStop(1,'#123a6b');g.fillStyle=eg;g.beginPath();g.arc(cx,cy,10,0,Math.PI*2);g.fill();
  g.fillStyle='rgba(220,235,255,.9)';g.font='500 10px system-ui';g.textAlign='center';g.fillText(w.earth,cx,cy+24);
  // bodies, far side first
- const items=s.bodies.map(o=>{const i=BODIES.indexOf(o.body),rad=R*(0.24+i*0.105),p=proj(o.lon,rad);return {...o,p,rad};}).sort((a,b)=>a.p.z-b.p.z);
  for(const o of items){
   const {x,y,z}=o.p,size=SIZE[o.body]*(z>0?1.08:0.9);
   g.strokeStyle='rgba(255,255,255,.12)';g.beginPath();g.moveTo(cx,cy);g.lineTo(x,y);g.stroke();
@@ -566,53 +983,67 @@ function draw(canvas,s,t){
   if(o.body==='Saturn'){g.strokeStyle='rgba(230,210,150,.8)';g.lineWidth=1.2;g.beginPath();g.ellipse(x,y,size*1.8,size*.55,-.3,0,Math.PI*2);g.stroke();}
   o.size=size;
  }
+ if(compact){
+  g.font='600 11px system-ui';g.textAlign='left';
+  for(const {text,left,top,width} of compact){
+   g.fillStyle='#081526';g.fillRect(left,top,width,17);
+   g.fillStyle='#fff';g.fillText(text,left+4,top+12);
+  }
+  return;
+ }
  // labels: try above, below, right, left of each body; skip boxes already taken
- g.font='600 11px system-ui';g.textAlign='left';const ew=g.measureText(w.earth).width;const boxes=[[cx-ew/2-2,cy+13,cx+ew/2+2,cy+27]];
+ g.font='600 11px system-ui';g.textAlign='left';const ew=g.measureText(w.earth).width;boxes.push([cx-ew/2-2,cy+13,cx+ew/2+2,cy+27]);
  for(const o of [...items].sort((a,b)=>b.p.z-a.p.z)){
   const text=w.names[o.body]+(o.retro?' R':''),tw=g.measureText(text).width,{x,y}=o.p,s=o.size;
   const tries=[[x-tw/2,y-s-16],[x-tw/2,y+s+4],[x+s+4,y-6],[x-s-4-tw,y-6],[x-tw/2,y-s-30],[x-tw/2,y+s+18]];
-  let pick=tries[0];for(const c of tries){const box=[c[0],c[1],c[0]+tw,c[1]+13];if(box[0]<0||box[2]>Wd||box[1]<0||box[3]>H)continue;if(!boxes.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1])){pick=c;break;}}
-  boxes.push([pick[0],pick[1],pick[0]+tw,pick[1]+13]);
-  g.fillStyle='rgba(6,10,28,.55)';g.fillRect(pick[0]-2,pick[1]-1,tw+4,15);g.fillStyle='#fff';g.fillText(text,pick[0],pick[1]+11);
+  const pick=tries.find(([left,top])=>left>=3&&left+tw+3<=Wd&&top>=3&&top+16<=H&&
+   !boxes.some(([x1,y1,x2,y2])=>left-3<x2&&left+tw+3>x1&&top-2<y2&&top+15>y1));
+  if(!pick)continue; // The complete, accessible legend remains visible below the canvas.
+  const [left,top]=pick;
+  boxes.push([left-3,top-2,left+tw+3,top+15]);
+  g.strokeStyle='rgba(203,221,233,.40)';g.beginPath();g.moveTo(x,y);g.lineTo(left+tw/2,top+7);g.stroke();
+  g.fillStyle='#081526';g.fillRect(left-3,top-2,tw+6,17);g.fillStyle='#fff';g.fillText(text,left,top+11);
  }
 }
 function render(host){
- const s=state(),w=words();if(!s){host.hidden=true;return;}host.hidden=false;view.state=s;
+ const s=state(),w=words();if(!s){host.hidden=true;return;}host.hidden=false;
  const canvas=host.querySelector('canvas'),list=host.querySelector('ul');
- canvas.setAttribute('aria-label',w.chart+s.bodies.map(o=>w.names[o.body]+' — '+w.signs[Math.floor(o.lon/30)]+(o.retro?' ('+w.retro+')':'')).join('; '));
- list.replaceChildren(...s.bodies.map(o=>{const li=document.createElement('li');const deg=Math.floor(o.lon%30);li.innerHTML='';const dot=document.createElement('span');dot.className='sr-or-dot';dot.style.background=COLOR[o.body];const b=document.createElement('b');b.textContent=w.names[o.body];li.append(dot,b,' '+w.signs[Math.floor(o.lon/30)]+' '+deg+'°'+(o.retro?' · R ('+w.retro+')':''));return li;}));
- host.querySelector('h3').textContent=w.title;host.querySelector('.sr-or-lead').textContent=w.lead;host.querySelector('.sr-or-note').textContent=w.note;
- animate(host);
-}
-function animate(host){
- cancelAnimationFrame(view.raf);
- const canvas=host.querySelector('canvas'),still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
- if(typeof IntersectionObserver==='function'){
-  if(!host.srOrbitObserver){
-   host.srOrbitObserver=new IntersectionObserver(entries=>{
-    host.srOrbitVisible=entries[entries.length-1].isIntersecting;
-    if(host.srOrbitVisible&&host.isConnected&&!host.hidden)animate(host);
-   },{rootMargin:'180px'});
-   host.srOrbitObserver.observe(canvas);
+ const label=w.chart+s.bodies.map(o=>w.names[o.body]+' — '+w.signs[Math.floor(o.lon/30)]+(o.retro?' ('+w.retro+')':'')).join('; ');
+ if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
+ while(list.childElementCount>s.bodies.length)list.lastElementChild.remove();
+ for(const [index,o] of s.bodies.entries()){
+  let li=list.children[index];
+  if(!li){
+   li=document.createElement('li');
+   const dot=document.createElement('span');dot.className='sr-or-dot';
+   li.append(dot,document.createElement('b'),document.createTextNode(''));list.append(li);
   }
-  if(!host.srOrbitVisible)return;
+  if(li.dataset.body!==o.body){li.dataset.body=o.body;li.firstElementChild.style.background=COLOR[o.body];}
+  const title=li.lastElementChild;
+  if(title.textContent!==w.names[o.body])title.textContent=w.names[o.body];
+  const info=' '+w.signs[Math.floor(o.lon/30)]+' '+Math.floor(o.lon%30)+'°'+(o.retro?' · R ('+w.retro+')':'');
+  if(li.lastChild.data!==info)li.lastChild.data=info;
  }
- const frame=t=>{if(!host.isConnected||host.hidden||document.hidden||host.srOrbitVisible===false)return;if(!view.last)view.last=t;const dt=t-view.last;
-  if(still||dt>=50){if(!still)view.yaw=(view.yaw+dt*0.004)%360;view.last=t;draw(canvas,view.state,t);}
-  if(!still&&document.querySelector('#nrRoute-panch.active'))view.raf=requestAnimationFrame(frame);};
- view.last=0;frame(performance.now());
+ for(const [selector,value] of [['h3',w.title],['.sr-or-lead',w.lead],['.sr-or-note',w.note]]){
+  const element=host.querySelector(selector);
+  if(element.textContent!==value)element.textContent=value;
+ }
+ canvas.dataset.at=new Date(s.at).toISOString();
+ if(!document.hidden&&host.closest('.nr-route.active'))draw(canvas,s);
 }
 function mount(){
- const route=document.getElementById('nrRoute-panch');if(!route)return;
+ const route=document.getElementById('nrRoute-panch');if(!route?.classList.contains('active'))return;
  const anchor=route.querySelector(':scope > section.nr-sky');if(!anchor)return;
+ const liveSection=route.querySelector(':scope > [data-sky-evening]')||route.querySelector(':scope > [data-sky-live]');
  let host=route.querySelector(':scope > [data-sky-orrery]');
- if(!host){host=document.createElement('section');host.className='nr-card sr-orrery';host.dataset.skyOrrery='';host.setAttribute('aria-labelledby','srOrreryTitle');
+ if(!host){host=document.createElement('section');host.className='nr-card sr-orrery';host.dataset.skyOrrery='';host.setAttribute('translate','no');host.setAttribute('aria-labelledby','srOrreryTitle');
   host.innerHTML='<h3 id="srOrreryTitle"></h3><p class="sr-or-lead"></p><canvas role="img"></canvas><ul class="sr-or-list"></ul><p class="sr-or-note"></p>';}
- if(!host.isConnected)anchor.after(host);
+ if(liveSection && liveSection.nextElementSibling!==host)liveSection.after(host);
+ else if(!host.isConnected)anchor.after(host);
  render(host);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
-addEventListener('sr:sky-time',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
+window.SRSkyTime.watchPanelClock('[data-sky-orrery]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
 document.addEventListener('visibilitychange',soon);setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
@@ -628,10 +1059,10 @@ const T={uk:{title:'Місяць',lit:'освітлено',waxing:'росте',w
 const words=()=>T[window.NRLocale?.language]||T.uk;
 let intro=false,raf=0;
 function mount(){
- const route=document.getElementById('nrRoute-panch'),A=window.Astronomy;if(!route||!A||!window.NRMoonGL)return;
+ const route=document.getElementById('nrRoute-panch'),A=window.Astronomy;if(!route?.classList.contains('active')||!A||!window.NRMoonGL)return;
  const anchor=route.querySelector(':scope > section.sr-mm');if(!anchor)return;
  let host=route.querySelector(':scope > [data-moon-hero]');
- if(!host){host=document.createElement('section');host.className='nr-card sr-moon-hero';host.dataset.moonHero='';host.setAttribute('aria-labelledby','srMoonHeroTitle');
+ if(!host){host=document.createElement('section');host.className='nr-card sr-moon-hero';host.dataset.moonHero='';host.setAttribute('translate','no');host.setAttribute('aria-labelledby','srMoonHeroTitle');
   host.innerHTML='<div class="sr-mh-art"><canvas role="img"></canvas></div><div class="sr-mh-text"><h3 id="srMoonHeroTitle"></h3><p class="sr-mh-big"></p><p class="sr-mh-next"></p><p class="sr-mh-note"></p></div>';}
  if(!host.isConnected)anchor.before(host);
  const w=words(),snap=window.SRSkyTime?.snapshot?.(),at=new Date(snap&&snap.mode!=='now'?snap.at:Date.now());
@@ -655,7 +1086,7 @@ function mount(){
  raf=requestAnimationFrame(step);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
-addEventListener('sr:sky-time',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();
+window.SRSkyTime.watchPanelClock('[data-moon-hero]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
@@ -672,7 +1103,7 @@ function fromPole(colat,bearing,sign){
 function sun(ms){const d=new Date(ms),doy=(ms-Date.UTC(d.getUTCFullYear(),0,1))/864e5,h=d.getUTCHours()+d.getUTCMinutes()/60;
  return {dec:-23.44*Math.cos(2*Math.PI*(doy+10)/365),lon:(12-h)*15};}
 const elev=(lat,lon,s)=>Math.sin(lat*D2R)*Math.sin(s.dec*D2R)+Math.cos(lat*D2R)*Math.cos(s.dec*D2R)*Math.cos((lon-s.lon)*D2R);
-let state={reading:null,error:false,at:0,sel:null},raf=0,shown=null,grown=false,introAt=0,nightCache=null;
+let state={reading:null,error:false,at:0,sel:null},raf=0,shown=null,grown=false,introAt=0,nightCache=null,ovalCache=null;
 function place(){const snap=window.SRSkyTime?.snapshot?.(),l=snap?.loc;const kyiv=T('Київ','Kyiv','Kiev','Kyiv');return l&&Number.isFinite(l.lat)?{lat:l.lat,lon:l.lon,zone:l.zone||'Europe/Kyiv',name:window.SRSkyTime?.placeLabel?.(l)||window.SRSkyTime?.cityLabel?.(l)||l.label||(Math.abs(l.lat-50.45)<.1&&Math.abs(l.lon-30.52)<.1?kyiv:T('Ваше місце','Your place','Su lugar','Votre lieu'))}:{lat:50.45,lon:30.52,zone:'Europe/Kyiv',name:T('Київ','Kyiv','Kiev','Kyiv')};}
 function load(){
  const api=window.NRThreeDayForecast;if(!api?.archivedDayIntervals||Date.now()-state.at<10*60000)return;
@@ -680,7 +1111,7 @@ function load(){
 }
 function rows(){const now=Date.now(),cur=Math.floor(now/SLOT)*SLOT,out=[];for(let k=-2;k<6;k++){const s=cur+k*SLOT,r=state.reading&&now-state.reading.at<=6*3600000&&now<=state.reading.validThrough?state.reading.slots.get(s):null;out.push({start:s,kp:r?r.kp:null,state:r?.state||null,now:k===0});}return out;}
 function draw(canvas,kpShown,t,loc,ms){
- const g=canvas.getContext('2d'),r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),W=Math.max(1,r.width),H=Math.max(1,r.height);
+ const g=canvas.getContext('2d'),r=window.SRSkyTime.canvasSize(canvas),dpr=Math.min(2,devicePixelRatio||1),W=Math.max(1,r.width),H=Math.max(1,r.height);
  if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);}
  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  const cx=W/2,cy=H/2,R=Math.min(W,H)*.46,sign=magLat(loc.lat,loc.lon)<0?-1:1;
@@ -707,13 +1138,25 @@ function draw(canvas,kpShown,t,loc,ms){
  if(kpShown!==null){
   const B=boundary(kpShown),kq=Math.max(0,kpShown),width=4+kq*.9,power=.35+kq/9*.65;
   g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();g.globalCompositeOperation='lighter';
-  for(let b=0;b<360;b+=2){
-   const [la,lo]=fromPole(90-B-width/2,b,sign),[x,y]=P(la,lo),night=Math.max(0,Math.min(1,.5-elev(la,lo,s)*2.5));
-   const wave=.55+.45*Math.sin(b*D2R*7-t*1.7)*Math.sin(b*D2R*3+t*.9),a=power*(.25+.75*night)*wave;
-   const [la2,lo2]=fromPole(90-B,b,sign),[x2,y2]=P(la2,lo2),[la3,lo3]=fromPole(90-B-width,b,sign),[x3,y3]=P(la3,lo3);
-   const cg=g.createLinearGradient(x2,y2,x3,y3);cg.addColorStop(0,'rgba(90,255,160,'+a+')');cg.addColorStop(.55,'rgba(120,255,190,'+a*.6+')');cg.addColorStop(1,'rgba(200,90,255,'+a*.35+')');
-   g.strokeStyle=cg;g.lineWidth=Math.max(2,R*.035);g.lineCap='round';g.beginPath();g.moveTo(x2,y2);g.lineTo(x3,y3);g.stroke();
-   if(b%6===0){g.fillStyle='rgba(160,255,200,'+a*.5+')';g.beginPath();g.arc(x,y,Math.max(1.5,R*.012),0,7);g.fill();}
+  // Geometry and solar shading persist until the map or the oval changes.
+  const ovalKey=[key,W,H,dpr,kpShown].join('|');
+  if(ovalCache?.key!==ovalKey||ovalCache.g!==g){
+   const rays=[];
+   for(let b=0;b<360;b+=2){
+    const [la,lo]=fromPole(90-B-width/2,b,sign),[x,y]=P(la,lo),night=Math.max(0,Math.min(1,.5-elev(la,lo,s)*2.5));
+    const [la2,lo2]=fromPole(90-B,b,sign),[x2,y2]=P(la2,lo2),[la3,lo3]=fromPole(90-B-width,b,sign),[x3,y3]=P(la3,lo3);
+    const cg=g.createLinearGradient(x2,y2,x3,y3);
+    cg.addColorStop(0,'rgb(90,255,160)');cg.addColorStop(.55,'rgba(120,255,190,.6)');cg.addColorStop(1,'rgba(200,90,255,.35)');
+    const path=new Path2D();path.moveTo(x2,y2);path.lineTo(x3,y3);
+    rays.push({phase:b*D2R,base:power*(.25+.75*night),path,cg,dot:b%6===0,x,y});
+   }
+   ovalCache={key:ovalKey,g,rays};
+  }
+  g.lineWidth=Math.max(2,R*.035);g.lineCap='round';g.fillStyle='rgba(160,255,200,.5)';
+  for(const ray of ovalCache.rays){
+   g.globalAlpha=ray.base*(.55+.45*Math.sin(ray.phase*7-t*1.7)*Math.sin(ray.phase*3+t*.9));
+   g.strokeStyle=ray.cg;g.stroke(ray.path);
+   if(ray.dot){g.beginPath();g.arc(ray.x,ray.y,Math.max(1.5,R*.012),0,7);g.fill();}
   }
   g.restore();
  }
@@ -731,7 +1174,7 @@ function mount(){
  if(!route||!sky||!route.classList.contains('active'))return;
  load();
  let host=route.querySelector(':scope > [data-kp-pulse]');
- if(!host){host=document.createElement('section');host.className='nr-card sr-pulse';host.dataset.kpPulse='';host.setAttribute('aria-labelledby','srPulseTitle');
+ if(!host){host=document.createElement('section');host.className='nr-card sr-pulse';host.dataset.kpPulse='';host.setAttribute('translate','no');host.setAttribute('aria-labelledby','srPulseTitle');
   host.innerHTML='<h3 id="srPulseTitle"></h3><p class="sr-pu-big" aria-live="polite"></p><div class="sr-pu-art"><canvas role="img"></canvas></div><p class="sr-pu-line"></p><p class="sr-pu-verdict"></p><p class="sr-pu-hint"></p><ol class="sr-pu-bars"></ol><p class="sr-pu-note"></p>';
   host.addEventListener('click',e=>{const b=e.target.closest('button[data-slot]');if(!b)return;state.sel=Number(b.dataset.slot);introAt=performance.now();soon();});}
  if(!host.isConnected)anchor.after(host);
@@ -764,7 +1207,7 @@ function mount(){
  const mapTime=pick.now?Date.now():pick.start+SLOT/2;
  const target=kp;if(!introAt)introAt=performance.now();
  cancelAnimationFrame(raf);
- if(!host.srSeen){host.srSeen=true;host.srVisible=false;new IntersectionObserver(e=>{host.srVisible=e[0].isIntersecting;if(host.srVisible)soon();}).observe(canvas);}
+ if(!host.srSeen){host.srSeen=true;host.srVisible=false;new IntersectionObserver(e=>{host.srVisible=e.at(-1).isIntersecting;if(host.srVisible)soon();}).observe(canvas);}
  let lastPaint=0;
  const frame=now=>{raf=0;if(!host.isConnected||!route.classList.contains('active')||document.hidden||!host.srVisible)return;
   if(now-lastPaint<45){raf=requestAnimationFrame(frame);return;}lastPaint=now;
@@ -776,7 +1219,9 @@ function mount(){
  raf=requestAnimationFrame(frame);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(e){console.warn('Kp pulse:',e);}});};
-addEventListener('sr:sky-time',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();document.addEventListener('visibilitychange',soon);
+window.SRSkyTime.watchPanelClock('[data-kp-pulse]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();document.addEventListener('visibilitychange',soon);
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
+
+}

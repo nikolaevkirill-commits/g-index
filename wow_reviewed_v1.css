@@ -791,11 +791,10 @@ html body #nrRoute-panch > .sr-pulse button[data-state=predicted] i{opacity:.55;
 html body #nrRoute-panch > .sr-pulse button[data-state=predicted][data-tone=unsettled] i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 7px),linear-gradient(0deg,#c99a2e,#ffe08a);}
 html body #nrRoute-panch > .sr-pulse button[data-state=predicted][data-tone=storm] i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 7px),linear-gradient(0deg,#c2283f,#ff9aa2);}
 html body #nrRoute-panch > .sr-pulse button[data-state=estimated] i{opacity:.8;}
-html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:has(button[aria-label]) b{font-size:12px;}
+html body #nrRoute-panch > .sr-pulse .sr-pu-bars li > button[aria-label] > b{font-size:12px;}
 html body #nrRoute-panch > .sr-pulse .sr-pu-bars small{opacity:.75;font-size:11px;}
 @keyframes srPuGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-@keyframes srPuNow{0%,100%{box-shadow:0 0 0 rgba(143,240,196,0)}50%{box-shadow:0 0 14px rgba(143,240,196,.7)}}
-html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:nth-child(3) .sr-pu-col i{animation:srPuGrow .9s cubic-bezier(.2,.8,.2,1) both,srPuNow 2.4s ease-in-out 1s infinite;animation-delay:140ms,1s;}
+html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:nth-child(3) .sr-pu-col i{animation:srPuGrow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:140ms;box-shadow:0 0 8px rgba(143,240,196,.45);}
 @media (prefers-reduced-motion:reduce){html body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation:none!important;}}
 html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation:none!important;}
 .sr-ds-you{margin:4px 0 0;}

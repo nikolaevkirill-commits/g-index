@@ -55,7 +55,7 @@ function build(r,ds){
  const signal=window.SRP0Layout?.signalData(c,row);
  const short=signal?.source==='NOAA_3day_slots',outlook=signal?.source==='NOAA_27day_outlook';
  const kp=short||outlook?signal.kp:null;
- if(short&&kp>=5)care.push(t('storm_check')+' G'+Math.min(5,Math.floor(kp)-4));
+ if(short&&globalThis.NRThreeDayForecast.noaaG(kp)>0)care.push(t('storm_check')+' G'+globalThis.NRThreeDayForecast.noaaG(kp));
  // why
  const why=[];
  if(c.available){
@@ -67,7 +67,7 @@ function build(r,ds){
   }
  }
  why.push([t('calendar'),good.length?good.join(', '):avoid.includes(t('newStarts'))?t('avoid').replace(/:$/,'').toLowerCase()+': '+t('newStarts'):t('calendar_none')]);
- const kpText=kp===null?t('kp_none'):'Kp '+new Intl.NumberFormat(L(),{maximumFractionDigits:2}).format(kp)+' · '+(outlook?t('kp_outlook'):kp>=5?t('kp_storm'):kp>=4?t('kp_active'):t('kp_quiet'));
+ const kpText=kp===null?t('kp_none'):'Kp '+new Intl.NumberFormat(L(),{maximumFractionDigits:2}).format(kp)+' · '+(outlook?t('kp_outlook'):globalThis.NRThreeDayForecast.noaaG(kp)>0?t('kp_storm'):kp>=4?t('kp_active'):t('kp_quiet'));
  why.push([short?t('kp_short'):t('kp'),kpText]);
  const ev=sky?[...sky.intervals,...sky.events].filter(x=>x.reading&&x.reading.intensity>=3&&(x.start||x.at).kyiv_date<=ds&&ds<=(x.end||x.at).kyiv_date)[0]:null;
  if(ev)why.push([t('sky'),(ev.reading.text[L()]||ev.reading.text.en).replace(/:.*$/,'')+' ('+t('sky_note')+')']);
@@ -89,7 +89,8 @@ function render(){
  box.innerHTML=`<p class="nr-dv-tone">${esc(t(v.tone))}</p>${line('good',v.good)}${line('avoid',v.avoid)}${line('check',v.care)}`;
  let whyBox=hero.querySelector('[data-day-why]');
  if(!whyBox){whyBox=document.createElement('details');whyBox.className='nr-day-why';whyBox.dataset.dayWhy='';whyBox.setAttribute('translate','no')}
- if(verdict.nextElementSibling!==whyBox)verdict.after(whyBox);
+ const anchor=verdict.nextElementSibling?.matches('.sr-p0-sky-preview')?verdict.nextElementSibling:verdict;
+ if(anchor.nextElementSibling!==whyBox)anchor.after(whyBox);
  // Keep optional personal tools below the public DayLine and weather.
  let youBox=r.querySelector(':scope > [data-day-you]');
  if(!youBox){
@@ -130,13 +131,35 @@ function matchHtml(ds){const got=matchAll()[ds];
  if(got&&MATCH_VALUES.includes(got.v))return `<p class="nr-dv-match is-saved" data-day-match>✓ ${esc(t('m_saved'))}: ${esc(t('m_'+got.v))}</p>`;
  if(window.NRDayContext?.hasRating?.(ds))return '';
  return `<div class="nr-dv-match" data-day-match role="group" aria-label="${esc(t('match'))}"><span>${esc(t('match'))}</span>${MATCH_VALUES.map(v=>`<button type="button" data-match="${v}">${esc(t('m_'+v))}</button>`).join('')}</div>`}
-let scheduled=false;const soon=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;render()})};
+let playing=window.SRSkyTime?.snapshot?.().mode==='playing',delayed=false,scheduled=false;
+function refresh(){
+ const route=document.getElementById('nrRoute-today');
+ if(playing&&route&&!route.classList.contains('active')){delayed=true;return;}
+ delayed=false;render();
+}
+const soon=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refresh()})};
+window.addEventListener('sr:sky-time',e=>{
+ const next=e.detail?.mode==='playing';
+ if(playing===next)return;
+ playing=next;
+ if(!playing&&delayed)soon();
+});
+const routeObserver=new MutationObserver(()=>{
+ if(delayed&&document.getElementById('nrRoute-today')?.classList.contains('active'))refresh();
+});
 async function loadSky(){if(skyTried)return;skyTried=true;try{const r=await fetch('consumer_cloud/sky.json',{cache:'no-cache'});if(r.ok){const d=await r.json();if(d?.schema==='sky_transits_v1')sky=d}}catch{}soon()}
 let watched=null;
 function watch(){const r=root();if(!r){setTimeout(watch,250);return}if(watched===r)return;watched=r;
- new MutationObserver(()=>{const h=r.querySelector('.nr-o-hero');if(!h?.querySelector('[data-day-verdict]')||!h.querySelector('[data-day-why]')||!r.querySelector(':scope > [data-day-you]'))soon()}).observe(r,{childList:true,subtree:true});
+ routeObserver.disconnect();
+ routeObserver.observe(r.closest('#nrRoute-today'),{attributes:true,attributeFilter:['class']});
+ new MutationObserver(records=>{
+  // A clock tick cannot invalidate the day summary. Re-check only structural changes.
+  if(!records.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&
+    (n.matches('.nr-o-hero,.nr-o-verdict,[data-day-verdict],[data-day-why],[data-day-you]')||
+     n.querySelector('.nr-o-hero,.nr-o-verdict,[data-day-verdict],[data-day-why],[data-day-you]')))))return;
+  const h=r.querySelector('.nr-o-hero');if(!h?.querySelector('[data-day-verdict]')||!h.querySelector('[data-day-why]')||!r.querySelector(':scope > [data-day-you]'))soon()}).observe(r,{childList:true,subtree:true});
  r.addEventListener('change',e=>{if(e.target.matches('select'))setTimeout(soon,0)});soon()}
-document.addEventListener('nr:overview-rendered',render);
+document.addEventListener('nr:overview-rendered',refresh);
 window.NRDayVerdict={
  build:ds=>{const r=root();return r?build(r,ds||selected(r)):null},
  render,

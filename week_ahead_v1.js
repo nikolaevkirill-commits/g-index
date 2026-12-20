@@ -16,7 +16,7 @@ const T={
  icsNote:['Дата за Drik Panchang для Києва. На бал SkyRhythm не впливає.','Date per Drik Panchang for Kyiv. Does not affect the SkyRhythm score.','Fecha según Drik Panchang para Kyiv. No afecta la puntuación de SkyRhythm.','Date selon Drik Panchang pour Kyiv. Sans effet sur le score SkyRhythm.'],
  week:['Тиждень · оцінки за Києвом','Week · scores by Kyiv date','Semana · puntuaciones por fecha de Kyiv','Semaine · scores selon la date à Kyiv'],
  weekNote:['Підсумковий бал кожного дня; ◆ — подія календаря Drik. Далекі дні — орієнтир.','Final score for each day; ◆ — a Drik calendar event. Later days are an outlook.','Puntuación final de cada día; ◆ — evento del calendario Drik. Los días lejanos son orientativos.','Score final de chaque jour ; ◆ — événement du calendrier Drik. Les jours lointains sont indicatifs.'],
- open:['Прогноз →','Forecast →','Pronóstico →','Prévision →'],
+ open:['Увесь прогноз →','Full forecast →','Pronóstico completo →','Toutes les prévisions →'],
  events:['Події тижня','Events this week','Eventos de la semana','Événements de la semaine'],
  localEventsNote:['Фази Місяця подано за місцевим часом. Для обраного місця дати обрядів не підтверджено.','Moon phases use local time. Observance dates for this location are unverified.','Las fases lunares se muestran en hora local. Las fechas rituales de este lugar no están verificadas.','Les phases lunaires sont en heure locale. Les dates rituelles de ce lieu restent à confirmer.'],
  noMoon:['Цього тижня немає головних фаз Місяця.','No principal Moon phase this week.','No hay fases lunares principales esta semana.','Aucune phase lunaire principale cette semaine.'],
@@ -58,10 +58,16 @@ function moonQuarters(fromDs,toDs,zone){
   let mq=A.SearchMoonQuarter(a);for(let i=0;i<4&&mq&&mq.time.date<b;i++){const ds=NRCivilTime.dayKey(+mq.time.date,zone);if(ds>=fromDs&&ds<=toDs)out.push({ds,q:mq.quarter,at:mq.time.date});mq=A.NextMoonQuarter(mq);}
  }catch{return null}
  phaseCache={from:fromDs,to:toDs,zone,events:out};return out}
-function clock(d,zone){try{return new Intl.DateTimeFormat(loc(),{hour:'2-digit',minute:'2-digit',timeZone:zone}).format(d)}catch{return ''}}
-const wd=ds=>new Intl.DateTimeFormat(loc(),{weekday:'short',timeZone:'UTC'}).format(dateOf(ds));
-const dm=ds=>new Intl.DateTimeFormat(loc(),{day:'numeric',month:'short',timeZone:'UTC'}).format(dateOf(ds));
-const full=ds=>new Intl.DateTimeFormat(loc(),{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(dateOf(ds));
+const formatters=new Map();
+function dateFormatter(kind,locale,zone,options){
+ const key=kind+'|'+locale+'|'+zone;
+ if(!formatters.has(key))formatters.set(key,new Intl.DateTimeFormat(locale,{...options,timeZone:zone}));
+ return formatters.get(key);
+}
+function clock(d,zone){try{return dateFormatter('clock',loc(),zone,{hour:'2-digit',minute:'2-digit'}).format(d)}catch{return ''}}
+const wd=ds=>dateFormatter('weekday',loc(),'UTC',{weekday:'short'}).format(dateOf(ds));
+const dm=ds=>dateFormatter('date',loc(),'UTC',{day:'numeric',month:'short'}).format(dateOf(ds));
+const full=ds=>dateFormatter('full',loc(),'UTC',{weekday:'long',day:'numeric',month:'long'}).format(dateOf(ds));
 
 // FP569d: «Наступна подія» — як у застосунках-календарях Панчанги (найближча перевірена дата Drik і відлік днів).
 function nextEvent(){const start=todayKey();for(let i=1;i<=45;i++){const ds=addDays(start,i),d=drik(ds);if(d.events.length)return {ds,n:i,events:d.events}}return null}
@@ -116,7 +122,7 @@ function weekEvents(){
   if(!items.length)continue;
   rows.push(`<li data-week-event="${ds}"><div class="sr-we-date"><strong>${esc(dm(ds))}</strong><span>${esc(i===0?t('today'):wd(ds))}</span></div>${reference?`<span class="sr-we-score" data-score-tone="${tone(s)}" aria-label="${esc(describe(s))}">${icon(s)} ${esc(fmt(s))}</span>`:''}<ul>${items.join('')}</ul>${d.events.length?`<div class="sr-we-ics"><button type="button" data-week-ics="${ds}">${esc(t('ics'))}</button><small role="status" data-week-ics-status></small></div>`:''}</li>`)}
  const body=rows.length?`<ol class="sr-we-list">${rows.join('')}</ol>`:`<p class="sr-week-note">${esc(reference?(verified?t('none'):t('noData')):(moons?t('noMoon'):t('noData')))}</p>`;
- return `<section class="sr-week-events" data-week-events data-week-zone="${esc(zone)}" aria-labelledby="srWeekEventsTitle"><h2 id="srWeekEventsTitle">${esc(t('events'))}</h2>${body}<p class="sr-week-note">${esc(reference?t('eventsNote'):t('localEventsNote'))} · <span title="${esc(zone)}">${esc((new Intl.DateTimeFormat('en',{timeZone:zone,timeZoneName:'shortOffset'}).formatToParts(Date.now()).find(p=>p.type==='timeZoneName')?.value||zone).replace(/^GMT/,'UTC'))}</span></p></section>`}
+ return `<section class="sr-week-events" data-week-events data-week-zone="${esc(zone)}" aria-labelledby="srWeekEventsTitle"><h2 id="srWeekEventsTitle">${esc(t('events'))}</h2>${body}<p class="sr-week-note">${esc(reference?t('eventsNote'):t('localEventsNote'))} · <span title="${esc(zone)}">${esc((dateFormatter('offset','en',zone,{timeZoneName:'shortOffset'}).formatToParts(Date.now()).find(p=>p.type==='timeZoneName')?.value||zone).replace(/^GMT/,'UTC'))}</span></p></section>`}
 
 // FP569o: the forecast level is marked on the same scale («прогноз»), so «зараз» and «можливо» are told apart.
 function gScale(g,fc){
@@ -142,17 +148,75 @@ function put(host,ref,sel,html,where='after'){
  if(el&&sig.get(el)===html){el.remove();}else{const tmp=document.createElement('div');tmp.innerHTML=html;const fresh=tmp.firstElementChild;sig.set(fresh,html);if(el)el.remove();el=fresh;}
  if(where==='end'||!ref||ref.parentElement!==host)host.append(el);else ref.after(el);
 }
-function render(){
- const tr=document.querySelector('#nrRoute-today'),ov=tr?.querySelector('.nr-overview');
- if(ov){const ref=ov.querySelector(':scope > .sr-dayline')||ov.querySelector(':scope > [data-p0-signals]');if(ref)put(ov,ref,'[data-week-strip]',weekStrip(),'free');}
+let playing=window.SRSkyTime?.snapshot?.().mode==='playing';
+const delayedRoutes=new Set(),routeObserver=new MutationObserver(records=>{
+ if(records.some(({target})=>delayedRoutes.has(target)&&target.classList.contains('active')))soon();
+});
+const watchedRoutes=new WeakSet();
+function available(route,duringPlay){
+ if(!duringPlay||!route||route.classList.contains('active'))return true;
+ delayedRoutes.add(route);
+ if(!watchedRoutes.has(route)){
+  routeObserver.observe(route,{attributes:true,attributeFilter:['class']});
+  watchedRoutes.add(route);
+ }
+ return false;
+}
+let observedStrip=null,stripNear=true,stripDeferred=false;
+const stripObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  if(entry.target!==observedStrip)continue;
+  stripNear=entry.isIntersecting;
+  if(stripNear&&stripDeferred)soon();
+ }
+},{rootMargin:'160px 0px'}):null;
+function observeStrip(node){
+ if(!stripObserver||observedStrip===node)return;
+ stripObserver.disconnect();
+ observedStrip=node;
+ // A new block gets a current result immediately while its first observation is pending.
+ stripNear=true;
+ if(node)stripObserver.observe(node);
+}
+function render(duringPlay=false){
+ delayedRoutes.clear();
+ const today=document.getElementById('nrRoute-today');
+ const tr=available(today,duringPlay)?today:null,ov=tr?.querySelector('.nr-overview');
+ if(ov){
+  const ref=ov.querySelector(':scope > .sr-dayline')||ov.querySelector(':scope > [data-p0-signals]');
+  const current=ov.querySelector(':scope > [data-week-strip]');
+  observeStrip(current);
+  if(ref){
+   stripDeferred=!!(duringPlay&&current&&stripObserver&&!stripNear);
+   if(!stripDeferred){
+    put(ov,ref,'[data-week-strip]',weekStrip(),'free');
+    observeStrip(ov.querySelector(':scope > [data-week-strip]'));
+   }
+  }
+ }
  if(tr)put(tr,null,'[data-today-end]',endHtml(),'end');
- for(const b of document.querySelectorAll('[data-weather-brief]'))put(b,null,'.sr-g-scale',gScale(b.dataset.g,b.dataset.gForecast),'end');
- const tools=document.querySelector('#nrRoute-forecast .nr-o-route-tools'),list=tools?.querySelector(':scope > .nr-o-horizon-list');
+ for(const b of document.querySelectorAll('[data-weather-brief]'))if(available(b.closest('.nr-route'),duringPlay))put(b,null,'.sr-g-scale',gScale(b.dataset.g,b.dataset.gForecast),'end');
+ const forecast=document.getElementById('nrRoute-forecast');
+ const tools=available(forecast,duringPlay)?forecast?.querySelector('.nr-o-route-tools'):null,list=tools?.querySelector(':scope > .nr-o-horizon-list');
  if(list)put(tools,list,'[data-week-events]',weekEvents());
 }
-let pending=false;const soon=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;try{render()}catch(e){console.warn('week_ahead',e)}})};
+let pending=false;const soon=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;try{render(playing)}catch(e){console.warn('week_ahead',e)}})};
 function watch(){for(const id of ['nrRoute-today','nrRoute-forecast']){const r=document.getElementById(id);if(!r){setTimeout(watch,300);return}
- if(r.dataset.weekWatch)continue;r.dataset.weekWatch='1';new MutationObserver(soon).observe(r,{childList:true,subtree:true});}soon()}
+ if(r.dataset.weekWatch)continue;
+ r.dataset.weekWatch='1';
+ const anchors='.nr-overview,.nr-o-route-tools,[data-weather-brief]';
+ const observer=new MutationObserver(records=>{
+  if(records.some(({target})=>target===r||target.matches(anchors)))soon();
+ });
+ observer.observe(r,{childList:true,subtree:true,attributes:true,attributeFilter:['data-g','data-g-forecast']});
+ }soon()}
+window.addEventListener('sr:sky-time',e=>{
+ const next=e.detail?.mode==='playing';
+ if(playing===next)return;
+ playing=next;
+ if(!playing&&(delayedRoutes.size||stripDeferred))soon();
+});
+document.addEventListener('nr:overview-rendered',soon);
 document.addEventListener('nr:location',soon);
 document.addEventListener('click',e=>{
  const icsBtn=e.target.closest?.('[data-week-ics]');if(icsBtn){exportIcs(icsBtn.dataset.weekIcs,icsBtn);return}

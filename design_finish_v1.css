@@ -152,7 +152,7 @@ html body #fp434Shell #nrRoute-forecast .nr-o-horizon-list [data-day] small,html
 .sr-time-sun svg .sr-time-halo{transform-box:fill-box;transform-origin:center}
 html body .sr-time-sun[data-sun=below] [data-time-sun] :is(.sr-time-disc,.sr-time-halo){opacity:0!important}
 html body .sr-time-sun[data-sun=below] [data-time-sun] .sr-time-ghost{opacity:.55}
-html.sr-sky-motion .sr-time-sun[data-sun=above] .sr-time-halo{animation:srSunHalo 4.5s ease-in-out infinite}
+html.sr-sky-motion .sr-time-sun[data-sun=above]:not([data-clock-mode=playing]) .sr-time-halo{animation:srSunHalo 4.5s ease-in-out infinite}
 @keyframes srSunHalo{50%{transform:scale(1.14);opacity:.85}}
 @media (prefers-reduced-motion:reduce){.sr-time-sun .sr-time-halo{animation:none!important}}
 .sr-dayline [data-track] button.is-passing{box-shadow:0 0 0 3px #F2C46B,0 0 18px rgba(242,196,107,.75)!important}

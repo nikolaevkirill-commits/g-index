@@ -33,8 +33,13 @@ html.wow body #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline [data-t
 .sr-time-sun{--sky-light:0;--sky-twilight:0;--sun-x:50%;margin:0 0 16px;border:1px solid #526585;border-radius:20px;color:#f4f0ff;background:#111a30;overflow:hidden;min-width:0}
 .sr-time-stage{padding:12px 14px 6px;background:
  radial-gradient(ellipse at var(--sun-x) 54%,rgb(255 170 69 / calc(.63 * var(--sky-twilight))) 0%,transparent 57%),
- linear-gradient(180deg,rgb(19 69 135 / calc(.2 + .62 * var(--sky-light))),rgb(214 130 51 / calc(.46 * var(--sky-light))) 66%,#0b132a 100%),
- url('sky_panorama_v1.webp') center 46%/cover}
+ linear-gradient(180deg,rgb(8 18 36 / calc(.63 - .28 * var(--sky-light))),rgb(87 78 76 / calc(.10 + .16 * var(--sky-light))) 65%,#091424 100%),
+ url('SkyRhythm horizon.webp') center 62%/cover}
+@media(prefers-reduced-motion:no-preference){html.sr-sky-motion:not(.nr-design-motion-off) .sr-time-sun[data-clock-mode=playing] [data-time-sun]:not([data-motion-path]){transition:transform 72ms linear}}
+html body #nrRoute-panch > .sr-orrery{background:radial-gradient(ellipse at 50% 42%,#18364a,#091626 75%);border:1px solid #465e73}
+html body #nrRoute-panch > .sr-orrery canvas{background:transparent}
+html body #nrRoute-panch > .sr-orrery .sr-or-list{padding:12px;border-top:1px solid #53697f}
+html body[data-sr-route="panch"]::before,html body[data-sr-route="today"]::before{animation:none!important}
 .sr-time-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sr-time-title h2{font:600 20px/1.2 'Literata',Georgia,serif;margin:0;color:inherit}
 .sr-time-title small{font-size:12px}
@@ -109,13 +114,15 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 .sr-dayline [data-moment]:focus-visible{outline:2px solid var(--dl-accent,#f2c46b);outline-offset:4px;border-radius:4px}
 @media(forced-colors:active){.sr-dl-preview-cursor{border-color:Highlight}}
 
-/* Daylight and twilight follow the calculated solar altitude. */
-.sr-time-stage{
- background:
- radial-gradient(ellipse at var(--sun-x) 52%,rgb(255 153 66 / calc(.8 * var(--sky-twilight))) 0%,transparent 65%),
- linear-gradient(180deg,rgb(16 40 89 / calc(.12 + .66 * var(--sky-light))),rgb(238 150 74 / calc(.56 * var(--sky-light))) 62%,#0b132a 100%),
- url('sky_panorama_v1.webp') center 46%/cover;
-}
+/* Keep the landscape raster fixed while the two light layers move. */
+.sr-time-stage{position:relative;isolation:isolate;overflow:hidden;
+ background:linear-gradient(180deg,#08122459,#574e4c42 65%,#091424),url('SkyRhythm horizon.webp') center 82%/cover}
+.sr-time-lighting{position:absolute;inset:0;overflow:clip;pointer-events:none;z-index:-1}
+.sr-time-shade,.sr-time-glow{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.sr-time-shade{background:linear-gradient(180deg,#060e27a8,#091534e6 73%,#071021a8)}
+.sr-time-glow{inset-inline:-50%;background:radial-gradient(ellipse 35.355% 73.54% at 50% 52%,#ff9942cc,transparent 65%);opacity:0}
+.sr-time-sun[data-clock-mode=playing] .sr-time-glow{will-change:transform,opacity}
+.sr-time-sun[data-clock-mode=playing] .sr-time-shade{will-change:opacity}
 .sr-time-stage [data-time-alt]{font-variant-numeric:tabular-nums}
 
 @media(max-width:600px){

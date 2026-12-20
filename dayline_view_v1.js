@@ -2,18 +2,18 @@
 (function(){'use strict';
 // FP569l: plain-language names of day-line changes (owner: «Лінія дня — взагалі не зрозуміло»).
 const KIND_RANK=['tithi','nakshatra','yoga','karana'];
-const PLAIN={uk:{tithi:'Новий місячний день',nakshatra:'Місяць у новому сузір’ї',yoga:'Нова йога дня',karana:'Половина місячного дня',more:n=>'+ ще '+n,
-  legend:['Що означають позначки','Новий місячний день (тітхі) — Місяць відійшов від Сонця ще на 12°; ≈ раз на добу. У традиції кожен місячний день має свою «тему».','Місяць у новому сузір’ї (накшатра) — Місяць переходить у наступну з 27 ділянок неба; ≈ раз на добу.','Нова йога дня — змінюється поєднання Сонця й Місяця (27 видів); ≈ раз на добу.','Половина місячного дня (карана) — ≈ кожні 12 годин.','Це календарні переходи традиції Джйотіш, розраховані астрономічно. На бал дня не впливають.']},
- en:{tithi:'New lunar day',nakshatra:'Moon enters a new star group',yoga:'New day yoga',karana:'Half lunar day',more:n=>'+ '+n+' more',
-  legend:['What the markers mean','New lunar day (tithi): the Moon has moved another 12° from the Sun; about once a day. In the tradition each lunar day has its own theme.','Moon enters a new star group (nakshatra): one of 27 sky sections; about once a day.','New day yoga: the Sun–Moon combination changes (27 kinds); about once a day.','Half lunar day (karana): about every 12 hours.','These are Jyotish calendar transitions, computed astronomically. They do not change the day score.']},
- es:{tithi:'Nuevo día lunar',nakshatra:'La Luna entra en otra constelación',yoga:'Nuevo yoga del día',karana:'Medio día lunar',more:n=>'+ '+n+' más',
-  legend:['Qué significan las marcas','Nuevo día lunar (tithi): la Luna se aleja otros 12° del Sol; aprox. una vez al día.','La Luna entra en otra constelación (nakshatra): una de 27 secciones; aprox. una vez al día.','Nuevo yoga del día: cambia la combinación Sol–Luna; aprox. una vez al día.','Medio día lunar (karana): aprox. cada 12 horas.','Transiciones del calendario Jyotish, calculadas astronómicamente. No cambian la puntuación.']},
- fr:{tithi:'Nouveau jour lunaire',nakshatra:'La Lune change de constellation',yoga:'Nouveau yoga du jour',karana:'Demi-jour lunaire',more:n=>'+ '+n+' autre'+(n>1?'s':''),
-  legend:['Que signifient les repères','Nouveau jour lunaire (tithi) : la Lune s’éloigne encore de 12° du Soleil ; env. une fois par jour.','La Lune change de constellation (nakshatra) : une des 27 sections ; env. une fois par jour.','Nouveau yoga du jour : la combinaison Soleil–Lune change ; env. une fois par jour.','Demi-jour lunaire (karana) : env. toutes les 12 heures.','Transitions du calendrier Jyotish, calculées astronomiquement. Sans effet sur le score.']}};
+const PLAIN={uk:{tithi:'Новий місячний день',nakshatra:'Нова накшатра',yoga:'Зміна йоги',karana:'Половина місячного дня',more:n=>'+ ще '+n,
+  legend:['Що означають позначки','Новий місячний день (тітхі) починається приблизно раз на добу, коли різниця довгот Місяця й Сонця зростає ще на 12°.','Накшатра — одна з 27 рівних ділянок неба вздовж шляху Місяця. Місяць переходить у наступну накшатру приблизно раз на добу.','Йога змінюється приблизно раз на добу, коли сума сидеричних довгот Сонця й Місяця зростає ще на 13°20′.','Карана — половина місячного дня. Вона триває близько 12 годин.','Час цих змін у календарі джйотіш визначають за положенням Сонця й Місяця. Ці зміни не впливають на оцінку дня.']},
+ en:{tithi:'New lunar day',nakshatra:'New nakshatra',yoga:'Change of yoga',karana:'Half lunar day',more:n=>'+ '+n+' more',
+  legend:['What the markers mean','A lunar day (tithi) begins roughly once a day, each time the difference between the longitudes of the Moon and Sun increases by 12°.','A nakshatra is one of 27 equal sections of the sky along the Moon’s path. The Moon enters a new one about once a day.','The yoga changes about once a day, each time the sum of the sidereal longitudes of the Sun and Moon increases by 13°20′.','A karana is half a lunar day. It lasts about 12 hours.','The Jyotish calendar uses the positions of the Sun and Moon to time these changes. They do not affect the daily score.']},
+ es:{tithi:'Nuevo día lunar',nakshatra:'Nueva nakshatra',yoga:'Cambio de yoga',karana:'Medio día lunar',more:n=>'+ '+n+' más',
+  legend:['Qué significan las marcas','Un día lunar (tithi) comienza cada vez que la diferencia entre las longitudes de la Luna y el Sol aumenta 12°. Ocurre más o menos una vez al día.','Una nakshatra es una de las 27 partes iguales en que se divide la trayectoria de la Luna en el cielo. La Luna pasa a la siguiente aproximadamente una vez al día.','El yoga cambia aproximadamente una vez al día, cuando la suma de las longitudes siderales del Sol y la Luna aumenta otros 13°20′.','Un karana es la mitad de un día lunar. Dura unas 12 horas.','En el calendario jyotish, estos cambios se calculan a partir de la posición del Sol y de la Luna. No afectan a la puntuación del día.']},
+ fr:{tithi:'Nouveau jour lunaire',nakshatra:'Nouvelle nakshatra',yoga:'Changement de yoga',karana:'Demi-jour lunaire',more:n=>'+ '+n+' autre'+(n>1?'s':''),
+  legend:['Signification des repères','Un jour lunaire (tithi) commence chaque fois que la différence de longitude entre la Lune et le Soleil augmente de 12°, soit environ une fois par jour.','Une nakshatra correspond à l’une des 27 divisions égales du trajet de la Lune dans le ciel. La Lune passe à la suivante environ une fois par jour.','Le yoga change environ une fois par jour, chaque fois que la somme des longitudes sidérales du Soleil et de la Lune augmente de 13°20′.','Un karana dure une demi-journée lunaire, soit environ 12 heures.','Le calendrier jyotish situe ces changements dans le temps d’après les positions du Soleil et de la Lune. Ils ne modifient pas le score du jour.']}};
 const plainSet=()=>PLAIN[window.NRLocale?.language]||PLAIN.uk;
 const plainKind=k=>plainSet()[k]||k,plainMore=n=>plainSet().more(n);
 // Short marker names (the bubble is ~9 em wide at 200 % text); the full name is in the legend, the next-transition line and the dialog.
-const SHORT={uk:{tithi:'Місячний день',nakshatra:'Сузір’я Місяця',yoga:'Йога дня',karana:'Пів місячного дня'},en:{tithi:'Lunar day',nakshatra:'Moon’s star',yoga:'Day yoga',karana:'Half lunar day'},es:{tithi:'Día lunar',nakshatra:'Estrella lunar',yoga:'Yoga del día',karana:'Medio día lunar'},fr:{tithi:'Jour lunaire',nakshatra:'Étoile lunaire',yoga:'Yoga du jour',karana:'Demi-jour lunaire'}};
+const SHORT={uk:{tithi:'Місячний день',nakshatra:'Накшатра',yoga:'Йога дня',karana:'Пів місячного дня'},en:{tithi:'Lunar day',nakshatra:'Nakshatra',yoga:'Day yoga',karana:'Half lunar day'},es:{tithi:'Día lunar',nakshatra:'Nakshatra',yoga:'Yoga del día',karana:'Medio día lunar'},fr:{tithi:'Jour lunaire',nakshatra:'Nakshatra',yoga:'Yoga du jour',karana:'Demi-jour lunaire'}};
 const shortKind=k=>(SHORT[window.NRLocale?.language]||SHORT.uk)[k]||plainKind(k);
 
 const cache=new Map(),failed=new Set(),KEY='srDayLinePreferencesV1';
@@ -23,15 +23,15 @@ let pref={city:'kyiv',lat:50.454,lon:30.524,zone:'Europe/Kyiv',style:'engraving'
 try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&['engraving','gouache','none'].includes(p.style))pref=validPlace(p)?p:{...pref,style:p.style};}catch(_){}
 if(matchMedia('(prefers-reduced-data: reduce)').matches||navigator.connection?.saveData)pref.style='none';
 const words={
-uk:['Головне на лінії дня','Пояснити','Поділитися днем','Місце','Зараз','Повернутися до зараз','Перехід','Переходи цього дня завершено','Що це','Як обчислено','Традиційний образ','Джерело реалізації','Попередня','Наступна','Закрити','Копіювати текст','Текст скопійовано','Скопіюйте виділений текст вручну','Оцінка для Києва; для вибраного міста її не перераховано.','Точність прогнозу не встановлена. Календарні переходи не є порадами.','Записати, як минув день','Місце визначає схід, захід і час подій. Дата народження не потрібна.','Застосувати','Інше місце','Широта','Довгота','Часовий пояс IANA','Збережено на цьому пристрої','Не вдалося зберегти; налаштування не змінено','Перевірте координати та часовий пояс','Поточний місцевий час поза цим днем','Схід','Захід','Наступний схід','Додати подію до календаря','Це файл ICS. Нагадування налаштовуються у вашому календарі; фонові сповіщення застосунок не обіцяє.','Без даних','Експертне рішення','Формула джерела','Небо як ритм, а не вирок','Зміна місця оновлює локальне небо й Панчангу. Бал і план залишаються за Києвом.','Символічне тлумачення не визначає бал. Для цієї події окремого перевіреного тексту традиції не додано.'],
-en:['Next on the day line','Explain','Share this day','Place','Now','Back to now','Transition','All transitions for this day have passed','What it is','How it is calculated','Traditional image','Implementation source','Previous','Next','Close','Copy text','Text copied','Select and copy the text manually','Score for Kyiv; it has not been recalculated for the selected place.','Predictive accuracy is not established. Calendar transitions are not advice.','Record how the day went','Place determines sunrise, sunset and event times. No birth date is needed.','Apply','Other place','Latitude','Longitude','IANA time zone','Saved on this device','Could not save; settings were not changed','Check coordinates and time zone','The current local time is outside this day','Sunrise','Sunset','Next sunrise','Add event to calendar','This is an ICS file. Set reminders in your calendar; the app does not promise background notifications.','No data','Expert decision','Source formula','The sky as rhythm, not a verdict','Changing place updates the local sky and Panchanga. Score and plan remain on Kyiv time.','Symbolic interpretation does not determine the score. No separately verified traditional text has been added for this event.'],
-es:['Lo próximo en la línea del día','Explicar','Compartir el día','Lugar','Ahora','Volver a ahora','Transición','Ya terminaron las transiciones de este día','Qué es','Cómo se calcula','Imagen tradicional','Fuente de implementación','Anterior','Siguiente','Cerrar','Copiar texto','Texto copiado','Seleccione y copie el texto manualmente','Puntuación para Kyiv; no se ha recalculado para el lugar elegido.','La precisión predictiva no está establecida. Las transiciones no son consejos.','Registrar cómo fue el día','El lugar determina la salida y puesta del Sol y los horarios. No se necesita fecha de nacimiento.','Aplicar','Otro lugar','Latitud','Longitud','Zona horaria IANA','Guardado en este dispositivo','No se pudo guardar; los ajustes no cambiaron','Revise las coordenadas y la zona horaria','La hora local actual está fuera de este día','Salida del Sol','Puesta del Sol','Próxima salida','Añadir evento al calendario','Es un archivo ICS. Configure los recordatorios en su calendario; la aplicación no promete avisos en segundo plano.','Sin datos','Decisión experta','Fórmula de la fuente','El cielo como ritmo, no como sentencia','El lugar actualiza el cielo local y la Panchanga. La puntuación y el plan siguen en horario de Kyiv.','La interpretación simbólica no determina la puntuación. No se ha añadido un texto tradicional verificado por separado para este evento.'],
-fr:['À venir sur la ligne du jour','Expliquer','Partager la journée','Lieu','Maintenant','Revenir à maintenant','Transition','Les transitions de cette journée sont terminées','Définition','Méthode de calcul','Image traditionnelle','Source de l’implémentation','Précédent','Suivant','Fermer','Copier le texte','Texte copié','Sélectionnez et copiez le texte manuellement','Score pour Kyiv ; il n’a pas été recalculé pour le lieu choisi.','La précision prédictive n’est pas établie. Les transitions ne sont pas des conseils.','Noter le déroulement de la journée','Le lieu détermine le lever, le coucher et les horaires. Aucune date de naissance nécessaire.','Appliquer','Autre lieu','Latitude','Longitude','Fuseau horaire IANA','Enregistré sur cet appareil','Échec de l’enregistrement ; réglages inchangés','Vérifiez les coordonnées et le fuseau horaire','L’heure locale actuelle est en dehors de cette journée','Lever du Soleil','Coucher du Soleil','Lever suivant','Ajouter au calendrier','Fichier ICS. Réglez les rappels dans votre calendrier ; l’application ne promet pas de notifications en arrière-plan.','Sans données','Décision experte','Formule source','Le ciel comme rythme, pas comme verdict','Le lieu actualise le ciel local et la Panchanga. Le score et le plan restent à l’heure de Kyiv.','L’interprétation symbolique ne détermine pas le score. Aucun texte traditionnel vérifié séparément n’a été ajouté pour cet événement.']};
+uk:['Що далі','Пояснити','Поділитися днем','Місце','Зараз','Повернутися до поточного часу','Перехід','Переходи цього дня завершено','Що це','Як обчислено','Традиційний образ','Код розрахунку','Попередня','Наступна','Закрити','Копіювати текст','Текст скопійовано','Скопіюйте виділений текст вручну','Оцінка стосується Києва. Для вибраного місця її не перераховано.','Точність прогнозу не встановлена. Календарні переходи не є порадами.','Записати, як минув день','Місце визначає схід, захід і час подій. Дата народження не потрібна.','Застосувати','Інше місце','Широта','Довгота','Часовий пояс IANA','Збережено на цьому пристрої','Не вдалося зберегти; налаштування не змінено','Перевірте координати та часовий пояс','Поточний місцевий час поза цим днем','Схід','Захід','Наступний схід','Додати подію до календаря','Відкрийте файл ICS у календарі й налаштуйте нагадування. У фоновому режимі сповіщення застосунку можуть не надійти.','Без даних','Експертне рішення','Формула джерела','Небо як ритм, а не вирок','Для вибраного місця оновляться карта неба й панчанга. Оцінка дня та план залишаться за київським часом.','Для цієї події немає перевіреного традиційного тлумачення. Символічні тлумачення не впливають на оцінку дня.'],
+en:['Up next','Explain','Share this day','Place','Now','Back to now','Transition','All transitions for this day have passed','What it is','How it is calculated','Traditional image','Calculation code','Previous','Next','Close','Copy text','Text copied','Select and copy the text manually','This score is for Kyiv. It has not been recalculated for your selected location.','Predictive accuracy is not established. Calendar transitions are not advice.','Record how the day went','Place determines sunrise, sunset and event times. No birth date is needed.','Apply','Other place','Latitude','Longitude','IANA time zone','Saved on this device','Could not save; settings were not changed','Check coordinates and time zone','The current local time is outside this day','Sunrise','Sunset','Next sunrise','Add event to calendar','Open the ICS file in your calendar and set a reminder. App notifications may not arrive while the app is in the background.','No data','Expert decision','Source formula','The sky as rhythm, not a verdict','The sky map and Panchanga update for the selected location. The daily score and plan still follow Kyiv time.','No verified traditional interpretation is available for this event. Symbolic interpretations do not affect the daily score.'],
+es:['A continuación','Explicar','Compartir el día','Lugar','Ahora','Volver a la hora actual','Transición','Ya terminaron las transiciones de este día','Qué es','Cómo se calcula','Imagen tradicional','Código del cálculo','Anterior','Siguiente','Cerrar','Copiar texto','Texto copiado','Seleccione y copie el texto manualmente','La puntuación corresponde a Kyiv. No se ha recalculado para el lugar elegido.','La precisión predictiva no está establecida. Las transiciones no son consejos.','Registrar cómo fue el día','El lugar determina la salida y puesta del Sol y los horarios. No se necesita fecha de nacimiento.','Aplicar','Otro lugar','Latitud','Longitud','Zona horaria IANA','Guardado en este dispositivo','No se pudo guardar; los ajustes no cambiaron','Revise las coordenadas y la zona horaria','La hora local actual está fuera de este día','Salida del Sol','Puesta del Sol','Próxima salida','Añadir evento al calendario','Abre el archivo ICS en tu calendario y configura un recordatorio. Es posible que no recibas avisos si la aplicación está en segundo plano.','Sin datos','Decisión experta','Fórmula de la fuente','El cielo como ritmo, no como sentencia','El mapa del cielo y el panchanga se actualizan según el lugar elegido. La puntuación del día y el plan se mantienen en la hora de Kyiv.','No hay una interpretación tradicional verificada para este evento. Las interpretaciones simbólicas no afectan a la puntuación del día.'],
+fr:['À venir','Expliquer','Partager la journée','Lieu','Maintenant','Revenir à l’heure actuelle','Transition','Les transitions de cette journée sont terminées','Définition','Méthode de calcul','Image traditionnelle','Code de calcul','Précédent','Suivant','Fermer','Copier le texte','Texte copié','Sélectionnez et copiez le texte manuellement','Ce score concerne Kyiv. Il n’a pas été recalculé pour le lieu choisi.','La précision prédictive n’est pas établie. Les transitions ne sont pas des conseils.','Noter le déroulement de la journée','Le lieu détermine le lever, le coucher et les horaires. Aucune date de naissance nécessaire.','Appliquer','Autre lieu','Latitude','Longitude','Fuseau horaire IANA','Enregistré sur cet appareil','Échec de l’enregistrement ; réglages inchangés','Vérifiez les coordonnées et le fuseau horaire','L’heure locale actuelle est en dehors de cette journée','Lever du Soleil','Coucher du Soleil','Lever suivant','Ajouter au calendrier','Ouvrez le fichier ICS dans votre calendrier et configurez un rappel. Si l’application est en arrière-plan, vous risquez de ne pas recevoir ses notifications.','Sans données','Décision experte','Formule source','Le ciel comme rythme, pas comme verdict','La carte du ciel et le panchanga s’adaptent au lieu choisi. Le score du jour et le programme restent à l’heure de Kyiv.','Aucune interprétation traditionnelle vérifiée n’est disponible pour cet événement. Les interprétations symboliques ne modifient pas le score du jour.']};
 const labels={
- uk:{place:'Місце',pick:'Обрати місце',custom:'Мої координати',art:'Ілюстрації Панчанги',zone:'Часовий пояс',help:'Місце визначає час сходу, заходу й календарних переходів.',mark:'Натисніть позначку, щоб прочитати пояснення всіх переходів.',next:'Наступний перехід',about:'Що змінюється',kinds:{tithi:'Місячний день',nakshatra:'Ділянка Місяця',yoga:'Йога',karana:'Половина місячного дня'}},
- en:{place:'Place',pick:'Choose place',custom:'My coordinates',art:'Panchanga illustrations',zone:'Time zone',help:'The place sets the local sunrise, sunset and calendar transition times.',mark:'Tap a marker to read about all its transitions.',next:'Next transition',about:'What changes',kinds:{tithi:'Lunar day',nakshatra:'Moon sector',yoga:'Yoga',karana:'Half tithi'}},
- es:{place:'Lugar',pick:'Elegir lugar',custom:'Mis coordenadas',art:'Ilustraciones de la Panchanga',zone:'Zona horaria',help:'El lugar determina las horas locales de salida, puesta y transición.',mark:'Toque una marca para leer la explicación de todas sus transiciones.',next:'Próxima transición',about:'Qué cambia',kinds:{tithi:'Día lunar',nakshatra:'Sector lunar',yoga:'Yoga',karana:'Medio tithi'}},
- fr:{place:'Lieu',pick:'Choisir un lieu',custom:'Mes coordonnées',art:'Illustrations de la Panchanga',zone:'Fuseau horaire',help:'Le lieu détermine les heures locales de lever, de coucher et de transition.',mark:'Touchez un repère pour lire les explications de ses transitions.',next:'Prochaine transition',about:'Ce qui change',kinds:{tithi:'Jour lunaire',nakshatra:'Secteur lunaire',yoga:'Yoga',karana:'Demi-tithi'}}
+ uk:{place:'Місце',pick:'Обрати місце',custom:'Мої координати',art:'Ілюстрації Панчанги',zone:'Часовий пояс',help:'Час сходу й заходу Сонця та календарних змін залежить від місця.',mark:'Натисніть позначку, щоб дізнатися, що зміниться в цей час.',next:'Наступний перехід',about:'Що змінюється',kinds:{tithi:'Місячний день',nakshatra:'Накшатра',yoga:'Йога',karana:'Половина місячного дня'}},
+ en:{place:'Place',pick:'Choose place',custom:'My coordinates',art:'Panchanga illustrations',zone:'Time zone',help:'Sunrise, sunset and calendar changes are shown in local time.',mark:'Tap a marker to see what changes at that time.',next:'Next transition',about:'What changes',kinds:{tithi:'Lunar day',nakshatra:'Nakshatra',yoga:'Yoga',karana:'Half tithi'}},
+ es:{place:'Lugar',pick:'Elegir lugar',custom:'Mis coordenadas',art:'Ilustraciones de la Panchanga',zone:'Zona horaria',help:'Las horas de salida y puesta del Sol y de los cambios del calendario se muestran en hora local.',mark:'Toca una marca para ver qué cambia en ese momento.',next:'Próxima transición',about:'Qué cambia',kinds:{tithi:'Día lunar',nakshatra:'Nakshatra',yoga:'Yoga',karana:'Medio tithi'}},
+ fr:{place:'Lieu',pick:'Choisir un lieu',custom:'Mes coordonnées',art:'Illustrations de la Panchanga',zone:'Fuseau horaire',help:'Les heures de lever et de coucher du Soleil et les changements du calendrier s’affichent en heure locale.',mark:'Touchez un repère pour voir ce qui change à ce moment-là.',next:'Prochaine transition',about:'Ce qui change',kinds:{tithi:'Jour lunaire',nakshatra:'Nakshatra',yoga:'Yoga',karana:'Demi-tithi'}}
 };
 const labelSet=()=>labels[lang]||labels.uk;
 const defs={
@@ -52,18 +52,18 @@ function button(text,fn){const b=create('button','',text);b.type='button';b.oncl
 function eventText(e){return fmt(e.at)+' · '+tr('kind.'+e.kind)+': '+name(e.kind,e.from)+' → '+name(e.kind,e.to);}
 function nowMinute(){return Math.max(0,Math.min(999,Math.floor((Date.now()-Date.parse(data.start))/(Date.parse(data.end)-Date.parse(data.start))*1000)));}
 const TIME_COPY={
- uk:{view:'Переглянути цей момент',selected:'Вибраний час',start:'Початок доби'},
- en:{view:'View this moment',selected:'Selected time',start:'Start of the day'},
- es:{view:'Ver este momento',selected:'Hora seleccionada',start:'Inicio del día'},
- fr:{view:'Voir ce moment',selected:'Heure choisie',start:'Début de la journée'}
+ uk:{view:'Показати на шкалі часу',selected:'Вибраний час',start:'Початок доби'},
+ en:{view:'Show on timeline',selected:'Selected time',start:'Start of the day'},
+ es:{view:'Ver en la cronología',selected:'Hora seleccionada',start:'Inicio del día'},
+ fr:{view:'Voir sur la frise',selected:'Heure choisie',start:'Début de la journée'}
 };
 const timeCopy=()=>TIME_COPY[lang]||TIME_COPY.uk;
 
 const CIVIL_COPY={
- uk:['Від початку доби','Далі','Сьогодні переходів більше немає','Місяць по 3 години','Від місцевої півночі. У списку — розрахований час змін.','На початку періоду','Переходів у цьому періоді немає','Тара Бала','Тара Бала від твого натального Місяця · трактування Джйотіш.','Додай дані народження в «Для тебе», щоб побачити Тара-балу.','Уточни час народження: того дня Місяць змінив накшатру.','Тара-бала недоступна для збережених даних.','Точна шкала від сходу до сходу','Розклад для цієї дати недоступний','Зміни цього дня завершилися','Найближча зміна','Ділянка Місяця (накшатра)'],
- en:['At the start of the day','Next','No more transitions today','The Moon in 3-hour blocks','From local midnight. Each transition shows its calculated time.','At the start of the window','No transitions in this window','Tara Bala','Tara Bala from your natal Moon · Jyotish interpretation.','Add birth details in “For you” to see Tara Bala.','Add your birth time: the Moon changed nakshatra that day.','Tara Bala is unavailable for the saved birth details.','Detailed sunrise-to-sunrise timeline','Schedule unavailable for this date','This day’s transitions have ended','Next change','Moon sector (nakshatra)'],
- es:['Al comenzar el día','Después','No hay más transiciones hoy','La Luna en bloques de 3 horas','Desde la medianoche local. Se indica la hora calculada de cada transición.','Al comenzar el tramo','Sin transiciones en este tramo','Tara Bala','Tara Bala desde tu Luna natal · interpretación jyotish.','Añade tus datos de nacimiento en «Para ti» para ver Tara Bala.','Añade la hora de nacimiento: la Luna cambió de nakshatra ese día.','Tara Bala no está disponible para los datos guardados.','Cronología detallada de amanecer a amanecer','Horario no disponible para esta fecha','Las transiciones de este día han terminado','Próximo cambio','Sector lunar (nakshatra)'],
- fr:['Au début de la journée','Ensuite','Aucune autre transition aujourd’hui','La Lune par tranches de 3 heures','Depuis minuit, heure locale. Chaque transition indique son heure calculée.','Au début du créneau','Aucune transition dans ce créneau','Tara Bala','Tara Bala depuis ta Lune natale · interprétation jyotish.','Ajoute tes données de naissance dans « Pour vous » pour voir Tara Bala.','Ajoute ton heure de naissance : la Lune a changé de nakshatra ce jour-là.','Tara Bala est indisponible pour les données enregistrées.','Chronologie détaillée d’un lever au suivant','Créneaux indisponibles pour cette date','Les transitions de la journée sont terminées','Prochain changement','Secteur lunaire (nakshatra)']
+ uk:['Від початку доби','Далі','Сьогодні переходів більше немає','Місячний календар із кроком 3 години','Відлік починається опівночі за місцевим часом. Для кожної зміни вказано розрахований час.','На початку періоду','Переходів у цьому періоді немає','Тара Бала','У джйотіш Тара Бала залежить від накшатри Місяця на момент народження та накшатри у вибраний час.','Щоб побачити Тара Бала, додайте дані про народження в розділі «Для тебе».','Уточніть час народження. Того дня Місяць перейшов до іншої накшатри.','За збереженими даними неможливо визначити Тара Бала.','Від сходу Сонця до наступного сходу','Розклад для цієї дати недоступний','Зміни цього дня завершилися','Найближча зміна','Накшатра (стоянка Місяця)'],
+ en:['At the start of the day','Next','No more transitions today','Lunar calendar at 3-hour intervals','The timeline starts at local midnight and shows the calculated time of each change.','At the start of the window','No transitions in this window','Tara Bala','In Jyotish, Tara Bala compares the Moon’s nakshatra at birth with its nakshatra at the selected time.','Enter your birth details in “For you” to see Tara Bala.','Enter your birth time. The Moon changed nakshatra that day.','Tara Bala cannot be calculated from the saved details.','From one sunrise to the next','Schedule unavailable for this date','This day’s transitions have ended','Next change','Nakshatra (lunar mansion)'],
+ es:['Al comenzar el día','Después','No hay más transiciones hoy','Calendario lunar cada 3 horas','La cronología comienza a medianoche, hora local, e indica la hora calculada de cada cambio.','Al comenzar el tramo','Sin transiciones en este tramo','Tara Bala','En jyotish, Tara Bala compara la nakshatra de la Luna al nacer con la del momento elegido.','Introduce tus datos de nacimiento en «Para ti» para ver Tara Bala.','Indica tu hora de nacimiento. La Luna cambió de nakshatra ese día.','No se puede calcular Tara Bala con los datos guardados.','De un amanecer al siguiente','Horario no disponible para esta fecha','Las transiciones de este día han terminado','Próximo cambio','Nakshatra (mansión lunar)'],
+ fr:['Au début de la journée','Ensuite','Aucune autre transition aujourd’hui','Calendrier lunaire par tranches de 3 heures','La chronologie commence à minuit, heure locale, et indique l’heure calculée de chaque changement.','Au début du créneau','Aucune transition dans ce créneau','Tara Bala','En jyotish, Tara Bala compare la nakshatra de la Lune à la naissance à celle du moment choisi.','Renseignez vos données de naissance dans « Pour vous » pour voir Tara Bala.','Précisez votre heure de naissance. La Lune a changé de nakshatra ce jour-là.','Les données enregistrées ne permettent pas de calculer Tara Bala.','D’un lever de soleil au suivant','Créneaux indisponibles pour cette date','Les transitions de la journée sont terminées','Prochain changement','Nakshatra (demeure lunaire)']
 };
 const civilCopy=i=>(CIVIL_COPY[lang]||CIVIL_COPY.uk)[i];
 const SLOT_MS=3*3600000;
@@ -90,12 +90,17 @@ function civilState(civil,time){
  }
  return current;
 }
+function clockLabel(el,value){
+ if(el.textContent===value)return;
+ if(el.childNodes.length===1&&el.firstChild.nodeType===3)el.firstChild.data=value;
+ else el.textContent=value;
+}
 function renderCivil(){
  const overview=q('[data-dl-civil]'),periods=q('[data-dl-periods]');
  const civil=data?.civil;
  if(civil?.status!=='available'){
   overview.hidden=true;periods.hidden=true;
-  q('[data-dl-load]').textContent=node.dataset.dlState==='loading'?q('[data-status]').textContent:civilCopy(13);
+  clockLabel(q('[data-dl-load]'),node.dataset.dlState==='loading'?q('[data-status]').textContent:civilCopy(13));
   return;
  }
  const start=Date.parse(civil.start),end=Date.parse(civil.end),now=Date.now();
@@ -106,24 +111,24 @@ function renderCivil(){
  const state=civilState(civil,time);
  overview.hidden=false;periods.hidden=false;q('[data-dl-load]').textContent='';
  const mode=selected?timeCopy().selected:live?w(4):civilCopy(0);
- q('[data-dl-civil-mode]').textContent=mode+' · '+fmt(time);
- q('[data-dl-current-tithi]').textContent=name('tithi',state.tithi);
- q('[data-dl-current-nak]').textContent=name('nakshatra',state.nakshatra);
- q('[data-dl-tithi-label]').textContent=shortKind('tithi');
- q('[data-dl-nak-label]').textContent=civilCopy(16);
+ clockLabel(q('[data-dl-civil-mode]'),mode+' · '+fmt(time));
+ clockLabel(q('[data-dl-current-tithi]'),name('tithi',state.tithi));
+ clockLabel(q('[data-dl-current-nak]'),name('nakshatra',state.nakshatra));
+ clockLabel(q('[data-dl-tithi-label]'),shortKind('tithi'));
+ clockLabel(q('[data-dl-nak-label]'),civilCopy(16));
  const next=civil.events.filter(e=>Date.parse(e.at)>time).sort(CIVIL_EVENT_ORDER)[0];
  const nextButton=q('[data-dl-next]');
  nextButton.hidden=!next;
  const noNext=q('[data-dl-no-next]');
  noNext.hidden=!!next;
- noNext.textContent=live?civilCopy(2):civilCopy(14);
+ clockLabel(noNext,live?civilCopy(2):civilCopy(14));
  if(next){
-  q('[data-dl-next-time]').textContent=civilCopy(1)+' · '+fmt(next.at);
-  q('[data-dl-next-label]').textContent=shortKind(next.kind)+' · '+name(next.kind,next.to);
+  clockLabel(q('[data-dl-next-time]'),civilCopy(1)+' · '+fmt(next.at));
+  clockLabel(q('[data-dl-next-label]'),shortKind(next.kind)+' · '+name(next.kind,next.to));
   nextButton.setAttribute('aria-label',civilCopy(15)+' · '+fmt(next.at)+' · '+q('[data-dl-next-label]').textContent);
   nextButton.onclick=()=>civilEvent(next,nextButton);
  }
- periods.querySelector('summary').textContent=civilCopy(3);
+ clockLabel(periods.querySelector('summary'),civilCopy(3));
  if(periods.open)renderPeriods(civil,time,live,selected,now);
 }
 function renderPeriods(civil,time,live,selected,now){
@@ -190,7 +195,8 @@ function updateTrack(t){
   cursor.hidden=followNow;
   if(!followNow){
    const a=Date.parse(data.start),b=Date.parse(data.end);
-   cursor.style.left=(MARKER_INSET+(bar.clientWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
+   const progress=(t-a)/(b-a);
+   cursor.style.left=`calc(${progress*100}% + ${MARKER_INSET*(1-2*progress)}px)`;
   }
  }
  for(const marker of bar.querySelectorAll('button[data-event-times]')){
@@ -198,7 +204,13 @@ function updateTrack(t){
   marker.classList.toggle('is-passing',near);
  }
 }
-function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available'){q('[data-moment]').textContent='';q('figure:not([data-solar-profile])').hidden=true;return;}
+let deferredDetail=false;
+function moment(playback=false){
+ const closed=playback===true&&q('[data-moment]')?.closest('details[data-p0-explore]:not([open])');
+ renderCivil();
+ deferredDetail=!!closed&&data?.status==='available';
+ if(deferredDetail){updateTrack(at());return;}
+ updateSolarMoment();if(data?.status!=='available'){q('[data-moment]').textContent='';q('figure:not([data-solar-profile])').hidden=true;return;}
  const t0=at(),mode=followNow?(inLiveDay()?w(4):timeCopy().start):timeCopy().selected;
  q('input[type=range]').setAttribute('aria-valuetext',mode+' · '+stamp(t0));
  updateTrack(t0);
@@ -548,7 +560,31 @@ function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');d
  document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();dialog.close();}},true);
  dialog.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select,textarea,summary')].filter(x=>x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 }
-function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayline');node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2></h2><button type="button" data-settings></button></div><p data-place class="sr-dl-muted"></p><div class="sr-dl-story"><small data-kicker></small><p data-headline></p><p data-transition-name class="sr-dl-muted"></p><button type="button" data-explain></button></div><p data-status role="status"></p><div data-track></div><div data-axis></div><div class="sr-dl-actions"><button type="button" data-now></button><button type="button" data-share></button></div><label><span data-scrub-label></span><input type="range" min="0" max="999" value="0"></label><p data-moment tabindex="-1"></p><figure hidden><img width="720" height="480" decoding="async" loading="lazy" alt=""><figcaption><small></small><strong></strong><span></span></figcaption></figure><details data-events><summary></summary><ol></ol></details><details data-method><summary></summary><p data-artnote></p><p data-source></p><p data-convention></p></details><p data-scope class="sr-dl-muted"></p>';
+let clockInView=true;
+function watchClockVisibility(){
+ const route=node.closest('.nr-route');
+ if(!route)return;
+ const refresh=()=>{if(route.classList.contains('active')&&!document.hidden)syncClock(window.SRSkyTime?.snapshot?.());};
+ new MutationObserver(refresh).observe(route,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',refresh);
+ if(window.IntersectionObserver){
+  // The title alone can intersect while all clock-dependent content is offscreen.
+  const visible=new Set();
+  const observer=new IntersectionObserver(entries=>{
+   for(const e of entries){
+    if(e.isIntersecting&&e.intersectionRect.height>0)visible.add(e.target);
+    else visible.delete(e.target);
+   }
+   clockInView=visible.size>0;
+   if(clockInView)refresh();
+  },{threshold:[0,0.001]});
+  for(const el of node.querySelectorAll('[data-dl-civil],[data-dl-periods],[data-track],[data-moment],[data-events],input[type=range]'))observer.observe(el);
+ }
+}
+function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayline');node.addEventListener('toggle',e=>{
+ if(deferredDetail&&e.target.open&&e.target.matches('details[data-p0-explore]'))moment();
+},true);
+node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2></h2><button type="button" data-settings></button></div><p data-place class="sr-dl-muted"></p><div class="sr-dl-story"><small data-kicker></small><p data-headline></p><p data-transition-name class="sr-dl-muted"></p><button type="button" data-explain></button></div><p data-status role="status"></p><div data-track></div><div data-axis></div><div class="sr-dl-actions"><button type="button" data-now></button><button type="button" data-share></button></div><label><span data-scrub-label></span><input type="range" min="0" max="999" value="0"></label><p data-moment tabindex="-1"></p><figure hidden><img width="720" height="480" decoding="async" loading="lazy" alt=""><figcaption><small></small><strong></strong><span></span></figcaption></figure><details data-events><summary></summary><ol></ol></details><details data-method><summary></summary><p data-artnote></p><p data-source></p><p data-convention></p></details><p data-scope class="sr-dl-muted"></p>';
 
  const civilSummary=create('section','sr-dl-civil');civilSummary.dataset.dlCivil='';civilSummary.hidden=true;
  civilSummary.innerHTML='<h3 data-dl-civil-mode></h3><dl><div><dt data-dl-tithi-label></dt><dd data-dl-current-tithi></dd></div><div><dt data-dl-nak-label></dt><dd data-dl-current-nak></dd></div></dl><button type="button" data-dl-next aria-haspopup="dialog"><span data-dl-next-time></span><strong data-dl-next-label></strong><span aria-hidden="true">›</span></button><p data-dl-no-next hidden></p>';
@@ -559,7 +595,17 @@ function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayl
  const precise=create('details','sr-dl-technical');precise.dataset.dlTechnical='';
  precise.append(create('summary'),q('[data-status]'),q('[data-track]'),q('[data-axis]'),q('.sr-dl-story'));
  q('[data-place]').after(loadStatus,civilSummary,periods,precise);
- root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();
+ // The preview and its return action must belong to the same disclosure
+ // before the first event can be opened, even if the layout module loads later.
+ if(window.SRP0Layout||document.querySelector('script[src*="p0_layout_v1.js"]')){
+  const explore=create('details','sr-p0-explore');explore.dataset.p0Explore='';
+  explore.append(create('summary','',({uk:'Усі події, час і традиційні образи',en:'All events, times and traditional imagery',es:'Eventos, horarios e imágenes tradicionales',fr:'Événements, horaires et images traditionnelles'})[lang]));
+  for(const selector of ['.sr-dl-actions','label','[data-moment]','figure:not([data-solar-profile])','[data-events]','[data-method]','[data-scope]']){
+   const child=node.querySelector(':scope > '+selector);if(child)explore.append(child);
+  }
+  node.append(explore);
+ }
+ root.querySelector('select').parentElement.id='srDayDate'; {/* DES-10: deterministic first-screen order; an inactive NOAA brief re-asserts its place right after the hero on every render. */const hero=root.querySelector('.nr-o-hero'),next=hero.nextElementSibling;(next&&next.matches('[data-weather-brief]:not([data-active="true"])')?next:hero).after(node);}window.SRTransitionClient?.mount(node,()=>({...pref}));mountDialog();watchClockVisibility();
  q('[data-settings]').onclick=()=>settings(q('[data-settings]'));q('[data-explain]').onclick=()=>explain(currentEvent);q('[data-share]').onclick=share;q('[data-now]').onclick=()=>{followNow=true;previewAt=null;if(!syncing)try{window.SRSkyTime?.live?.()}catch(_){}minute=nowMinute();q('input[type=range]').value=minute;moment();};
  q('input[type=range]').oninput=e=>{followNow=false;previewAt=null;minute=Number(e.target.value);moment();shareClock();};q('img').onerror=e=>{failed.add(e.target.dataset.art);q('figure:not([data-solar-profile])').hidden=true;};new ResizeObserver(markers).observe(q('[data-track]'));
  const closeDay=create('div','sr-dl-close-day');closeDay.setAttribute('translate','no');closeDay.append(create('p','',w(39)),button(w(20),()=>window.NRConsumerOverview.openOutcome()));root.append(closeDay);
@@ -650,17 +696,22 @@ function notify(){window.dispatchEvent(new Event('sr:dayline-ready'));}
 // FP569k: one time per screen. «Переглянути момент» and «Шлях Сонця» share SRSkyTime: moving either moves both.
 let syncing=false;
 function shareClock(){if(syncing||!data||data.status!=='available'||!window.SRSkyTime?.selectMoment)return;syncing=true;try{SRSkyTime.selectMoment(new Date(at()).toISOString())}finally{syncing=false}}
-window.addEventListener('sr:sky-time',e=>{const s=e.detail;if(syncing||!node||!s||data?.status!=='available')return;
+function syncClock(s){
+ if(syncing||!node||!s||data?.status!=='available'||document.hidden||!node.closest('.nr-route.active'))return;
+ if((s.mode==='playing'||s.playbackStop)&&!clockInView&&!node.contains(document.activeElement))return;
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(s.mode==='now'){if(!followNow){followNow=true;previewAt=null;minute=nowMinute();q('input[type=range]').value=minute;moment();}return;}
  if(!(s.at>=start&&s.at<end))return; // another day: the panchanga-day slider keeps its own range
- syncing=true;try{selectPreview(s.at);}finally{syncing=false}});
-function selectPreview(time){
+ if(!followNow&&previewAt===s.at&&!deferredDetail)return;
+ syncing=true;try{selectPreview(s.at,s.mode==='playing'||s.playbackStop===true);}finally{syncing=false}
+}
+window.addEventListener('sr:sky-time',e=>syncClock(e.detail));
+function selectPreview(time,playback=false){
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(!(time>=start&&time<end))return;
  followNow=false;previewAt=time;
  minute=Math.max(0,Math.min(999,Math.round((time-start)/(end-start)*1000)));
- q('input[type=range]').value=minute;moment();
+ q('input[type=range]').value=minute;moment(playback);
 }
 window.SRDayLineView=Object.freeze({render,snapshot,solarProfile,openPlace(origin){settings(origin);},openEvent(index){if(Number.isInteger(index)&&data?.events[index])explain(index);}});
 function initial(){const r=document.querySelector('[data-overview="today"]');const select=r?.querySelector('select');if(select)render(r,select.value);}

@@ -133,10 +133,10 @@ function resolvedFor(ds){return window.fp469ConsumerForDate?.({ds})||{consumer:{
 function paintScore(node,result){const v=result?.available?result.score:null,kind=SkyScore.scoreClass(v),sem=SkyScore.SEMANTIC[kind];node.dataset.scoreTone=kind;node.textContent=sem.icon+' '+SkyScore.formatScore(v);node.setAttribute('aria-label',SkyScore.describe(v));}
 function pick(root,ds){const select=root.querySelector('select');if(!select)return;if(![...select.options].some(x=>x.value===ds))select.add(new Option(ds,ds));select.value=ds;select.dispatchEvent(new Event('change',{bubbles:true}));}
 const forecastCopy={
- uk:['День','Тиждень','27 днів','Дати з оцінкою','Оцінка відсутня','Експертна оцінка','Формула календаря','Причина','Прогноз магнітної активності','Короткий прогноз NOAA','27-денний орієнтир NOAA','Немає актуальних даних NOAA','До дат','Кінець періоду · ','Окремої календарної поради для цієї дати немає','Прогноз →','Графік оцінок за тиждень','Оцінка за Києвом'],
- en:['Day','Week','27 days','Dates with a score','Score unavailable','Expert assessment','Calendar formula','Why','Geomagnetic activity forecast','Short-range NOAA forecast','NOAA 27-day outlook','No current NOAA data','Back to dates','End of period · ','No separate calendar advice for this date','Forecast →','Weekly score chart','Score in Kyiv time'],
- es:['Día','Semana','27 días','Fechas con puntuación','Sin puntuación','Valoración experta','Fórmula del calendario','Motivo','Pronóstico de actividad geomagnética','Pronóstico NOAA a corto plazo','Perspectiva NOAA de 27 días','Sin datos actuales de NOAA','Volver a las fechas','Fin del periodo · ','No hay un consejo específico del calendario para esta fecha','Pronóstico →','Gráfico de la semana','Puntuación en hora de Kyiv'],
- fr:['Jour','Semaine','27 jours','Dates avec une note','Note indisponible','Évaluation experte','Formule du calendrier','Pourquoi','Prévision d’activité géomagnétique','Prévision NOAA à court terme','Tendance NOAA à 27 jours','Données NOAA actuelles indisponibles','Retour aux dates','Fin de la période · ','Pas de conseil particulier du calendrier pour cette date','Prévisions →','Graphique de la semaine','Note en heure de Kyiv']
+ uk:['День','Тиждень','27 днів','Дати з оцінкою','Оцінка відсутня','Експертна оцінка','Формула календаря','Причина','Прогноз магнітної активності','Короткий прогноз NOAA','27-денний орієнтир NOAA','Немає актуальних даних NOAA','До дат','Кінець періоду · ','Окремої календарної поради для цієї дати немає','Прогноз дня →','Графік оцінок за тиждень','Оцінка за Києвом'],
+ en:['Day','Week','27 days','Dates with a score','Score unavailable','Expert assessment','Calendar formula','Why','Geomagnetic activity forecast','Short-range NOAA forecast','NOAA 27-day outlook','No current NOAA data','Back to dates','End of period · ','No separate calendar advice for this date','Daily forecast →','Weekly score chart','Score in Kyiv time'],
+ es:['Día','Semana','27 días','Fechas con puntuación','Sin puntuación','Valoración experta','Fórmula del calendario','Motivo','Pronóstico de actividad geomagnética','Pronóstico NOAA a corto plazo','Perspectiva NOAA de 27 días','Sin datos actuales de NOAA','Volver a las fechas','Fin del periodo · ','No hay un consejo específico del calendario para esta fecha','Pronóstico del día →','Gráfico de la semana','Puntuación en hora de Kyiv'],
+ fr:['Jour','Semaine','27 jours','Dates avec une note','Note indisponible','Évaluation experte','Formule du calendrier','Pourquoi','Prévision d’activité géomagnétique','Prévision NOAA à court terme','Tendance NOAA à 27 jours','Données NOAA actuelles indisponibles','Retour aux dates','Fin de la période · ','Pas de conseil particulier du calendrier pour cette date','Prévisions du jour →','Graphique de la semaine','Note en heure de Kyiv']
 };
 const forecastWords=()=>forecastCopy[window.NRLocale?.language]||forecastCopy.uk;
 const forecastDate=day=>new Date(day+'T12:00:00Z');
@@ -340,9 +340,28 @@ function forecastOverview(root,ds){
  const chart=root.querySelector('[data-forecast-chart]');
  if(chart)chart.hidden=!graph;
 }
+const chipColors=new Map();
+function cssChipColor(value){
+ if(!chipColors.has(value)){
+  const style=document.createElement('span').style;
+  style.color=value;chipColors.set(value,style.color);
+ }
+ return chipColors.get(value);
+}
 function extras(root,ds){
  const route=root.dataset.overview;
- for(const btn of root.querySelectorAll('[data-day]')){const value=resolvedFor(btn.dataset.day).consumer;btn.dataset.scoreTone=SkyScore.scoreClass(value?.available?value.score:null);for(const number of btn.querySelectorAll('strong')){number.dataset.scoreTone=btn.dataset.scoreTone;/* FP569k: on a light «pressed» chip (week strip, calendar) the sign colour had 1.1:1 contrast; use dark ink there. */number.style.setProperty('color',btn.matches('[aria-pressed="true"]')&&btn.closest('#nrRoute-forecast nav.nr-b-week,.nr-o-days')?'#101429':SkyScore.color(value?.available?value.score:null),'important');number.setAttribute('aria-label',SkyScore.describe(value?.available?value.score:null));}}
+ for(const btn of root.querySelectorAll('[data-day]')){
+  const result=resolvedFor(btn.dataset.day).consumer,score=result?.available?result.score:null;
+  const tone=SkyScore.scoreClass(score),description=SkyScore.describe(score);
+  if(btn.dataset.scoreTone!==tone)btn.dataset.scoreTone=tone;
+  for(const number of btn.querySelectorAll('strong')){
+   if(number.dataset.scoreTone!==tone)number.dataset.scoreTone=tone;
+   const pressed=btn.matches('[aria-pressed="true"]')&&btn.closest('#nrRoute-forecast nav.nr-b-week,.nr-o-days');
+   const color=cssChipColor(pressed?'#101429':SkyScore.color(score));
+   if(number.style.color!==color||number.style.getPropertyPriority('color')!=='important')number.style.setProperty('color',color,'important');
+   if(number.getAttribute('aria-label')!==description)number.setAttribute('aria-label',description);
+  }
+ }
  if(route==='forecast')forecastOverview(root,ds);
  if(route!=='calendar')return;
  let box=root.querySelector('[data-p0-month]');if(!box){box=make('section','sr-p0-month');box.dataset.p0Month='';root.querySelector('.nr-o-hero').after(box);}
@@ -420,7 +439,8 @@ function expertCaution(root,ds,resolved){
  const label=['Трактування експерта','Expert interpretation','Interpretación experta','Interprétation experte'][i],note=['Загальний бал не означає однакової оцінки для всіх справ. Це застереження не змінює бал; вплив на реальні події не підтверджений.','The overall score does not rate every activity equally. This caution does not change the score; an effect on real events has not been established.','La puntuación general no valora por igual todas las actividades. Esta advertencia no cambia la puntuación; no se ha demostrado un efecto en hechos reales.','La note globale ne vaut pas pour toutes les activités de la même façon. Cette réserve ne change pas la note ; un effet sur les événements réels n’est pas établi.'][i];
  const summary=make('summary','');
  const category=newStarts?['За дописом Таніти · лише для нових справ','From Tanita’s post · new starts only','Según Tanita · solo para proyectos nuevos','Selon Tanita · uniquement pour les nouveaux projets'][i]:label;
- const title=(newStarts?.title||texts[ds])[i];
+ const title=ds==='2026-11-01'&&!newStarts?
+  ['Експерт радить відкласти важливі фінансові рішення','The expert suggests postponing major financial decisions','El experto aconseja aplazar las decisiones financieras importantes','L’expert conseille de reporter les décisions financières importantes'][i]:(newStarts?.title||texts[ds])[i];
  const dateText=new Intl.DateTimeFormat(window.NRLocale?.locale||['uk-UA','en-GB','es-ES','fr-FR'][i],{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(ds+'T12:00:00Z'));
  summary.append(make('small','',category+' · '+dateText),document.createTextNode(' '),make('strong','',title));
  if(newStarts&&resolved.available&&resolved.score===0){
@@ -443,6 +463,8 @@ function apply(root,ds,resolved){
  feedStatus(root,ds,resolved);extras(root,ds);paintRing(root,resolved);
  if(root.dataset.overview!=='today'){compactForecast(root);compactRouteHero(root);if(newStarts)expertCaution(root,ds,resolved);return;}
  if(newStarts)expertCaution(root,ds,resolved);
+ // Use the compact card before the first touch, including before DOMContentLoaded.
+ if(document.querySelector('style[data-inline-source="preview-v4/app_today_v1.css"]')&&!root.hasAttribute('data-app-today'))root.dataset.appToday='';
  root.classList.add('sr-p0-today');const hero=root.querySelector('.nr-o-hero');if(!hero)return;
  const titleBox=root.querySelector('.nr-o-heading');if(titleBox){titleBox.dataset.referenceTitle='';titleBox.classList.add('sr-reference-title');if(hero.firstElementChild!==titleBox)hero.prepend(titleBox);titleBox.querySelector('h1').textContent=({uk:'Огляд дня',en:'Day overview',es:'Resumen del día',fr:'Aperçu du jour'}[window.NRLocale?.language||'uk']);}
  let details=root.querySelector(':scope > [data-p0-details]');
@@ -496,7 +518,7 @@ const driverLabel=x=>x.factor==='Kp'?'Геомагнітна складова':x
  for(const e of [...root.children])if(e!==hero&&e!==details&&e!==signals&&!e.matches('.sr-dayline,.nr-o-journey,.nr-o-heading,[data-p0-feed-state],[data-expert-caution],[data-placement="after-hero"]'))details.append(e);// DES-12: a block that declares its own placement (design-v4 NOAA brief) is not moved back and forth.
 
  // Hide duplicate weather summaries only by putting them in the existing details; no data are dropped.
- const line=root.querySelector('.sr-dayline');if(line){signals.after(line);let explore=line.querySelector('[data-p0-explore]');if(!explore){explore=make('details','sr-p0-explore');explore.dataset.p0Explore='';explore.append(make('summary','','Усі події, час і традиційні образи'));line.append(explore);}
+ const line=root.querySelector('.sr-dayline');if(line){if(!root.hasAttribute("data-app-today")&&signals.nextElementSibling!==line)signals.after(line);let explore=line.querySelector('[data-p0-explore]');if(!explore){explore=make('details','sr-p0-explore');explore.dataset.p0Explore='';explore.append(make('summary','','Усі події, час і традиційні образи'));line.append(explore);}
  for(const selector of ['.sr-dl-actions','label','[data-moment]','figure:not([data-solar-profile])','[data-events]','[data-method]','[data-scope]']){const item=line.querySelector(':scope > '+selector);if(item)explore.append(item);}}
  const exp=root.querySelector('[data-p0-explore]>summary');if(exp)exp.textContent=tr('Усі події, час і традиційні образи');
  const journey=root.querySelector('.nr-o-journey');if(journey){(line||signals).after(journey);}if(root.lastElementChild!==details)root.append(details);

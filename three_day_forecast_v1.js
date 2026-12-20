@@ -382,7 +382,7 @@
  // стан і зміни панчанги (тітхі, накшатра, йога) та астрономічні події місця. Kp береться лише з перевіреної
  // квитанції (SHA-256 тіла), застаріла квитанція (понад 6 год) приховує числа. Панчанга і небо — розрахунок, не прогноз.
  const stripWords={
-  uk:{clockShift:'перехід годинника',openSky:'на небі →',skyAt:'Відкрити небо о {t}',noDayKp:'NOAA не публікує тригодинних значень Kp для цієї дати',peak:'найвищий Kp доби',openDay:'День по 3 години →',title:'День по 3 години',lead:'Kp NOAA, джйотіш і небо в одному розкладі. Межі блоків збігаються з тригодинними інтервалами NOAA.',
+  uk:{clockShift:'перехід годинника',openSky:'Небо о {t}',noDayKp:'NOAA не публікує тригодинних значень Kp для цієї дати',peak:'найвищий Kp доби',openDay:'День по 3 години →',title:'День по 3 години',lead:'Kp NOAA, джйотіш і небо в одному розкладі. Межі блоків збігаються з тригодинними інтервалами NOAA.',
    place:'Місце',kp:'Kp',jyotish:'Джйотіш',sky:'Небо',observed:'факт',estimated:'попередня оцінка',predicted:'прогноз',
    noKp:'немає даних NOAA на цей інтервал',staleKp:'квитанція NOAA застаріла, значення приховано',loadingKp:'перевіряємо квитанцію NOAA…',failKp:'немає перевіреної квитанції NOAA',
    loading:'Розраховуємо панчангу…',noPanch:'панчанга недоступна для цієї дати',quiet:'подій немає',now:'зараз',
@@ -390,7 +390,7 @@
    sunrise:'схід Сонця',sunset:'захід Сонця',noon:'полудень',dawn:'світанок',dusk:'кінець сутінків',moonrise:'схід Місяця',moonset:'захід Місяця',
    quarter:['молодик','перша чверть Місяця','повня','остання чверть Місяця'],
    note:'Kp — планетарний тригодинний індекс NOAA, однаковий для всіх міст. Тітхі, накшатра та йога — розрахунок панчанги на момент початку блоку; стрілка показує зміну всередині блоку. Світанок і кінець сутінків відповідають Сонцю на 6° під горизонтом. Події неба розраховано для вибраного місця. Окремого значення на кожну годину NOAA не публікує.'},
-  en:{clockShift:'clock change',openSky:'in the sky →',skyAt:'Open the sky at {t}',noDayKp:'NOAA publishes no three-hour Kp values for this date',peak:'highest Kp of the day',openDay:'Day in 3-hour blocks →',title:'Day in 3-hour blocks',lead:'NOAA Kp, Jyotish and the sky in one schedule. Block edges match the NOAA three-hour intervals.',
+  en:{clockShift:'clock change',openSky:'Sky at {t}',noDayKp:'NOAA publishes no three-hour Kp values for this date',peak:'highest Kp of the day',openDay:'Day in 3-hour blocks →',title:'Day in 3-hour blocks',lead:'NOAA Kp, Jyotish and the sky in one schedule. Block edges match the NOAA three-hour intervals.',
    place:'Place',kp:'Kp',jyotish:'Jyotish',sky:'Sky',observed:'observed',estimated:'preliminary estimate',predicted:'forecast',
    noKp:'no NOAA data for this interval',staleKp:'NOAA receipt is out of date, values hidden',loadingKp:'checking the NOAA receipt…',failKp:'no verified NOAA receipt',
    loading:'Computing the panchanga…',noPanch:'panchanga unavailable for this date',quiet:'no events',now:'now',
@@ -398,7 +398,7 @@
    sunrise:'sunrise',sunset:'sunset',noon:'solar noon',dawn:'dawn',dusk:'end of dusk',moonrise:'moonrise',moonset:'moonset',
    quarter:['new Moon','first quarter Moon','full Moon','last quarter Moon'],
    note:'Kp is the NOAA planetary three-hour index, the same for every city. Tithi, nakshatra and yoga are panchanga calculations at the start of each block; an arrow marks a change inside the block. Dawn and end of dusk mean the Sun is 6° below the horizon. Sky events are computed for the selected place. NOAA does not publish a separate value for every hour.'},
-  es:{clockShift:'cambio de hora',openSky:'en el cielo →',skyAt:'Abrir el cielo a las {t}',noDayKp:'NOAA no publica valores Kp de tres horas para esta fecha',peak:'Kp más alto del día',openDay:'Día en bloques de 3 horas →',title:'El día en bloques de 3 horas',lead:'Kp de NOAA, Jyotish y el cielo en un solo horario. Los límites coinciden con los intervalos de tres horas de NOAA.',
+  es:{clockShift:'cambio de hora',openSky:'Cielo a las {t}',noDayKp:'NOAA no publica valores Kp de tres horas para esta fecha',peak:'Kp más alto del día',openDay:'Día en bloques de 3 horas →',title:'El día en bloques de 3 horas',lead:'Kp de NOAA, Jyotish y el cielo en un solo horario. Los límites coinciden con los intervalos de tres horas de NOAA.',
    place:'Lugar',kp:'Kp',jyotish:'Jyotish',sky:'Cielo',observed:'observado',estimated:'estimación preliminar',predicted:'pronóstico',
    noKp:'sin datos de NOAA para este intervalo',staleKp:'los datos de NOAA están desactualizados; valores ocultos',loadingKp:'comprobando los datos de NOAA…',failKp:'sin datos verificados de NOAA',
    loading:'Calculando el panchanga…',noPanch:'panchanga no disponible para esta fecha',quiet:'sin eventos',now:'ahora',
@@ -406,7 +406,7 @@
    sunrise:'salida del Sol',sunset:'puesta del Sol',noon:'mediodía solar',dawn:'alba',dusk:'fin del crepúsculo',moonrise:'salida de la Luna',moonset:'puesta de la Luna',
    quarter:['luna nueva','cuarto creciente','luna llena','cuarto menguante'],
    note:'Kp es el índice planetario de tres horas de NOAA, igual para todas las ciudades. Tithi, nakshatra y yoga se calculan al inicio de cada bloque; la flecha marca un cambio dentro del bloque. El alba y el fin del crepúsculo corresponden al Sol 6° bajo el horizonte. Los eventos del cielo se calculan para el lugar elegido. NOAA no publica un valor para cada hora.'},
-  fr:{clockShift:'changement d’heure',openSky:'dans le ciel →',skyAt:'Ouvrir le ciel à {t}',noDayKp:'La NOAA ne publie pas de valeurs Kp sur trois heures pour cette date',peak:'Kp le plus élevé du jour',openDay:'Journée par tranches de 3 h →',title:'La journée par tranches de 3 heures',lead:'Kp de la NOAA, Jyotish et ciel dans un seul horaire. Les limites suivent les intervalles de trois heures de la NOAA.',
+  fr:{clockShift:'changement d’heure',openSky:'Ciel à {t}',noDayKp:'La NOAA ne publie pas de valeurs Kp sur trois heures pour cette date',peak:'Kp le plus élevé du jour',openDay:'Journée par tranches de 3 h →',title:'La journée par tranches de 3 heures',lead:'Kp de la NOAA, Jyotish et ciel dans un seul horaire. Les limites suivent les intervalles de trois heures de la NOAA.',
    place:'Lieu',kp:'Kp',jyotish:'Jyotish',sky:'Ciel',observed:'observé',estimated:'estimation préliminaire',predicted:'prévision',
    noKp:'aucune donnée NOAA pour cet intervalle',staleKp:'les données de la NOAA sont périmées ; valeurs masquées',loadingKp:'vérification des données NOAA…',failKp:'aucune donnée NOAA vérifiée',
    loading:'Calcul du panchanga…',noPanch:'panchanga indisponible pour cette date',quiet:'aucun événement',now:'maintenant',
@@ -541,8 +541,13 @@
  };
  function plainCopy(){return plainWords[root.NRLocale?.language]||plainWords.uk;}
  function fill(text,vars){return Object.keys(vars).reduce((s,k)=>s.split('{'+k+'}').join(String(vars[k])),text);}
- function kpClass(kp){return kp>=5?'storm':kp>=4?'active':kp>=3?'unsettled':'quiet';}
- function stormLevel(row){const g=/^G([1-5])$/.exec(row?.scale||'');return g?Number(g[1]):row&&row.kp>=5?Math.min(5,Math.floor(row.kp)-4):0;}
+ function kpClass(kp){return noaaG(kp)>0?'storm':kp>=4?'active':kp>=3?'unsettled':'quiet';}
+ // NOAA display scale. Keep user alert thresholds and raw Kp untouched.
+ function noaaG(kp){
+  if(!Number.isFinite(kp)||kp<0||kp>9)return null;
+  return kp===9?5:Math.max(0,Math.min(4,Math.round(kp)-4));
+ }
+ function stormLevel(row){const g=/^G([1-5])$/.exec(row?.scale||'');return g?Number(g[1]):(noaaG(row?.kp)??0);}
  function tithiText(n,p,lang){
   if(n===15)return p.full;if(n===30)return p.newMoon;
   return fill(p.tithiDay,{k:((n-1)%15)+1,p:n<=15?p.waxing:p.waning});
@@ -630,9 +635,11 @@
     if(light[index])head.append(node('span','sr-ds-light',' · '+p[light[index]]));
     if(current)head.append(node('span','sr-ds-now',' · '+w.now));
     if(offsetAt(b.from,loc.zone)!==offsetAt(b.to-1,loc.zone))head.append(node('span','sr-ds-shift',' · '+w.clockShift));
-    const skyButton=node('button','sr-ds-sky-open',w.openSky);skyButton.type='button';skyButton.dataset.stripSky='';
-    const at=current?now:b.from;skyButton.dataset.at=new Date(at).toISOString();
-    skyButton.setAttribute('aria-label',w.skyAt.replace('{t}',clock.format(at)));
+    const at=current?now:b.from;
+    const timeLabel=clock.format(at);
+    const skyButton=node('button','sr-ds-sky-open',fill(w.openSky,{t:timeLabel}));
+    skyButton.type='button';skyButton.dataset.stripSky='';
+    skyButton.dataset.at=new Date(at).toISOString();
     skyButton.addEventListener('click',()=>{const live=item.classList.contains('is-now')&&Date.now()>=b.from&&Date.now()<b.to;root.SRSkyTime?.selectMoment?.(live?new Date().toISOString():skyButton.dataset.at);root.fp434Go?.('panch',true);});
     head.append(skyButton);
     const title=node('p','sr-ds-headline',headline);
@@ -735,7 +742,7 @@
   if(edge)host.stripTimer=setTimeout(()=>{if(host.isConnected&&!host.hidden&&host.stripRequest===request){host.dataset.stripAt='0';mountDayStrip(host,ds,true);}},Math.min(edge.to-Date.now()+1000,3*3600000));
   stripPanchanga(ds,loc).then(v=>{panch=v;},()=>{panch={error:true};}).then(()=>{draw(kp,panch,sky);done();});
  }
- const api=Object.freeze({tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
+ const api=Object.freeze({noaaG,tab:()=>words().tab,mount,parse,daySlots,score,hourlyOutlook,archivedDayIntervals,mountHourly,mountDayStrip});
  if(typeof module==='object'&&module.exports)module.exports=api;
  root.NRThreeDayForecast=api;
 })(globalThis);

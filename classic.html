@@ -2062,7 +2062,7 @@ body:has(#nrRoute-forecast.active [data-forecast-three-days]:not([hidden]))
 }
 
 </style>
-<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="612ef56989ffa4f46c2bb9f2c11b20b1115fe19f13182e32cfb733decbd54850">
+<style data-inline-source="wow_reviewed_v1.css" data-css-sha256="239aeaf10d8cdb089064ec3c8df1a881ba7179f2d016a7c1d52cbf7c0ef2795d">
 /* Consolidated presentation layer. Scores and astronomy remain owned by their runtime modules. */
 :root{--sr-ui-small:.8125rem;}
 @font-face{font-family:"SR Lora";src:url(fonts_wow/lora.woff) format("woff");font-weight:400 700;font-display:swap}
@@ -2856,11 +2856,10 @@ html body #nrRoute-panch > .sr-pulse button[data-state=predicted] i{opacity:.55;
 html body #nrRoute-panch > .sr-pulse button[data-state=predicted][data-tone=unsettled] i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 7px),linear-gradient(0deg,#c99a2e,#ffe08a);}
 html body #nrRoute-panch > .sr-pulse button[data-state=predicted][data-tone=storm] i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 7px),linear-gradient(0deg,#c2283f,#ff9aa2);}
 html body #nrRoute-panch > .sr-pulse button[data-state=estimated] i{opacity:.8;}
-html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:has(button[aria-label]) b{font-size:12px;}
+html body #nrRoute-panch > .sr-pulse .sr-pu-bars li > button[aria-label] > b{font-size:12px;}
 html body #nrRoute-panch > .sr-pulse .sr-pu-bars small{opacity:.75;font-size:11px;}
 @keyframes srPuGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-@keyframes srPuNow{0%,100%{box-shadow:0 0 0 rgba(143,240,196,0)}50%{box-shadow:0 0 14px rgba(143,240,196,.7)}}
-html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:nth-child(3) .sr-pu-col i{animation:srPuGrow .9s cubic-bezier(.2,.8,.2,1) both,srPuNow 2.4s ease-in-out 1s infinite;animation-delay:140ms,1s;}
+html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:nth-child(3) .sr-pu-col i{animation:srPuGrow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:140ms;box-shadow:0 0 8px rgba(143,240,196,.45);}
 @media (prefers-reduced-motion:reduce){html body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation:none!important;}}
 html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation:none!important;}
 .sr-ds-you{margin:4px 0 0;}
@@ -2876,13 +2875,13 @@ html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation
 </style>
 <script src="moon_phase_v1.js"></script>
 <script src="expert_start_advice_v1.js?v=1"></script>
-<script src="three_day_forecast_v1.js?v=fp577-natal-strip"></script>
+<script src="three_day_forecast_v1.js?v=audit-noaa-20261215"></script>
 <script src="forecast_day_timeline_v1.js?v=fp573-day-strip"></script>
-<script src="p0_layout_v1.js?v=fp576-glass"></script>
+<script src="p0_layout_v1.js?v=pilot-20261216"></script>
 <script src="score_semantics_v1.js"></script>
 <script src="consumer_authority_v1.js"></script>
 <script src="forecast_journal_v1.js"></script>
-<style data-inline-source="consumer_overview_v1.css" data-css-sha256="1915076abd9b5183aeb69078e1f07de60e34ff30a350d707ddc1b2d674806075">
+<style data-inline-source="consumer_overview_v1.css" data-css-sha256="11655d0535f13a3cb9b39f06b5c3f7eb9fb2bfe59b596792cbc445bfc59f1f43">
 .nr-overview{color-scheme:light dark;--o-bg:light-dark(#f7faf9,#101b20);--o-fg:light-dark(#163c35,#e5f4ef);background:var(--o-bg);color:var(--o-fg);padding:clamp(1rem,3vw,2rem);border-radius:1.25rem;font:1rem/1.6 system-ui;max-width:52rem;margin:0 auto 1rem;overflow-wrap:anywhere}
 .nr-overview *{box-sizing:border-box}.nr-overview header span{font-size:.75rem;letter-spacing:.05em}.nr-overview h2{font-size:1.8rem;line-height:1.2;margin:.5rem 0 1.4rem}.nr-overview h3{font-size:1.2rem}.nr-overview h4{margin:.8rem 0}.nr-overview label{display:block}.nr-overview select{display:block;width:100%;background:var(--o-bg);color:var(--o-fg);border:1px solid currentColor;padding:.6rem;font:inherit;min-height:44px;border-radius:.5rem}.nr-o-state{margin-top:1rem;font-size:.9rem}.nr-o-score{font-size:4rem;font-weight:650;line-height:1.2;margin:.7rem 0}.nr-overview button{min-width:44px;min-height:44px;padding:.5rem;background:var(--o-bg);color:var(--o-fg);border:1px solid currentColor;border-radius:.6rem;font:inherit;cursor:pointer}.nr-overview button[aria-pressed=true]{background:light-dark(#164d41,#b7e7d8);color:light-dark(white,#10251f)}.nr-overview :focus-visible{outline:3px solid light-dark(#1969b0,#7cc5ff);outline-offset:3px}.nr-o-next,.nr-o-days{display:grid;gap:.55rem;grid-template-columns:repeat(3,minmax(44px,1fr));margin:1rem 0}.nr-o-days{grid-template-columns:repeat(auto-fit,minmax(5rem,1fr))}.nr-overview summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}.nr-overview details{border-top:1px solid currentColor;margin-top:.6rem}.nr-o-provenance,.nr-o-boundary{font-size:.875rem}.nr-o-provenance{margin:1.2rem 0}.nr-o-factors p{display:flex;justify-content:space-between;gap:1rem}.nr-o-factors p strong{white-space:nowrap}.nr-legacy-details{margin:1rem 0}.nr-legacy-details>summary{min-height:44px;padding:.7rem}.nr-legacy-details:not([open])>:not(summary){display:none}
 .nr-overview header{position:static;inset:auto;z-index:auto;width:auto;max-width:none;min-height:0;height:auto;margin:0;padding:0;background:transparent;color:inherit;box-shadow:none;border:0;display:block;backdrop-filter:none}.nr-overview p,.nr-overview h2,.nr-overview h3,.nr-overview h4{color:inherit}.nr-overview .nr-o-score{color:inherit}
@@ -2966,9 +2965,9 @@ body.fp434-app .card:not(#heroCard):not(#nowCard){background:var(--nr-panel)!imp
 
 /* Original thematic scenery; decorative only, never a data visualization. */
 body.fp434-app{--nr-scene:url('theme_moon.webp');--nr-glass:light-dark(rgba(255,253,248,.94),rgba(8,19,32,.88));--nr-glass-soft:light-dark(rgba(255,253,248,.86),rgba(8,19,32,.72));--nr-scene-left:light-dark(rgba(255,253,248,.97),rgba(5,13,24,.91));--nr-scene-right:light-dark(rgba(255,253,248,.35),rgba(5,13,24,.12));background-image:linear-gradient(light-dark(rgba(246,243,235,.72),rgba(5,12,22,.38)),light-dark(rgba(246,243,235,.87),rgba(5,12,22,.78))),var(--nr-scene)!important;background-size:cover!important;background-position:center top!important;background-attachment:fixed!important}
-body.fp434-app:has(#nrRoute-panch.active),body.fp434-app:has(#nrRoute-concept.active){--nr-scene:url('theme_panchanga.webp')}
-body.fp434-app:has(#nrRoute-forecast.active),body.fp434-app:has(#nrRoute-categories.active),body.fp434-app:has(#nrRoute-more.active),body.fp434-app:has(#nrRoute-expert.active){--nr-scene:url('theme_forecast.webp')}
-body.fp434-app:has(#nrRoute-plan.active),body.fp434-app:has(#nrRoute-reports.active),body.fp434-app:has(#nrRoute-profile.active),body.fp434-app:has(#nrRoute-match.active){--nr-scene:url('theme_journal.webp')}
+body.fp434-app[data-sr-route="panch"],body.fp434-app[data-sr-route="concept"]{--nr-scene:url('theme_panchanga.webp')}
+body.fp434-app[data-sr-route="forecast"],body.fp434-app[data-sr-route="categories"],body.fp434-app[data-sr-route="more"],body.fp434-app[data-sr-route="expert"]{--nr-scene:url('theme_forecast.webp')}
+body.fp434-app[data-sr-route="plan"],body.fp434-app[data-sr-route="reports"],body.fp434-app[data-sr-route="profile"],body.fp434-app[data-sr-route="match"]{--nr-scene:url('theme_journal.webp')}
 body.fp434-app header,body.fp434-app #mobileNav{background:var(--nr-glass)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body.fp434-app main#mainContent,body.fp434-app #fp434Shell,body.fp434-app .nr-route{background:transparent!important}
 body.fp434-app .nr-overview{background:var(--nr-glass-soft);box-shadow:0 16px 45px #0002}
@@ -3066,16 +3065,16 @@ html body :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-o-verdict 
 </style>
 <script src="calendar_context_v1.js"></script>
 <script src="locale_core_v1.js?v=fp569r-release" defer></script>
-<script src="locale_overview_v1.js?v=fp573-terms" defer></script>
-<script src="consumer_overview_v1.js?v=fp573-terms" defer></script>
+<script src="locale_overview_v1.js?v=audit-noaa-20261215" defer></script>
+<script src="consumer_overview_v1.js?v=audit-noaa-20261215" defer></script>
 <script src="locale_bridge_v1.js?v=fp569r-release" defer></script>
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
-<link rel="preload" as="script" href="./product_shell_v1.js?v=fp573-health-read">
+<link rel="preload" as="script" href="./product_shell_v1.js?v=audit-noaa-20261215">
 <link rel="preload" as="script" href="./onboarding_v1.js">
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
 <link rel="preload" as="script" href="./audit_copy_v1.js">
-<link rel="preload" as="script" href="./core_runtime_v1.js?v=20261213-verified-transits">
+<link rel="preload" as="script" href="./core_runtime_v1.js?v=pilot-20261216">
 <style data-inline-source="nocturne_v1.css" data-css-sha256="ba4c8b803bd55178913cd65c88d44b61c669bb72dfb51f988316b4a2a2e978ab">
 :root{--sr-page:#0c1220;--sr-panel:#131d30;--sr-raised:#19243a;--sr-nav:#111a2b;--sr-hero-start:#1c2b45;--sr-hero-end:#151e32;--sr-accent:#f0cc87;--sr-text:#f3efe6;--sr-muted:#c4cede;--sr-line:#465169;--sr-input:#101a2c;--sr-negative:#ff9fa6;}
 /* Nocturne presentation. Forecast and authority logic remain in their existing modules. */
@@ -4072,7 +4071,7 @@ html body.fp434-app #mobileNav button.active,html body.fp434-app #mobileNav butt
         <div class="flex" style="margin-bottom:8px;align-items:flex-start">
           <div>
             <h2 style="margin:0;font-size:16px">Джйотіш · календар дня</h2>
-            <div class="small muted" style="margin-top:2px" id="panchRefLabel">Референс на схід сонця <span class="hint" tabindex="0" style="cursor:help;color:var(--dim);font-size:10px;margin-left:4px;border-bottom:1px dotted var(--faint)">ⓘ час відліку<span class="hint-pop" style="white-space:pre;font-size:11px;text-align:left">Тіхі/Вара/Накшатра/Йога/Карана розраховані на реальний астрономічний схід сонця для поточного дня (ведична конвенція), НЕ на 12:00 UTC — попередній текст тут був неточним (fp236).
+            <div class="small muted" style="margin-top:2px" id="panchRefLabel">Розрахунок на час сходу Сонця <span class="hint" tabindex="0" style="cursor:help;color:var(--dim);font-size:10px;margin-left:4px;border-bottom:1px dotted var(--faint)">ⓘ час відліку<span class="hint-pop" style="white-space:pre;font-size:11px;text-align:left">Тітхі, вару, накшатру, йогу й карану розраховано на момент сходу Сонця за ведичною традицією.
 Зовнішні календарі можуть показувати іншу тіхі, якщо рахують "на момент запиту" або "опівночі" (західна конвенція) — це методологічна різниця, не обов'язково помилка.
 Для поточної хори дивись блок «Планетарний ритм» у картці особистого прогнозу.</span></span></div>
           </div>
@@ -5092,9 +5091,25 @@ function initWowParticles(){
   if(!c||!host) return;const ctx=c.getContext('2d');let parts=[];
   function resize(){const r=host.getBoundingClientRect();c.width=Math.max(200,Math.floor(r.width));c.height=Math.max(160,Math.floor(r.height));
   parts=Array.from({length:30},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+.4,v:Math.random()*.15+.04,a:Math.random()*Math.PI*2}))}
-  let _wowPVisible=false;if(window.IntersectionObserver){new IntersectionObserver(e=>{_wowPVisible=e[0].isIntersecting},{threshold:0}).observe(host)}
-  function draw(){if(!_wowPVisible || document.hidden){requestAnimationFrame(draw);return}ctx.clearRect(0,0,c.width,c.height);const kp=window._lastKpForWow||2;const spd=0.5+kp*0.2;for(const p of parts){p.x+=Math.cos(p.a)*p.v*spd;p.y+=Math.sin(p.a)*p.v*spd;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;const br=kp>=5?'rgba(255,130,130,.3)':'rgba(255,255,255,.2)';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=br;ctx.fill()}requestAnimationFrame(draw)}
-  resize();draw();window.addEventListener('resize',resize);
+  let _wowPVisible=false;if(window.IntersectionObserver){new IntersectionObserver(e=>{_wowPVisible=e.at(-1).isIntersecting;syncParticles()},{threshold:0}).observe(host)}
+  // Keep decorative particles still while the shared sky clock is animating.
+  let timePlaying=window.SRSkyTime?.snapshot?.().mode==='playing', pending=0;
+  function syncParticles(){
+    if(timePlaying||!_wowPVisible||document.hidden){
+      if(pending)cancelAnimationFrame(pending);
+      pending=0;
+    }else if(!pending)pending=requestAnimationFrame(draw);
+  }
+  document.addEventListener('visibilitychange',syncParticles);
+  window.addEventListener('sr:sky-time',e=>{
+    const playing=e.detail?.mode==='playing';
+    if(playing!==timePlaying){timePlaying=playing;syncParticles();}
+  });
+  function draw(){
+    pending=0;
+    if(timePlaying||!_wowPVisible||document.hidden)return;
+    ctx.clearRect(0,0,c.width,c.height);const kp=window._lastKpForWow||2;const spd=0.5+kp*0.2;for(const p of parts){p.x+=Math.cos(p.a)*p.v*spd;p.y+=Math.sin(p.a)*p.v*spd;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;const br=kp>=5?'rgba(255,130,130,.3)':'rgba(255,255,255,.2)';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=br;ctx.fill()}pending=requestAnimationFrame(draw)}
+  resize();syncParticles();window.addEventListener('resize',resize);
 }
 
 // ===== v73 PRODUCT LAYER =====
@@ -5135,12 +5150,26 @@ function initHeroField(){
   // v74: IntersectionObserver to pause when offscreen
   // v88.7+ (perf audit): also pause when tab hidden (battery saving on mobile)
   if(window.IntersectionObserver){
-    new IntersectionObserver(entries=>{_heroFieldVisible=entries[0].isIntersecting},{threshold:0.1}).observe(host);
+    new IntersectionObserver(entries=>{_heroFieldVisible=entries.at(-1).isIntersecting;syncParticles()},{threshold:0.1}).observe(host);
   }
   function resize(){const r=host.getBoundingClientRect();c.width=Math.max(300,Math.floor(r.width));c.height=Math.max(100,Math.floor(r.height));
   parts=Array.from({length:22},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.6+.4,vx:Math.random()*.2+.05,vy:(Math.random()-.5)*.06}))}
+  // Keep decorative particles still while the shared sky clock is animating.
+  let timePlaying=window.SRSkyTime?.snapshot?.().mode==='playing', pending=0;
+  function syncParticles(){
+    if(timePlaying||!_heroFieldVisible||document.hidden){
+      if(pending)cancelAnimationFrame(pending);
+      pending=0;
+    }else if(!pending)pending=requestAnimationFrame(draw);
+  }
+  document.addEventListener('visibilitychange',syncParticles);
+  window.addEventListener('sr:sky-time',e=>{
+    const playing=e.detail?.mode==='playing';
+    if(playing!==timePlaying){timePlaying=playing;syncParticles();}
+  });
   function draw(){
-    if(!_heroFieldVisible || document.hidden){requestAnimationFrame(draw);return}
+    pending=0;
+    if(timePlaying||!_heroFieldVisible||document.hidden)return;
     const g=window._heroGprev||0;const kp=window._lastKpForWow||2;
     const col=wowColorByG(g);const spd=g<=-2.5?2.2:g<=-0.5?1.4:1;
     ctx.clearRect(0,0,c.width,c.height);
@@ -5155,9 +5184,9 @@ function initHeroField(){
     const t=performance.now()/1000;const amp=g<=-2.5?12:g<=-0.5?7:4;
     ctx.beginPath();for(let x=0;x<=c.width;x+=6){const y=c.height*.72+Math.sin(x*.013+t*1.5)*amp;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
     ctx.strokeStyle=col+'44';ctx.lineWidth=1.5;ctx.stroke();
-    requestAnimationFrame(draw)
+    pending=requestAnimationFrame(draw)
   }
-  resize();draw();window.addEventListener('resize',resize);
+  resize();syncParticles();window.addEventListener('resize',resize);
 }
 
 
@@ -7495,7 +7524,7 @@ window.getEffectiveGForDate = getEffectiveGForDate;
 // ═══════════════════════════════════════════════════════════════════════════
 </script>
 <script src="./push_client_v1.js"></script>
-<script src="./core_runtime_v1.js?v=20261213-verified-transits"></script>
+<script src="./core_runtime_v1.js?v=pilot-20261216"></script>
 
 <!-- PWA disabled v59fix -->
 
@@ -7674,7 +7703,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="./plan_calendar_v1.js"></script>
 <script src="./native_reminder_v1.js"></script>
 <script defer src="./native_reminder_ui_v1.js"></script>
-<script id="fp435FullRedesignRouter" src="./product_shell_v1.js?v=fp573-health-read"></script>
+<script id="fp435FullRedesignRouter" src="./product_shell_v1.js?v=audit-noaa-20261215"></script>
 
 <!-- ═══ ONBOARDING v65 ═══════════════════════════════════ -->
 <div id="onboardOverlay" style="display:none;position:fixed;inset:0;z-index:20000;
@@ -7862,7 +7891,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="festival_evidence_v1.js" defer></script>
 <script src="festival_astronomy_adapter_v1.js" defer></script>
 <script src="festival_decision_view_v1.js" defer></script>
-<style data-inline-source="dayline_view_v1.css" data-css-sha256="b4d87b4a86100f419244b0d74fd6751352e9e0de1ba64523f9212bc78c3f345f">
+<style data-inline-source="dayline_view_v1.css" data-css-sha256="e372060c87951cbc4940f5cb8ca82901230dc3e85c8ba1d5adf0321f21854e7a">
 /* DayLine uses the same Nocturne tokens as the native shell. */
 .sr-dayline,.sr-dl-dialog{--dl-bg:#131d30;--dl-surface:#19243a;--dl-text:#f3efe6;--dl-muted:#c4cede;--dl-line:#65728a;--dl-accent:#f0cc87;--dl-day:#536784;--dl-night:#0c1220;color:var(--dl-text);background:var(--dl-bg);border:1px solid var(--dl-line);border-radius:18px;padding:20px;font:15px/1.6 system-ui,sans-serif;overflow-wrap:anywhere;color-scheme:dark}
 .nr-overview .sr-dayline :is(h2,h3,p,li,label,summary,small){color:var(--dl-text)!important}.nr-overview .sr-dayline h2{font:28px/1.2 Georgia,serif!important;margin:0!important;display:block!important}.sr-dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.sr-dayline [data-place]{margin:3px 0 16px!important}.sr-dayline .sr-dl-muted,.sr-dl-dialog .sr-dl-muted{color:var(--dl-muted)!important;font-size:12px!important}
@@ -7898,8 +7927,13 @@ html.wow body #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline [data-t
 .sr-time-sun{--sky-light:0;--sky-twilight:0;--sun-x:50%;margin:0 0 16px;border:1px solid #526585;border-radius:20px;color:#f4f0ff;background:#111a30;overflow:hidden;min-width:0}
 .sr-time-stage{padding:12px 14px 6px;background:
  radial-gradient(ellipse at var(--sun-x) 54%,rgb(255 170 69 / calc(.63 * var(--sky-twilight))) 0%,transparent 57%),
- linear-gradient(180deg,rgb(19 69 135 / calc(.2 + .62 * var(--sky-light))),rgb(214 130 51 / calc(.46 * var(--sky-light))) 66%,#0b132a 100%),
- url('sky_panorama_v1.webp') center 46%/cover}
+ linear-gradient(180deg,rgb(8 18 36 / calc(.63 - .28 * var(--sky-light))),rgb(87 78 76 / calc(.10 + .16 * var(--sky-light))) 65%,#091424 100%),
+ url('SkyRhythm horizon.webp') center 62%/cover}
+@media(prefers-reduced-motion:no-preference){html.sr-sky-motion:not(.nr-design-motion-off) .sr-time-sun[data-clock-mode=playing] [data-time-sun]:not([data-motion-path]){transition:transform 72ms linear}}
+html body #nrRoute-panch > .sr-orrery{background:radial-gradient(ellipse at 50% 42%,#18364a,#091626 75%);border:1px solid #465e73}
+html body #nrRoute-panch > .sr-orrery canvas{background:transparent}
+html body #nrRoute-panch > .sr-orrery .sr-or-list{padding:12px;border-top:1px solid #53697f}
+html body[data-sr-route="panch"]::before,html body[data-sr-route="today"]::before{animation:none!important}
 .sr-time-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sr-time-title h2{font:600 20px/1.2 'Literata',Georgia,serif;margin:0;color:inherit}
 .sr-time-title small{font-size:12px}
@@ -7974,13 +8008,15 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 .sr-dayline [data-moment]:focus-visible{outline:2px solid var(--dl-accent,#f2c46b);outline-offset:4px;border-radius:4px}
 @media(forced-colors:active){.sr-dl-preview-cursor{border-color:Highlight}}
 
-/* Daylight and twilight follow the calculated solar altitude. */
-.sr-time-stage{
- background:
- radial-gradient(ellipse at var(--sun-x) 52%,rgb(255 153 66 / calc(.8 * var(--sky-twilight))) 0%,transparent 65%),
- linear-gradient(180deg,rgb(16 40 89 / calc(.12 + .66 * var(--sky-light))),rgb(238 150 74 / calc(.56 * var(--sky-light))) 62%,#0b132a 100%),
- url('sky_panorama_v1.webp') center 46%/cover;
-}
+/* Keep the landscape raster fixed while the two light layers move. */
+.sr-time-stage{position:relative;isolation:isolate;overflow:hidden;
+ background:linear-gradient(180deg,#08122459,#574e4c42 65%,#091424),url('SkyRhythm horizon.webp') center 82%/cover}
+.sr-time-lighting{position:absolute;inset:0;overflow:clip;pointer-events:none;z-index:-1}
+.sr-time-shade,.sr-time-glow{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.sr-time-shade{background:linear-gradient(180deg,#060e27a8,#091534e6 73%,#071021a8)}
+.sr-time-glow{inset-inline:-50%;background:radial-gradient(ellipse 35.355% 73.54% at 50% 52%,#ff9942cc,transparent 65%);opacity:0}
+.sr-time-sun[data-clock-mode=playing] .sr-time-glow{will-change:transform,opacity}
+.sr-time-sun[data-clock-mode=playing] .sr-time-shade{will-change:opacity}
 .sr-time-stage [data-time-alt]{font-variant-numeric:tabular-nums}
 
 @media(max-width:600px){
@@ -8299,25 +8335,25 @@ html:is([data-nr-theme=dark],[data-sr-glass]) body.fp434-app #nrRoute-panch > .s
 
 </style>
 <script type="module" src="meeus_core_v1.js"></script>
-<script src="dayline_i18n_v1.js"></script>
+<script src="dayline_i18n_v1.js?v=language-20261215"></script>
 <script src="lunar_core_v1.js?v=fp572-lunar-display"></script>
 <script src="dayline_adapter_v1.js?v=fp572-lunar"></script>
 <script src="dayline_async_v1.js?v=fp573-offline"></script>
 <script src="transition_runtime_v1.js"></script>
 <script src="transition_client_v1.js"></script>
-<script src="dayline_view_v1.js?v=fp573-names"></script>
+<script src="dayline_view_v1.js?v=focus-20261217"></script>
 <script src="personal_dayline_model.js?v=fp572-natal" defer></script>
 <script src="saturnperiods.js?v=20261213-verified-transits" defer></script>
-<script src="natal_sky_v1.js?v=20261213-verified-transits" defer></script>
-<script src="day_verdict_v1.js?v=play-return-20261213" defer></script>
+<script src="natal_sky_v1.js?v=language-20261215" defer></script>
+<script src="day_verdict_v1.js?v=audit-noaa-20261215" defer></script>
 <script src="space_scene_gl_v1.js?v=fp569r-noaa-locales" defer></script>
-<script src="space_scene_v1.js?v=fp573-compact" defer></script>
+<script src="space_scene_v1.js?v=rank-20261215" defer></script>
 <script src="shared_day_v1.js?v=sd1" defer></script>
 <script src="preview-v4/sky_scene_v1.js?v=fp572-sky" defer></script>
-<script src="day_context_v1.js?v=mobile-clarity1" defer></script>
+<script src="day_context_v1.js?v=dayguard-20261217" defer></script>
 <script src="moon_month_v1.js?v=fp569h-p8" defer></script>
-<script src="kp_threshold_v1.js?v=fp569f-global" defer></script>
-<script src="sky_time_v1.js?v=fp577-map" defer></script>
-<script src="sky_live_loader_v1.js?v=fp569r-cosmos" defer></script>
+<script src="kp_threshold_v1.js?v=audit-noaa-20261215" defer></script>
+<script src="sky_time_v1.js?v=solar-buffer-20261218" defer></script>
+<script src="sky_live_loader_v1.js?v=solar-buffer-20261218" defer></script>
 </body>
 </html>

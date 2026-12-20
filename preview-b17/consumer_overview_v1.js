@@ -87,7 +87,7 @@ function renderWeatherBrief(root,status,full){
 }
 
 
-function kpLine(own,tr){const kp=own?.kp_input?.kp;if(!Number.isFinite(kp))return '';const g=kp>=9?5:kp>=8?4:kp>=7?3:kp>=6?2:kp>=5?1:0;const src=own.kp_source==='NOAA_27day_outlook'?tr(' · NOAA outlook від ')+String(own.kp_input.issued_at||'').slice(0,10):tr(' · NOAA 3-годинний прогноз');return '<small data-kp-line>'+esc(tr('Kp макс. ')+String(Number(kp.toFixed(2)))+' (G'+g+')'+src)+'</small>';}
+function kpLine(own,tr){const kp=own?.kp_input?.kp;if(!Number.isFinite(kp))return '';const g=globalThis.NRThreeDayForecast.noaaG(kp);const src=own.kp_source==='NOAA_27day_outlook'?tr(' · NOAA outlook від ')+String(own.kp_input.issued_at||'').slice(0,10):tr(' · NOAA 3-годинний прогноз');return '<small data-kp-line>'+esc(tr('Kp макс. ')+String(Number(kp.toFixed(2)))+' (G'+g+')'+src)+'</small>';}
 
 function evidenceCopy(){return ({
  uk:['Розрахунок за формулою','Експертна оцінка','збігаються','Оцінку встановлено експертним джерелом · складові — у деталях','Розрахунок за формулою джерела','Актуальна оцінка недоступна','Сума внесків (до перетворення)','оцінка формули','недоступна','Сума внесків збігається із сумою, збереженою в джерелі. Це перевірка арифметики; вона не підтверджує повноту переліку.','Сума внесків не збігається із сумою джерела або сума джерела відсутня; потрібна перевірка.','Складові відсутні або містять нечислові значення.','Усі надані внески'],
@@ -133,8 +133,11 @@ function settings(){
  if(document.getElementById('nrThemeChoice'))return;
  const host=document.getElementById('nrRoute-profile');if(!host)return;
  const box=document.createElement('section');box.className='nr-overview nr-o-settings';
- box.innerHTML='<h1 tabindex="-1">Налаштування</h1><label for="nrThemeChoice">Оформлення</label><select id="nrThemeChoice"><option value="auto">Як у системі</option><option value="light">Світле</option><option value="dark">Темне</option></select><p role="status" id="nrThemeStatus"></p><p>Мова інтерфейсу: українська.<br>Дати моделі та час планів: Europe/Kyiv. Часовий пояс пристрою: <span id="nrDeviceZone"></span>. Місцева доба може відрізнятися.</p><h2>Ваші дані</h2><p>Записи залишаються на цьому пристрої. Збережіть копію перед очищенням.</p><div class="nr-o-actions"><button type="button" data-export>Експортувати дані</button><button type="button" data-clear>Очистити мої дані</button></div>';
- host.prepend(box);box.querySelector('#nrDeviceZone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ box.innerHTML='<h1 tabindex="-1">Налаштування</h1><label for="nrThemeChoice">Оформлення</label><select id="nrThemeChoice"><option value="auto">Як у системі</option><option value="light">Світле</option><option value="dark">Темне</option></select><p role="status" id="nrThemeStatus"></p><p>Мова інтерфейсу: українська.<br>Дати моделі та час планів: Europe/Kyiv. Часовий пояс пристрою: <span id="nrDeviceZone"></span>.<span data-zone-warning> Місцева доба може відрізнятися.</span></p><h2>Ваші дані</h2><p>Записи залишаються на цьому пристрої. Збережіть копію перед очищенням.</p><div class="nr-o-actions"><button type="button" data-export>Експортувати дані</button><button type="button" data-clear>Очистити мої дані</button></div>';
+ host.prepend(box);const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const kyiv=zone==='Europe/Kyiv'||zone==='Europe/Kiev';
+ box.querySelector('#nrDeviceZone').textContent=kyiv?'Europe/Kyiv':zone;
+ if(kyiv)box.querySelector('[data-zone-warning]').remove();
  box.querySelector('[data-export]').onclick=()=>window.fp450ExportLocalData?.();
  box.querySelector('[data-clear]').onclick=()=>window.fp450ClearLocalData?.();
  let saved='dark';try{saved=localStorage.getItem('gindex_theme')||'dark'}catch(e){window.NRDiagnostics?.record('ui.theme_read','recoverable')}
@@ -170,7 +173,7 @@ function routeTools(root,route){
  if(route==='today')return;
  const panel=document.createElement('section');panel.className='nr-o-route-tools';
  if(route==='forecast')panel.innerHTML='<p>Порівняйте оцінки та джерело фізичного прогнозу. Далекий орієнтир має інший горизонт, ніж короткий прогноз.</p><div class="nr-o-horizon-list" aria-label="Оцінки та горизонт прогнозу"></div>';
- else panel.innerHTML='<p>Знайдіть дати з потрібними позначками традиційного календаря. Це пошук тем, а не рейтинг найкращих днів.</p><div class="nr-o-topic-filters" role="group" aria-label="Тема календаря">'+[['all','Усі теми'],...TOPICS].map(t=>'<button type="button" data-topic="'+t[0]+'" aria-pressed="'+(t[0]===topicFilter)+'">'+t[1]+'</button>').join('')+'</div><p class="nr-o-topic-status" role="status"></p><div class="nr-o-topic-days" aria-label="Дати за темою"></div>';
+ else panel.innerHTML='<p>Виберіть тему й перегляньте позначені дати в традиційному календарі.</p><div class="nr-o-topic-filters" role="group" aria-label="Тема календаря">'+[['all','Усі теми'],...TOPICS].map(t=>'<button type="button" data-topic="'+t[0]+'" aria-pressed="'+(t[0]===topicFilter)+'">'+t[1]+'</button>').join('')+'</div><p class="nr-o-topic-status" role="status"></p><div class="nr-o-topic-days" aria-label="Дати за темою"></div>';
  root.querySelector('.nr-o-hero').after(panel);
  panel.addEventListener('click',e=>{const b=e.target.closest('[data-topic]');if(!b)return;topicFilter=b.dataset.topic;const first=dayRange().find(d=>topicMatches(d,topicFilter));if(first&&!topicMatches(selected[route],topicFilter))selected[route]=first;render(root);});
 }
@@ -394,7 +397,42 @@ function snapshot(ds){
   factors:(own.factors||[]).map(f=>pick(f,['factor','value'])),
   scope:'Saved calculation inputs; not verified predictive accuracy. No personal notes or plans.'};
 }
-function update(next){if(next){rows=next;rememberForecast();}if(!mount())return;document.querySelectorAll('[data-overview]').forEach(render);window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
+// Keep the day overview (also read by Sky) and the authoritative rows current.
+// Calendar and Forecast only need their own view when visible or playback stops.
+const pendingViews=new Set();
+let clockPlaying=false;
+function refreshPendingViews(){
+ let rendered=false;
+ for(const root of pendingViews){
+  if(!root.isConnected){pendingViews.delete(root);continue;}
+  if(clockPlaying&&!root.closest('.nr-route.active'))continue;
+  pendingViews.delete(root);render(root);rendered=true;
+ }
+ if(rendered)document.dispatchEvent(new Event('nr:overview-rendered'));
+}
+window.addEventListener('sr:sky-time',event=>{
+ const playing=event.detail?.mode==='playing';
+ if(playing===clockPlaying)return;
+ clockPlaying=playing;
+ if(!playing)refreshPendingViews();
+});
+window.addEventListener('hashchange',refreshPendingViews);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)clockPlaying=false;
+});
+function update(next){
+ if(next){rows=next;rememberForecast();}
+ if(!mount())return;
+ for(const root of document.querySelectorAll('[data-overview]')){
+  // fp434Go sets the URL before updating the route classes.
+  if(clockPlaying&&root.dataset.overview!=='today'&&location.hash!=='#'+root.dataset.overview&&!root.closest('.nr-route.active')){
+   pendingViews.add(root);continue;
+  }
+  pendingViews.delete(root);render(root);
+ }
+ window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();
+ document.dispatchEvent(new Event('nr:overview-rendered'));
+}
 window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName};
 window.addEventListener('nr:locale',()=>update());
 window.addEventListener('nr:outcome',()=>update());

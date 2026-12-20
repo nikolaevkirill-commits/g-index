@@ -97,7 +97,7 @@ async function check(browser, origin, entry, scenario) {
         assert.equal(observed.authority.kp, 3);
         assert.equal(observed.authority.provisional, true);
         assert.equal(observed.kind, 'provisional');
-        assert.match(observed.text, /Попередня оцінка Kp NOAA/);
+        assert.match(observed.text, /Попередня оцінка Kp від NOAA/);
       } else {
         assert.equal(minuteRequests, 2);
         assert.equal(observed.authority.usable, false);

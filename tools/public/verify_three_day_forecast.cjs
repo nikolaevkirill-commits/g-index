@@ -296,6 +296,12 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
      });
      await p.waitForFunction(sel=>document.querySelector(sel)?.dataset.stripState==='ready',route+'[data-day-three]');
      assert.equal(await timeline.locator('li[data-slot]').count(),9);
+     const skyLinks=await timeline.locator('[data-strip-sky]').evaluateAll(buttons=>{
+      const clock=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+      return buttons.map(button=>({text:button.textContent,expected:'Небо о '+clock.format(new Date(button.dataset.at))}));
+     });
+     assert.equal(skyLinks.length,9);
+     assert(skyLinks.every(({text,expected})=>text===expected),'each Sky button names the time it opens');
      assert.equal(await timeline.locator('li[data-slot] > :is(.sr-ds-kp,.sr-ds-jyotish,.sr-ds-sky)').count(),27);
      assert.match(await timeline.locator('.sr-ds-place').textContent(),/Київ · типове місце · Europe\/Kyiv$/);
      assert.match(await timeline.textContent(),/тітхі/i);

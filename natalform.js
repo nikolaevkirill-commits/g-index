@@ -51,10 +51,10 @@
   byId('city').add(new Option(w('customLabel'),'custom'));
   const degrees=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2});
   const output=byId('result');
-  function drawChart(instant,place) {
+  function drawChart(instant,place,offset) {
     const points=SkyRhythmBirthChart.chart(instant,place);
     const asc=points.find(p=>p.body==='Asc');
-    output.append(tag('h2',new Date(instant).toISOString().slice(0,16).replace('T',' ')+' UTC'),tag('p',w('convention')));
+    output.append(tag('h2',new Date(instant).toISOString().slice(0,16).replace('T',' ')+' UTC'+offset));
     if(asc){
       const houses=tag('ol','');
       for(let h=1;h<=12;h++){
@@ -65,7 +65,7 @@
       }
       output.append(houses);
     } else output.append(tag('p',w('noHouses')));
-    output.append(tag('h2',w('positions')));
+    output.append(tag('h3',w('positions')));
     const list=tag('dl','');
     for(const point of points){
       const row=tag('div','');row.className='row';
@@ -75,6 +75,35 @@
     }
     output.append(list);
   }
+  let savedZone='', previous, edited=false;
+  const intro=byId('intro');
+  const profileKey=()=> 'personalData_'+(/^#profile-([12])$/.exec(location.hash)?.[1]||'0');
+  function restore(){
+    let raw=null;
+    try{raw=localStorage.getItem(profileKey());}catch{}
+    const signature=profileKey()+':'+raw;
+    if(signature===previous)return;
+    previous=signature;
+    if(edited)return;
+    byId('birth').reset();clearResult();savedZone='';
+    byId('custom').hidden=byId('custom').disabled=true;
+    byId('city').options[0].text=w('unknown');
+    intro.textContent=w('intro');
+    let d;
+    try{d=JSON.parse(raw);}catch{return;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d?.date||''))return;
+    byId('date').value=d.date;
+    if(!byId('date').value||!byId('date').validity.valid){byId('date').value='';return;}
+    byId('time').value=typeof d.time==='string'?d.time:'';
+    const zone=typeof d.tz==='string'?d.tz.trim():'';
+    if(zone&&zone!=='manual'){
+      try{new Intl.DateTimeFormat('en',{timeZone:zone});savedZone=zone;}catch{}
+    }
+    if(savedZone)byId('city').options[0].text=w('unknown')+' · '+savedZone;
+    intro.textContent=['Дані зі збереженого профілю на цьому пристрої.','Saved profile on this device.','Perfil guardado en este dispositivo.','Profil enregistré sur cet appareil.'][index];
+    byId('birth').requestSubmit();
+  }
+  byId('birth').addEventListener('input',()=>{edited=true;});
   function clearResult(){output.replaceChildren();byId('status').textContent='';}
   byId('birth').addEventListener('input',clearResult);
   byId('city').addEventListener('change',()=>{byId('custom').hidden=byId('city').value!=='custom';byId('custom').disabled=byId('custom').hidden;clearResult();});
@@ -82,7 +111,7 @@
   byId('birth').addEventListener('submit',event=>{
     event.preventDefault();clearResult();
     const date=byId('date').value,time=byId('time').value,city=byId('city').value;
-    const custom=city==='custom',zone=custom?byId('zone').value.trim():cities[city]?.zone;
+    const custom=city==='custom',zone=custom?byId('zone').value.trim():(city?cities[city]?.zone:savedZone||undefined);
     let place=cities[city]||null;
     try{
       if(zone)new Intl.DateTimeFormat('en',{timeZone:zone});
@@ -93,12 +122,22 @@
       if(!time||!zone){
         const s=SkyRhythmBirthChart.possibleMoonSigns(date,zone);
         output.append(tag('h2',w('moon')),tag('p',s.map(i=>signs[i]).join(' · ')),tag('p',w('needs')));
-        const heading=output.querySelector('h2');heading.tabIndex=-1;heading.focus();return;
+        const heading=output.querySelector('h2');heading.tabIndex=-1;if(edited)heading.focus();return;
       }
       const instants=PersonalDayline.wallInstants(date,time,zone);
       if(!instants.length){byId('status').textContent=w('missingTime');return;}
-      byId('status').textContent=instants.length>1?w('repeat'):w('positions');
-      for(const instant of instants)drawChart(instant,place);
+      byId('status').textContent=instants.length>1?w('repeat'):'';
+      output.append(tag('p',w('convention')));
+      for(const instant of instants){
+        const delta=Math.round((Date.parse(date+'T'+time+'Z')-Number(instant))/60000);
+        const n=Math.abs(delta);
+        const label=' · '+time+' (UTC'+(delta<0?'−':'+')+String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+')';
+        drawChart(instant,place,label);
+      }
     }catch{clearResult();byId('status').textContent=w('invalid');}
   });
+  window.addEventListener('pageshow',restore);
+  window.addEventListener('storage',restore);
+  window.addEventListener('hashchange',()=>{edited=false;restore();});
+  restore();
 })();

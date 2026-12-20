@@ -6,7 +6,7 @@ const I=['uk','en','es','fr'],L=()=>{const l=window.NRLocale?.language||'uk';ret
 const KEY='sr_kp_threshold_v1',SEEN='sr_kp_threshold_seen_v1',LEVELS=[4,5,6,7,8];
 const T={
  title:['Мій поріг Kp','My Kp threshold','Mi umbral de Kp','Mon seuil Kp'],
- desc:['Покажемо попередження вгорі «Сьогодні», коли Kp NOAA за спостереженням або 3-денним прогнозом досягне вашого порогу. 27-денний орієнтир не враховується. Без push; налаштування лише на цьому пристрої. На бал не впливає.','We show a warning at the top of Today when NOAA Kp (observed or 3-day forecast) reaches your threshold. The 27-day outlook is not used. No push; the setting stays on this device. Does not affect the score.','Mostraremos un aviso arriba en Hoy cuando el Kp de NOAA (observado o previsto a 3 días) alcance tu umbral. No se usa la perspectiva de 27 días. Sin push; el ajuste queda en este dispositivo. No afecta la puntuación.','Un avertissement s’affiche en haut d’Aujourd’hui lorsque le Kp NOAA (observé ou prévu à 3 jours) atteint votre seuil. La tendance à 27 jours n’est pas utilisée. Sans push ; réglage local. Sans effet sur le score.'],
+ desc:['Покажемо попередження вгорі «Сьогодні», коли Kp NOAA за спостереженням або 3-денним прогнозом досягне вашого порогу. 27-денний орієнтир не враховується. Попередження видно лише в застосунку на цьому пристрої. На бал не впливає.','We show a warning at the top of Today when NOAA Kp (observed or 3-day forecast) reaches your threshold. The 27-day outlook is not used. No push; the setting stays on this device. Does not affect the score.','Mostraremos un aviso arriba en Hoy cuando el Kp de NOAA (observado o previsto a 3 días) alcance tu umbral. No se usa la perspectiva de 27 días. Sin push; el ajuste queda en este dispositivo. No afecta la puntuación.','Un avertissement s’affiche en haut d’Aujourd’hui lorsque le Kp NOAA (observé ou prévu à 3 jours) atteint votre seuil. La tendance à 27 jours n’est pas utilisée. Sans push ; réglage local. Sans effet sur le score.'],
  off:['Вимкнено','Off','Desactivado','Désactivé'],
  g:['буря G','storm G','tormenta G','tempête G'],
  hit:['Ваш поріг Kp','Your Kp threshold','Tu umbral de Kp','Votre seuil Kp'],
@@ -76,7 +76,7 @@ function slotText(start){
  const fmt=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{timeZone:zone,dateStyle:'short',timeStyle:'short'});
  return fmt.formatRange(start,start+slot)+' · '+zone;
 }
-function gLevel(kp){return kp>=5?Math.min(5,Math.floor(kp)-4):0}
+function gLevel(kp){return globalThis.NRThreeDayForecast.noaaG(kp)}
 function bannerHtml(pref,hit){const g=gLevel(hit.kp);
  const what=hit.kind==='obs'?t('obs'):t('fc')+' '+slotText(hit.start);
  return `<div class="sr-kpt-alert" role="alert" data-kp-threshold-alert data-kp-hit="${hit.kp}" data-kp-kind="${hit.kind}" data-kp-slot="${new Date(hit.start).toISOString()}"><p><b>${esc(t('hit'))} ${pref.kp}:</b> Kp ${esc(nf(hit.kp))}${g?` (${esc(t('g'))}${g})`:''} — ${esc(what.replace(/\.$/,''))}.</p><button type="button" data-kp-threshold-dismiss>${esc(t('dismiss'))}</button></div>`}

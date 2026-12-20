@@ -49,7 +49,17 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(await p.evaluate(()=>Boolean(window.NRMoonGL)),false);
    const input=(host,value)=>host.locator('.sr-time-controls input').evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}));},value);
    await input(today,475);
-   const reference=await sun.evaluate(el=>({at:el.dataset.at,alt:+el.dataset.alt,transform:el.style.transform}));
+   const reference=await sun.evaluate(el=>{
+    const orbit=el.closest('.sr-orbit-box').querySelector('svg');
+    const state=SRSkyTime.snapshot(),alt=+el.dataset.alt;
+    const expected=new DOMPoint(18+354*(state.at-state.start)/(state.end-state.start),51-.48*alt).matrixTransform(orbit.getScreenCTM());
+    const actual=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());
+    return {at:el.dataset.at,alt,transform:el.ownerSVGElement.style.transform,error:Math.hypot(actual.x-expected.x,actual.y-expected.y)};
+   });
+   assert(reference.transform && reference.error<.5,'Solar marker stays on the static orbit');
+   const clock=host=>!!host.querySelector('.sr-time-controls time') && Array.from(host.querySelectorAll('.sr-time-controls time')).every(el=>
+    el.firstChild?.nodeType===Node.TEXT_NODE && el.innerText===SRSkyTime.timeText(SRSkyTime.snapshot().at,SRSkyTime.snapshot().zone));
+   assert(await today.evaluate(clock),'Current time is readable text');
    assert(reference.alt>0);
    assert.equal(await summary.getAttribute('data-state'),'above');
    assert.match(await summary.innerText(),/Сонце над горизонтом.*Київ/);
@@ -74,10 +84,22 @@ const server=http.createServer(async(req,res)=>{
    const canvas=sky.locator('canvas.nr-sl-moon-gl');
    await canvas.waitFor();
    await canvas.evaluate(el=>window.__clockCanvas=el);
+   assert(await sky.evaluate(el=>{
+    const axis=el.querySelector('.nr-sl-sun-height'),symbol=el.querySelector('[data-sun-symbol]');
+    const alt=NRSkyLive.snapshot().hz.Sun.altitude;
+    const expected=new DOMPoint(45,48-alt*.39).matrixTransform(axis.getScreenCTM());
+    const center=new DOMPoint(45,0).matrixTransform(symbol.getScreenCTM());
+    return axis.getBoundingClientRect().width>0&&Math.hypot(center.x-expected.x,center.y-expected.y)<.5;
+   }),'Sun marker is at the computed altitude');
    const stamp=()=>sky.evaluate(el=>{
     const s=NRSkyLive.snapshot(), c=el.querySelector('canvas'), g=[...el.querySelectorAll('.nr-sl-body')];
     const sun=el.querySelector('.nr-sl-suncard'),map=el.querySelector('.nr-sl-sky'),guide=el.querySelector('.nr-sl-summary');
-    return {at:s.time.toISOString(),phase:s.phaseAngle,limb:s.limb,canvasPhase:+c.dataset.phaseAngle,canvasLimb:+c.dataset.limb,
+    const symbol=sun.querySelector('.nr-sl-sun-dot');
+    // Map the actual circle into the stationary horizon, not its moving overlay.
+    const axis=sun.querySelector('.nr-sl-sun-height');
+    const local=axis.getScreenCTM().inverse().multiply(symbol.getScreenCTM());
+    const point=new DOMPoint(symbol.cx.baseVal.value,symbol.cy.baseVal.value).matrixTransform(local);
+    return {sunX:point.x,sunY:point.y,at:s.time.toISOString(),phase:s.phaseAngle,limb:s.limb,canvasPhase:+c.dataset.phaseAngle,canvasLimb:+c.dataset.limb,
      frameTimes:[el.dataset.time,sun.dataset.at,c.dataset.at,map.dataset.at,el.querySelector('.sr-time-controls time').dateTime],
      sunAlt:+sun.dataset.sunAlt,sunMapAlt:+map.querySelector('[data-body=Sun]').dataset.alt,
      guideFirst:guide.nextElementSibling?.classList.contains('sr-time-controls'),
@@ -93,6 +115,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(r.values.length,7);
     assert.ok(r.frameTimes.every(t=>t===r.at),'Sun, Moon, map and visible clock use the same instant');
     assert.equal(r.sunAlt,r.sunMapAlt);
+    assert.ok(Math.abs(r.sunX-45)<.01 && Math.abs(r.sunY-(48-.39*r.sunAlt))<.01,
+     'The rendered Sun stays at the computed altitude in SVG coordinates');
     assert.ok(r.guideFirst);
     assert.deepEqual(r.listed,r.expected);
    }
@@ -121,20 +145,89 @@ const server=http.createServer(async(req,res)=>{
    await today.locator('[data-time-now]').click();
    assert.equal(await sun.getAttribute('data-at'),start.toISOString());
    const play=today.locator('[data-time-play]');
-   await play.click();
-   await p.waitForFunction(()=>+document.querySelector('[data-sky-clock] input').value>=40);
-   const moving=await sun.getAttribute('data-at');
-   await play.click();
+   const playback=await play.evaluate(button=>new Promise((resolve,reject)=>{
+    const deadline=setTimeout(()=>{
+     window.removeEventListener('sr:sky-time',sample);
+     const s=SRSkyTime.snapshot();
+     reject(Error('Playback stalled '+JSON.stringify({page:location.pathname,width:innerWidth,first,at:s.at,mode:s.mode,allowed:s.allowed,disabled:button.disabled,visible:document.visibilityState,connected:button.isConnected})));
+    },8000);
+    let first=null;
+    function sample(event){
+     if(event.detail.mode!=='playing')return;
+     if(first===null){first=event.detail.at;return;}
+     if(event.detail.at<=first)return;
+     window.removeEventListener('sr:sky-time',sample);
+     const stamp=button.closest('.sr-time-controls').querySelector('time');
+     const expected=SRSkyTime.timeText(event.detail.at,event.detail.zone);
+     const plain=stamp.firstChild?.nodeType===Node.TEXT_NODE;
+     const readable=stamp.textContent===expected&&plain&&stamp.innerText===expected;
+     clearTimeout(deadline);button.click();
+     if(!readable||stamp.firstChild?.nodeType!==Node.TEXT_NODE||stamp.innerText!==expected){
+      reject(Error('Clock reading changed during playback or pause'));return;
+     }
+     resolve({first,moving:event.detail.at,mode:window.SRSkyTime.snapshot().mode});
+    }
+    window.addEventListener('sr:sky-time',sample);button.click();
+   }));
+   assert.equal(playback.first,+start,'Play starts at the instant shown in Now mode');
+   assert.equal(playback.mode,'selected');
+   const moving=new Date(playback.moving).toISOString();
    const paused=await sun.getAttribute('data-at');
    await p.waitForTimeout(160);
    assert.equal(await sun.getAttribute('data-at'),paused);
+   const selectedLabel=await today.locator('[data-time-mode]').textContent();
+   const mode=selectedLabel.split(' · ')[0];
+   assert.ok(mode.length>0);
+   assert(!(await today.locator('[data-time-alt]').textContent()).includes(mode),'the picture must not duplicate the selected mode label');
    assert.notEqual(moving,start.toISOString());
+   // A transient ephemeris failure must not hide the marker for the rest of playback.
+   // Isolate recovery from the time already consumed by the preceding playback.
+   await input(today,0);
+   assert.equal(await play.isEnabled(),true);
+   await play.focus();
+   const recovered=await play.evaluate(button=>new Promise((resolve,reject)=>{
+    const original=Astronomy.Equator, marker=document.querySelector('[data-time-sun]');
+    let n=0,injected=false,hidden=false;
+    const cleanup=()=>{
+     clearTimeout(timer);Astronomy.Equator=original;
+     window.removeEventListener('sr:sky-time',tick);
+     if(SRSkyTime.snapshot().mode==='playing')button.click();
+    };
+    function tick({detail}){
+     if(detail.mode!=='playing')return;
+     if(++n===2)Astronomy.Equator=function(...args){
+      if(args[0]==='Sun'){Astronomy.Equator=original;injected=true;throw Error('single missing sample');}
+      return original.apply(this,args);
+     };
+     if(n===3)hidden=marker.style.visibility==='hidden';
+     if(n===4){
+      const visible=marker.style.visibility!=='hidden';
+      cleanup();resolve({injected,hidden,visible});
+     }
+    }
+    const timer=setTimeout(()=>{cleanup();reject(Error('no recovery tick '+location.pathname+' '+innerWidth+' ticks='+n+' disabled='+button.disabled+' visible='+document.visibilityState+' connected='+button.isConnected+' state='+SRSkyTime.snapshot().mode));},8000);
+    window.addEventListener('sr:sky-time',tick);button.click();
+   }));
+   assert.deepEqual(recovered,{injected:true,hidden:true,visible:true},'Sun recovers on the next successful sample before pause');
    await play.click();
    await p.emulateMedia({reducedMotion:'reduce'});
    await p.waitForFunction(()=>document.querySelector('[data-sky-clock] [data-time-play]').disabled);
    assert.equal(await today.locator('.sr-time-controls').getAttribute('data-mode'),'selected');
    await input(today,500);
    assert.notEqual(await sun.getAttribute('data-at'),paused);
+   await today.locator('[data-time-now]').click();
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   await p.waitForFunction(()=>!document.querySelector('[data-sky-clock] [data-time-play]').disabled);
+   await input(today,1000);
+   assert(await today.locator('.sr-time-controls time').evaluate(el=>{
+    const state=SRSkyTime.snapshot(),reading=SRSkyTime.timeText(state.at,state.zone);
+    return el.textContent===reading&&el.dateTime===new Date(state.at).toISOString()&&
+      el.firstChild?.nodeType===Node.TEXT_NODE&&el.innerText===reading;
+   }),'Last clock frame matches the selected instant');
+   const endAt=await sun.getAttribute('data-at');
+   assert(await play.isDisabled(),'playback stops at the end of the local day');
+   await play.evaluate(button=>button.click());
+   assert.equal(await sun.getAttribute('data-at'),endAt);
    await today.locator('[data-time-now]').click();
    const lengths=[];
    for(const date of ['2026-03-29','2026-10-25']){
@@ -205,6 +298,9 @@ const server=http.createServer(async(req,res)=>{
   await p.waitForFunction(at=>location.hash==='#panch'&&SRSkyTime.snapshot().at===Date.parse(at),chosen);
   await p.evaluate(()=>fp434Go('today',false));
   await p.locator('[data-sky-clock] [data-time-open]').click({noWaitAfter:true});
+  const horizon=p.locator('[data-sky-live] .nr-sl-positions');
+  assert.equal(await horizon.evaluate(el=>el.open),false);
+  await horizon.locator('summary').click();
   await p.locator('[data-sky-live] .nr-sl-body[data-body=Sun]').waitFor();
   assert.match(await p.locator('#nrSkyLiveHeading').textContent(),/Києвом/);
   await c.close();
