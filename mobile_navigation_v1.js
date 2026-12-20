@@ -33,7 +33,10 @@ function mnavGo(tab, scroll) {
     const el = document.getElementById(id);
     if (!el) return;
     // Once moved, the Sky route owns the calendar, including on resize.
-    if (id === 'panchCard' && el.closest('#nrPanchLive')) return;
+    if (id === 'panchCard' && el.closest('#nrPanchLive')) {
+      if (el.style.display === 'none') el.style.removeProperty('display');
+      return;
+    }
     el.style.display = show.includes(id) ? '' : 'none';
   });
 

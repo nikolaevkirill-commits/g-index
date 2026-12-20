@@ -207,7 +207,11 @@ function __nrUtcJdToTt(jdUTC) {
       const notice = document.createElement('p');
       notice.id = 'nrHistoricalTimeNotice'; notice.setAttribute('role','status');
       notice.textContent = 'Час для дат до 1961 року або після 2026 року приблизний: історичний час оцінено, майбутні зміни UTC ще невідомі.';
-      document.body.prepend(notice);
+      // The 27-day horizon can cross a year boundary after the header
+      // is already interactive. Keep the notice visible below navigation.
+      const header = document.querySelector('body > header');
+      if (header) header.after(notice);
+      else document.body.prepend(notice);
     }
   }
   return time.jdTT;
