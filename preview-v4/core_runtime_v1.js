@@ -2852,6 +2852,7 @@ window.scrollAndHighlight27d = function(ds){
   if(wrap && wrap.style.display === 'none'){
     wrap.style.display = '';
   }
+  if(_table27Pending) draw27dTable();
   // Чекаємо один tick, щоб layout оновився після показу
   setTimeout(()=>{
     const row = document.querySelector(`#twentysevenContent tr[data-ds="${ds}"]`);
@@ -5715,7 +5716,11 @@ function build27dComputed(rows, last3D){
   return result;
 }
 
+let _table27Pending = false;
 function draw27dTable(){
+  // Keep the shared 27-day data current, but build rows only in table mode.
+  _table27Pending = document.getElementById('table27Wrap')?.style.display === 'none';
+  if(_table27Pending) return;
   const tbody = document.getElementById('twentysevenContent');
   const todayStr = todayKyivStr();
   const filterVal = document.getElementById('sel27Filter').value;
@@ -5904,6 +5909,7 @@ function draw27dTable(){
 
 function render27Day(rows, last3D){
   const tbody = document.getElementById('twentysevenContent');
+  _table27Pending = false;
   if(!rows||!rows.length){ tbody.innerHTML='<tr><td colspan="15" style="color: var(--muted)">Немає даних</td></tr>'; return; }
   _last27Rows = rows;
   _27dComputed = build27dComputed(rows, last3D);
@@ -6539,7 +6545,7 @@ function badgeForK(k){
 let lastWWV=null, last3D=null, _last27Rows=null, _lastKpObsJson=null;
 let _lastPanchCtx=null, _lastAstroCtx=null; // для планетної анімації
 
-function renderCurrentPanel(){
+function renderCurrentPanel({panchRenderFollows = false} = {}){
   const nowUTC = new Date();
 
   // 1) Kp
@@ -6941,10 +6947,9 @@ function renderCurrentPanel(){
   try{
     renderHoraTimeline(nowUTC, kUse != null ? kUse : 0, G);
     renderAstronomyEvents(nowUTC);
-    const hora = calcHora(nowUTC);
     renderBestTime(nowUTC, kUse != null ? kUse : 0, G, 0);
     // v78: renderCoStarBanner, updateSafeStateBanner removed (CSS-hidden targets)
-    renderDayForecast(last3D, kUse, ai); // v78: stripped to data-only (_daySlots)
+    renderDayForecast(last3D, kUse, ai, panchRenderFollows);
     renderGDecomp(G, kUse, ai);
     renderProfileRec();
   }catch(e){ globalThis.NRDiagnostics?.record('catch.130','recoverable');  console.error('extras:', e); }
@@ -8953,7 +8958,7 @@ function renderPanchanga(dateUTC){
 
 // ==================== КОМБО-ГРАФІК Kp (факт + прогноз) ====================
 // ─── renderDayForecast (v78: stripped, keep _daySlots data only) ─────────
-function renderDayForecast(last3D, kUse, ai) {
+function renderDayForecast(last3D, kUse, ai, panchRenderFollows = false) {
   const todayStr = todayKyivStr();
   const todayRow = last3D && Array.isArray(last3D.days)
     ? last3D.days.find(d => fmtDate(d.date) === todayStr) : null;
@@ -8973,7 +8978,7 @@ function renderDayForecast(last3D, kUse, ai) {
   }
   // v87.9: якщо Панчанга вже рендерена раніше — оновити panchBestTime з новими slots
   try {
-    if (document.getElementById('panchBestTime') && typeof _lastPanchCtx !== 'undefined' && _lastPanchCtx) {
+    if (!panchRenderFollows && document.getElementById('panchBestTime') && typeof _lastPanchCtx !== 'undefined' && _lastPanchCtx) {
       renderObserverPanchanga();
     }
   } catch(e){ window.NRDiagnostics?.record('legacy.catch.112','recoverable'); }
@@ -15144,7 +15149,7 @@ async function loadAll(){
   } catch(e){ window.NRDiagnostics?.record('legacy.catch.207','recoverable'); }
 
   try{
-    renderCurrentPanel();
+    renderCurrentPanel({panchRenderFollows:true});
   }catch(e){ globalThis.NRDiagnostics?.record('catch.237','recoverable');
     console.error('renderCurrentPanel error:', e);
     el('nowError').textContent = 'Помилка панелі: ' + e.message;
@@ -17249,15 +17254,28 @@ function toggle27View(mode){
   } else {
     chartWrap.style.display = 'none';
     tableWrap.style.display = 'block';
+    if(_table27Pending) draw27dTable();
     btnChart.style.background = '#0f1a2f';
     btnTable.style.background = '#1a3a6e';
   }
+}
+
+function onForecastDetailsToggle(){
+  if(!this.open) return;
+  this.removeEventListener('toggle', onForecastDetailsToggle);
+  draw27Chart();
 }
 
 function draw27Chart(){
   if(!_27dComputed || !_27dComputed.length) return;
   const canvas = document.getElementById('chart27');
   if(!canvas) return;
+  if(document.getElementById('chart27Wrap')?.style.display === 'none') return;
+  const details = canvas.closest?.('#nrForecastLive')?.closest('details');
+  if(details && !details.open){
+    details.addEventListener('toggle', onForecastDetailsToggle);
+    return;
+  }
 
   // Підгонка під реальний розмір
   const dpr = window.devicePixelRatio || 1;
@@ -17794,6 +17812,7 @@ function renderGDecomp(G, kp, ai) {
 // Частинки течуть від кожного компонента → G (canvas 80px висота)
 let _gFlowAnimId = null;
 let _gFlowTimer = null;
+let _gFlowObserver = null;
 let _gFlowLastPaint = 0;
 let _gFlowState = {G:0, kp:0, ai:null, particles:[]};
 
@@ -17965,6 +17984,19 @@ function renderGFlowCanvas(G, kp, ai) {
 function startGFlowAnimation(G, kp, ai) {
   if(_gFlowAnimId) cancelAnimationFrame(_gFlowAnimId);
   if(_gFlowTimer) clearTimeout(_gFlowTimer);
+  _gFlowObserver?.disconnect();
+  _gFlowObserver = null;
+  let near = false;
+  const canvas = document.getElementById('gFlowCanvas');
+  if (canvas && typeof IntersectionObserver === 'function') {
+    const observer = new IntersectionObserver(entries => {
+      if (_gFlowObserver !== observer) return;
+      near = entries[entries.length-1].isIntersecting;
+      if (near && !_gFlowAnimId && !_gFlowTimer) _gFlowAnimId = requestAnimationFrame(loop);
+    }, {rootMargin:'120px 0px'});
+    _gFlowObserver = observer;
+    observer.observe(canvas);
+  }
   _gFlowAnimId = null;
   _gFlowTimer = null;
   _gFlowLastPaint = 0;
@@ -17972,8 +18004,9 @@ function startGFlowAnimation(G, kp, ai) {
   function loop(ts) {
     const cv = document.getElementById('gFlowCanvas');
     if (!cv) { _gFlowAnimId = null; return; }
-    const view = cv.getBoundingClientRect();
-    const nearViewport = view.bottom >= -120 && view.top <= window.innerHeight + 120;
+    if (_gFlowObserver && cv===canvas && !near) { _gFlowAnimId=null; return; }
+    const view = _gFlowObserver && cv===canvas ? null : cv.getBoundingClientRect();
+    const nearViewport = !view || (view.bottom >= -120 && view.top <= window.innerHeight + 120);
     if (document.hidden || !nearViewport) {
       _gFlowAnimId = null;
       _gFlowTimer = setTimeout(() => {

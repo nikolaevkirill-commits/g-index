@@ -427,7 +427,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const TITLE=['На цій сторінці','On this page','En esta página','Sur cette page'];
  const REFERENCE=['Докладніше про Панчангу','Panchanga reference','Más sobre el Panchanga','En savoir plus sur le Panchanga'];
  const short=s=>{const head=s.split('·')[0].trim();s=head.length<8?s.trim():head;return s.length>22?s.slice(0,21)+'…':s;};
- let timer=0,last='';
+ let timer=0,last='',previous=[];
+ // Read all layout-dependent positions after the browser's layout pass.
+ // ResizeObserver can omit individual headings in offscreen sections.
+ const sizes=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+  sizes.disconnect();
+  const route=entries[0].target;
+  if(route.isConnected&&route.classList.contains('active'))readHeads(route);
+ }):null;
  function build(){
   const route=document.getElementById('nrRoute-panch');if(!route)return;
   const live=route.querySelector(':scope > [data-sky-live]'),evening=route.querySelector(':scope > [data-sky-evening]');
@@ -442,11 +449,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const reference=route.querySelector('.sr-sky-reference > summary'),referenceLabel=REFERENCE[language()]||REFERENCE[0];
   if(reference&&reference.textContent!==referenceLabel)reference.textContent=referenceLabel;
   if(!route.classList.contains('active'))return;
-  const heads=[...route.querySelectorAll('h2')].filter(h=>h.offsetParent&&!h.closest('.sr-sky-toc,.sr-sky-reference')&&h.textContent.trim());
+  if(sizes){sizes.disconnect();sizes.observe(route);return;}
+  readHeads(route);
+ }
+ function readHeads(route){
+  const heads=[...route.querySelectorAll('h2')].filter(h=>!h.closest('.sr-sky-toc,.sr-sky-reference')&&h.textContent.trim()&&h.offsetParent);
   const sig=heads.map(h=>h.textContent.trim()).join('|')+language();
   let nav=route.querySelector(':scope > .sr-sky-toc');
   if(heads.length<3){nav?.remove();last='';return;}
-  if(nav&&sig===last)return;last=sig;
+  if(nav&&sig===last&&heads.length===previous.length&&heads.every((h,i)=>h===previous[i]))return;
+  last=sig;previous=heads;
   if(!nav){nav=document.createElement('nav');nav.className='sr-sky-toc';nav.setAttribute('translate','no');route.prepend(nav);}
   nav.setAttribute('aria-label',TITLE[language()]||TITLE[0]);nav.replaceChildren();
   const label=document.createElement('span');label.textContent=TITLE[language()]||TITLE[0];nav.append(label);
@@ -551,7 +563,17 @@ function render(host){
 function animate(host){
  cancelAnimationFrame(view.raf);
  const canvas=host.querySelector('canvas'),still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
- const frame=t=>{if(!host.isConnected||host.hidden||document.hidden)return;if(!view.last)view.last=t;const dt=t-view.last;
+ if(typeof IntersectionObserver==='function'){
+  if(!host.srOrbitObserver){
+   host.srOrbitObserver=new IntersectionObserver(entries=>{
+    host.srOrbitVisible=entries[entries.length-1].isIntersecting;
+    if(host.srOrbitVisible&&host.isConnected&&!host.hidden)animate(host);
+   },{rootMargin:'180px'});
+   host.srOrbitObserver.observe(canvas);
+  }
+  if(!host.srOrbitVisible)return;
+ }
+ const frame=t=>{if(!host.isConnected||host.hidden||document.hidden||host.srOrbitVisible===false)return;if(!view.last)view.last=t;const dt=t-view.last;
   if(still||dt>=50){if(!still)view.yaw=(view.yaw+dt*0.004)%360;view.last=t;draw(canvas,view.state,t);}
   if(!still&&document.querySelector('#nrRoute-panch.active'))view.raf=requestAnimationFrame(frame);};
  view.last=0;frame(performance.now());
