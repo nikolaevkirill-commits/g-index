@@ -152,6 +152,16 @@ function skySvg(){
 const wrapFrames=new WeakMap();
 function updateSky(chart,c){
  chart.dataset.at=c.time.toISOString();
+ // The dome reads numeric positions, not the hidden flat map's layout.
+ // Restore the full label geometry synchronously on return to the flat view.
+ if(chart.hasAttribute('data-dome-active')){
+  for(const dot of chart.querySelectorAll('.nr-sl-body')){
+   const h=c.hz[dot.dataset.body];
+   if(!h)continue;
+   dot.dataset.alt=h.altitude.toFixed(3);dot.dataset.az=h.azimuth.toFixed(3);
+  }
+  return;
+ }
  const W=360,H=180;
  // Labels only: shift a label down/up when it would overlap another one; the dot stays at the computed point.
  const placed=[];
@@ -330,7 +340,8 @@ function updateList(list,c){
  if(numberLocale!==locale){numberFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:2});numberLocale=locale;}
  for(const item of list.children){
   const h=c.hz[item.dataset.body];
-  item.className=h.altitude>0?'is-up':'is-down';
+  const visibility=h.altitude>0?'is-up':'is-down';
+  if(item.className!==visibility)item.className=visibility;
   writeText(item.lastElementChild,' '+numberFormat.format(h.altitude)+'° · '+compass(h.azimuth)+' '+numberFormat.format(h.azimuth)+'° — '+tr(h.altitude>0?'над горизонтом':'під горизонтом'));
  }
 }
@@ -671,7 +682,9 @@ function sync(){
 function refreshMoon(){
  if(active()&&last&&host?.isConnected&&host.dataset.state==='ready')drawMoon(last);
 }
-window.NRSkyLive={prepare,prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+window.NRSkyLive={restoreFlat(chart){
+ if(last&&frameNodes?.sky===chart&&chart.isConnected)updateSky(chart,last);
+},prepare,prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
 // A NOAA retry may settle after the first scene. Update only the current

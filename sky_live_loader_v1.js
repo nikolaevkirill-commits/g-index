@@ -157,6 +157,8 @@ document.addEventListener('toggle',e=>{
  const observer=new MutationObserver(request),size=new ResizeObserver(request),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
  function off(){
   observer.disconnect();size.disconnect();view.disconnect();cancelAnimationFrame(raf);raf=0;release();
+  svg.removeAttribute('data-dome-active');
+  window.NRSkyLive?.restoreFlat?.(svg);
   canvas.remove();out.remove();help.remove();svg.style.display='';if(copy)copy.style.display='';
   select.hidden=true;mode.textContent='3D';mode.setAttribute('aria-label','3D · '+words[0]);mode.setAttribute('aria-pressed','false');
  }
@@ -165,7 +167,7 @@ document.addEventListener('toggle',e=>{
   active=!active;
   if(!active){off();return;}
   mode.textContent='2D';mode.setAttribute('aria-label','2D · '+words[1]);mode.setAttribute('aria-pressed','true');select.hidden=false;
-  svg.style.display='none';if(copy)copy.style.display='none';
+  svg.setAttribute('data-dome-active','');svg.style.display='none';if(copy)copy.style.display='none';
   chart.append(canvas,out,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);
