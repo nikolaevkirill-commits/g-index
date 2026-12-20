@@ -15,7 +15,7 @@ if(typeof document==='undefined'){
  importScripts('../astronomy-engine-2.1.19.min.js');
  const surface=new OffscreenCanvas(1,1);
  self.onmessage=({data})=>{
-  const state=heroSkyState(data.snap,data.level,self.Astronomy);
+  const state=heroSkyState(data.snap,data.level,self.Astronomy,data.sample);
   if(!state){self.postMessage(null);return;}
   drawHeroSky(surface,state,data.t,data.size);
   const bitmap=surface.transferToImageBitmap();
@@ -122,10 +122,15 @@ function watchHero(hero,root){
  });
  HERO_SKY.observer.observe(hero);
 }
-function heroSkyState(snap,level,A){
+function heroSkyState(snap,level,A,sample){
  if(!A||!snap?.loc)return null;
  const at=new Date(snap.mode==='now'?Date.now():snap.at),loc=snap.loc,obs=new A.Observer(loc.lat,loc.lon,loc.elevation||0);
  const pos=body=>{const eq=A.Equator(body,at,obs,true,true),h=A.Horizon(at,obs,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth};};
+ // The shared clock has already computed these topocentric positions.
+ // Keep the independent path for a missed sample or a standalone view.
+ if(sample?.at===snap.at&&sample.moon&&sample.sun.alt>=-3){
+  return {...sample,limb:(sample.limb||0)*Math.PI/180,level,stars:[]};
+ }
  let sun,moon,phase,illum;
  try{sun=pos('Sun');moon=pos('Moon');phase=A.MoonPhase(at);illum=A.Illumination('Moon',at).phase_fraction;}catch(_){return null;}
  const r=Math.PI/180,a=sun.alt*r,b=moon.alt*r,d=(sun.az-moon.az)*r;
@@ -232,7 +237,7 @@ function syncHeroSky(root,clock){
   const {width,height}=window.SRSkyTime.canvasSize?.(canvas)||canvas.getBoundingClientRect();
   const size={width,height,dpr:Math.min(2,window.devicePixelRatio||1)};
   const {at,mode,loc}=snap;
-  if(width&&height&&background({epoch,root,canvas,stopped,payload:{snap:{at,mode,loc},level,size,t:performance.now()}}))return;
+  if(width&&height&&background({epoch,root,canvas,stopped,payload:{snap:{at,mode,loc},sample:clock&&SRSkyTime.preparedSky?.(clock),level,size,t:performance.now()}}))return;
  }
  // A seek, stop or end must win over every outstanding worker frame.
  stopPainting();

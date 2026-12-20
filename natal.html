@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Натальна карта · SkyRhythm</title>
+  <meta name="theme-color" content="#081325">
   <link rel="stylesheet" href="natal.css">
   <script defer src="astronomy-engine-2.1.19.min.js"></script>
   <script defer src="lunar_core_v1.js?v=fp572-lunar-display"></script>
@@ -14,9 +15,30 @@
   <script defer src="natalform.js"></script>
 </head>
 <body><main>
-  <a href="./#today" id="back">← Сьогодні</a>
+  <header><a href="./#today" id="back">← Сьогодні</a><strong lang="en">SkyRhythm<span aria-hidden="true">✦</span></strong></header>
+  <div class="atlas">
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 180 160" fill="none">
+    <defs>
+      <radialGradient id="halo"><stop stop-color="#709ffb" stop-opacity=".5"/><stop offset="1" stop-color="#5290ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2="0.4" y2="1"><stop stop-color="#fff6db"/><stop offset="1" stop-color="#f2bb78"/></linearGradient>
+      <path id="spark" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8" fill="#ffe6af"/>
+    </defs>
+    <circle cx="90" cy="80" r="80" fill="url(#halo)"/>
+    <g stroke="#a9d6ff" stroke-width=".75">
+      <circle cx="90" cy="80" r="65" opacity=".36"/>
+      <circle cx="90" cy="80" r="59" stroke-width="5" stroke-dasharray=".8 4.35" opacity=".65"/>
+      <circle cx="90" cy="80" r="44" opacity=".35"/>
+      <path d="M90 5V155M15 80H165M39 29L141 131M39 131L141 29" opacity=".3"/>
+      <ellipse cx="90" cy="80" rx="92" ry="24" transform="rotate(-27 90 80)" stroke="#ffda9c"/>
+    </g>
+    <circle cx="90" cy="80" r="30" fill="#142952"/>
+    <path d="M102 52.5A30 30 0 1 0 118 90.8A26 26 0 0 1 102 52.5" fill="url(#gold)"/>
+    <use href="#spark" x="99" y="70"/><use href="#spark" x="43" y="35"/><use href="#spark" x="153" y="96"/>
+    <circle cx="129" cy="40" r="4" fill="#bfeaff"/><circle cx="54" cy="120" r="3" fill="#ffe5b8"/>
+  </svg>
   <h1 id="title">Натальна карта</h1>
   <p id="intro">Уведіть дату народження. Для домів потрібні також місце та місцевий час народження.</p>
+  </div>
   <form id="birth" autocomplete="off">
     <label><span id="dateLabel">Дата народження</span><input id="date" type="date" min="1900-01-01" max="2100-12-31" required></label>
     <label><span id="timeLabel">Місцевий час, якщо відомий</span><input id="time" type="time"></label>
@@ -28,7 +50,8 @@
     </fieldset>
     <button type="submit" id="calculate">Побудувати карту</button>
   </form>
-  <p id="privacy">Застосунок обчислює карту на вашому пристрої.</p>
+  <aside><svg aria-hidden="true" width="19" height="21" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="9" width="14" height="11" rx="3"/><path d="M6 9V6a4 4 0 0 1 8 0v3M10 13v3"/></svg><p id="privacy">Застосунок обчислює карту на вашому пристрої.</p>
+  </aside>
   <p id="status" role="status" aria-live="polite"></p>
   <section id="result" aria-labelledby="title"></section>
 </main></body></html>

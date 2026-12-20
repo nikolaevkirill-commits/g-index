@@ -236,7 +236,18 @@ const observingCopy=[
  {look:'Où regarder',sunCare:'Ne regardez pas directement le Soleil.',low:'bas',high:'haut',map:'Carte de l’horizon',shadow:'Lune sous l’horizon'}
 ];
 const direction=az=>DIRECTIONS[li()][Math.round(az/45+8)%8];
-const summaryContent=new WeakMap(),horizonKeys=new WeakMap();
+const summaryContent=new WeakMap(),horizonKeys=new WeakMap(),spareRows=new WeakMap();
+// Reserve detached ranks at mount. Only bodies above the horizon enter the list.
+function prepareRanks(list){
+ const rows=[];
+ for(let i=list.childElementCount;i<BODIES.length;i++){
+  const row=document.createElement('li');
+  row.append(document.createElement('strong'),document.createElement('span'));
+  rows.push(row);
+ }
+ spareRows.set(list,rows);
+ return rows;
+}
 function horizonSummary(c,summary){
  const words=plainSky[li()],guide=observingCopy[li()];
  const up=BODIES.filter(body=>c.hz[body].altitude>0).sort((a,b)=>c.hz[b].altitude-c.hz[a].altitude);
@@ -253,17 +264,14 @@ function horizonSummary(c,summary){
   }
   if(horizonKeys.get(list)===key)return null;
   horizonKeys.set(list,key);
-  while(list.childElementCount>up.length)list.lastElementChild.remove();
+  const spare=spareRows.get(list)||prepareRanks(list);
+  while(list.childElementCount>up.length)spare.push(list.removeChild(list.lastElementChild));
   for(const [rank,body] of up.entries()){
-   let row=list.children[rank];
-   if(!row){
-    row=document.createElement('li');
-    row.append(document.createElement('strong'),document.createElement('span'));
-    list.append(row);
-   }
+   const row=list.children[rank]||spare.pop();
    if(row.dataset.lookBody!==body)row.dataset.lookBody=body;
    writeText(row.firstElementChild,name(body));
    writeText(row.lastElementChild,description(body));
+   if(!row.parentNode)list.append(row);
   }
   writeText(summary.firstElementChild,words.up+' · '+guide.look);
   writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
@@ -367,7 +375,8 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl.nr-sl-motion[data-clock-mode=playing] .nr-sl-body{transition:transform 72ms linear}
 .nr-sl .nr-sl-air{fill:rgb(29 91 154 / calc(.16 + .58 * var(--sky-light,0)))}
 .nr-sl .nr-sl-moonbox{background:radial-gradient(ellipse at 50% 28%,#344267,#111a32 72%)}
-.nr-sl .nr-sl-moonbox small{max-width:min(100%,16rem)}
+.nr-sl .nr-sl-moonbox small{max-width:min(100%,16rem);min-block-size:2.5em}
+@media(max-width:400px){.nr-sl .nr-sl-moonbox small{min-block-size:3.75em}}
 .nr-sl-body.is-mercury{--planet:#bfc6d3}.nr-sl-body.is-venus{--planet:#ffd1a5}.nr-sl-body.is-mars{--planet:#ff8d70}.nr-sl-body.is-jupiter{--planet:#ffbf86}.nr-sl-body.is-saturn{--planet:#ead98d}
 @media (prefers-reduced-motion:reduce){.nr-sl-body{transition:none!important}}
 .nr-sl-aurora{margin:.6rem 0 0;font-size:.92rem}.nr-sl-aurora span,.nr-sl-aurora small{display:block;opacity:.85;font-size:.82rem}
@@ -382,7 +391,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl[data-clock-mode=playing] .nr-sl-summary{will-change:transform}
 .nr-sl-above{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px;margin:5px 0 0;padding:0}
 .nr-sl-above li{contain:layout paint;overflow-wrap:anywhere;min-width:0;padding:3px 5px;background:#101d35;border-radius:6px;line-height:1.25}
-.nr-sl-above strong{display:block;font-size:.86rem}.nr-sl-above span{display:block;color:#cfddf3;font-size:.76rem}
+.nr-sl-above strong{display:block;font-size:.86rem}.nr-sl-above span{display:block;color:#cfddf3;font-size:.76rem;min-block-size:2.5em}
 @media(max-width:400px){.nr-sl{padding:12px}.nr-sl .sr-time-controls{padding:6px 10px}.nr-sl .sr-time-controls button{padding-inline:7px}.nr-sl .nr-sl-sky{margin-top:4px}}
 .nr-sl-foot{margin:.5rem 0 0;font-size:.78rem;opacity:.8}.nr-sl-noloc{margin:0;font-size:.92rem}`;
 let host=null,retry=null,last=null,moonCanvas=null,updateControls;
@@ -540,6 +549,7 @@ function render(state){
  const nextSummary=c.loc?horizonSummary(c,summary):'';
  if(nextSummary!==null&&summaryContent.get(summary)!==nextSummary){
   summary.innerHTML=nextSummary;
+  const ranks=summary.querySelector('.nr-sl-above');if(ranks)prepareRanks(ranks);
   summaryContent.set(summary,nextSummary);
  }
  // Stable interactive links live outside the refreshed numeric content. Dot identity survives every tick.

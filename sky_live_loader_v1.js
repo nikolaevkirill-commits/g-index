@@ -12,3 +12,150 @@ function load(){
 window.addEventListener('sr:sky-open',load);window.addEventListener('hashchange',load);window.addEventListener('sr:sky-time',load);document.addEventListener('visibilitychange',load);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load);else load();
 })();
+
+// An optional local horizon camera, not the 27-day transit wheel.
+// Mount on the existing chart only when its disclosure is opened.
+(()=>{
+'use strict';
+const rad=Math.PI/180,wrap=a=>(a%360+360)%360,limit=a=>Math.min(90,Math.max(-90,a));
+const labels={
+ uk:['Обернути небо','Напрям','Азимут','Висота','Проведіть по карті або скористайтеся стрілками. Пунктир позначає горизонт.','Вільний огляд'],
+ en:['Rotate sky','Direction','Azimuth','Altitude','Drag or use the arrow keys. The dashed line marks the horizon.','Free view'],
+ es:['Girar el cielo','Dirección','Acimut','Altura','Arrastra o usa las flechas. La línea discontinua marca el horizonte.','Vista libre'],
+ fr:['Tourner le ciel','Direction','Azimut','Hauteur','Faites glisser ou utilisez les flèches. Les tirets marquent l’horizon.','Vue libre']
+};
+let dispose;
+document.addEventListener('toggle',e=>{
+ const panel=e.target;
+ if(!panel.matches?.('details.nr-sl-positions')||!panel.open)return;
+ const chart=panel.querySelector('.nr-sl-chart'),svg=chart?.querySelector('.nr-sl-sky');
+ if(!svg||chart.querySelector('[data-dome]'))return;
+ dispose?.();
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ if(!ctx||!window.ResizeObserver||!window.IntersectionObserver)return;
+ const note=chart.nextElementSibling,bar=document.createElement('div'),mode=document.createElement('button');
+ const select=document.createElement('select'),out=document.createElement('div'),help=document.createElement('p');
+ const points=[...svg.querySelectorAll('.nr-sl-body')],directions=[...svg.querySelectorAll('.nr-sl-tick')];
+ const words=labels[document.documentElement.lang.split('-')[0]]||labels.uk;
+ const copy=note?.matches('.nr-sl-chart-note')?note:null;
+ bar.dataset.dome='';bar.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0';
+ mode.type='button';mode.style.cssText='min-width:64px;min-height:44px';mode.textContent='3D';mode.setAttribute('aria-label',words[0]);
+ select.style.cssText='flex:1 1 9em;min-width:0;max-width:100%;min-height:44px;border:1px solid #6f91b6;border-radius:12px;background:#101e37;color:#effaff;padding:4px 10px;font:inherit';
+ select.setAttribute('aria-label',words[1]);select.add(new Option(words[5],''));
+ for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
+ select.hidden=true;bar.append(mode,select);chart.prepend(bar);
+ canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
+ canvas.style.cssText='display:block;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;cursor:grab';
+ out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
+ let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
+ const request=()=>{if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
+ function draw(){
+  raf=0;
+  if(!active||!panel.open||!canvas.isConnected||!visible)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
+  if(!w||!h)return;
+  const W=Math.round(w*d),H=Math.round(h*d);
+  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
+  ctx.setTransform(W/w,0,0,H/h,0,0);
+  const target=points.find(p=>p.dataset.body===select.value);
+  if(target){yaw=+target.dataset.az;pitch=+target.dataset.alt;}
+  const f=Math.max(w*.48,h*.54),s=Math.sin(pitch*rad),c=Math.cos(pitch*rad);
+  // Rotate east/north/up vectors into the camera basis. Reject the rear hemisphere.
+  function project(az,alt){
+   const a=(az-yaw)*rad,b=alt*rad,t=Math.cos(b),u=Math.sin(b),n=t*Math.cos(a),z=c*n+s*u;
+   if(z<.02)return null;
+   return [w/2+f*t*Math.sin(a)/z,h/2-f*(c*u-s*n)/z];
+  }
+  const horizon=h/2+f*Math.tan(pitch*rad),edge=Math.max(0,Math.min(h,horizon));
+  const sky=ctx.createLinearGradient(0,0,0,Math.max(edge,1));
+  sky.addColorStop(0,'#040b20');sky.addColorStop(.62,'#102950');sky.addColorStop(.94,'#315078');sky.addColorStop(1,'#765975');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const ground=ctx.createLinearGradient(0,edge,0,h+1);
+  ground.addColorStop(0,'#15243a');ground.addColorStop(1,'#060c1a');ctx.fillStyle=ground;ctx.fillRect(0,edge,w,h-edge);
+  ctx.lineWidth=.7;ctx.strokeStyle='#94c9ff42';ctx.beginPath();
+  function arc(meridian,k){
+   let pen=false;
+   for(let j=meridian?-90:0;j<=(meridian?90:360);j+=3){
+    const p=project(meridian?k:j,meridian?j:k);
+    if(!p){pen=false;continue;}
+    if(pen)ctx.lineTo(...p);else ctx.moveTo(...p);
+    pen=true;
+   }
+  }
+  for(let i=0;i<360;i+=30)arc(true,i);
+  for(let a=-75;a<=75;a+=15)if(a)arc(false,a);
+  ctx.stroke();
+  ctx.textAlign='center';ctx.font='600 12px system-ui';ctx.fillStyle='#c5e4ff';
+  if(edge>0&&edge<h){
+   ctx.setLineDash([4,4]);ctx.strokeStyle='#bcddff';ctx.beginPath();ctx.moveTo(0,edge);ctx.lineTo(w,edge);ctx.stroke();ctx.setLineDash([]);
+  }
+  for(let i=0;i<8;i++){
+   const p=project(45*i,0);
+   if(p&&p[0]>18&&p[0]<w-18&&edge<h-20&&edge>0)ctx.fillText(directions[i].textContent,p[0],edge+16);
+  }
+  const occupied=[],colors={Sun:'#ffce6c',Moon:'#edf4fe',Mars:'#ff987a',Jupiter:'#f3ceac',Saturn:'#ffda91',Venus:'#fff8df',Mercury:'#b4c4db'};
+  for(const body of [...points].sort((a,b)=>(b===target)-(a===target))){
+   const id=body.dataset.body,p=project(+body.dataset.az,+body.dataset.alt);
+   if(!p)continue;
+   const [x,y]=p;
+   if(x<0||x>w||y<0||y>h)continue;
+   const color=colors[id]||'#c4d9ff',r=id==='Sun'?9:id==='Moon'?7:4;
+   ctx.save();ctx.translate(x,y);ctx.globalAlpha=+body.dataset.alt>0?1:.68;
+   const glow=ctx.createRadialGradient(0,0,0,0,0,4*r);
+   glow.addColorStop(0,color+'a0');glow.addColorStop(1,color+'00');ctx.fillStyle=glow;ctx.fillRect(-4*r,-4*r,8*r,8*r);
+   ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fill();
+   ctx.strokeStyle=color;ctx.lineWidth=1;
+   if(id==='Saturn'){ctx.beginPath();ctx.ellipse(0,0,9,2,-.4,0,Math.PI*2);ctx.stroke();}
+   if(target===body){ctx.beginPath();ctx.arc(0,0,r+6,0,Math.PI*2);ctx.stroke();}
+   ctx.restore();
+   const name=body.querySelector('text').textContent,half=ctx.measureText(name).width/2+4;
+   const tx=Math.min(w-half,Math.max(half,x));
+   const ty=[y-r-10,y+r+22,y-r-28,y+r+40].find(v=>v>=15&&v<h-5&&Math.abs(v-edge-16)>14&&!occupied.some(([l,b,r])=>tx+half>l&&tx-half<r&&Math.abs(v-b)<16));
+   if(ty===undefined)continue;
+   occupied.push([tx-half,ty,tx+half]);ctx.strokeStyle='#09132b';ctx.lineWidth=3;ctx.strokeText(name,tx,ty);ctx.fillStyle='#fff';ctx.fillText(name,tx,ty);
+  }
+  const val=words[2]+' '+(Math.round(yaw*10)%360)/10+'° · '+words[3]+' '+Math.round(pitch*10)/10+'°';
+  if(out.textContent!==val)out.textContent=val;
+  canvas.dataset.at=svg.dataset.at;
+ }
+ function turn(x,y){
+  select.value='';yaw=wrap(yaw+x);pitch=limit(pitch+y);request();
+ }
+ function release(){drag=null;canvas.style.cursor='grab';}
+ canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);drag=e;canvas.style.cursor='grabbing';
+ };
+ canvas.onpointermove=e=>{
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  const k=80/Math.max(1,canvas.clientWidth);
+  turn((drag.clientX-e.clientX)*k,(e.clientY-drag.clientY)*k);drag=e;
+ };
+ canvas.onpointercancel=canvas.onpointerup=canvas.onlostpointercapture=release;
+ canvas.onkeydown=e=>{
+  const v={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];
+  if(v){e.preventDefault();turn(...v);}
+ };
+ select.onchange=request;
+ const observer=new MutationObserver(request),size=new ResizeObserver(request),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
+ function off(){
+  observer.disconnect();size.disconnect();view.disconnect();cancelAnimationFrame(raf);raf=0;release();
+  canvas.remove();out.remove();help.remove();svg.style.display='';if(copy)copy.style.display='';
+  select.hidden=true;mode.textContent='3D';mode.setAttribute('aria-pressed','false');
+ }
+ mode.setAttribute('aria-pressed','false');
+ mode.onclick=()=>{
+  active=!active;
+  if(!active){off();return;}
+  mode.textContent='2D';mode.setAttribute('aria-pressed','true');select.hidden=false;
+  svg.style.display='none';if(copy)copy.style.display='none';
+  chart.append(canvas,out,help);size.observe(canvas);view.observe(canvas);
+  if(!select.value){
+   const first=points.find(p=>+p.dataset.alt>0);
+   if(first)select.value=first.dataset.body;
+  }
+  observer.observe(svg,{attributes:true,attributeFilter:['data-at']});request();
+ };
+ dispose=()=>{off();bar.remove();};
+},true);
+})();

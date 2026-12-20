@@ -215,11 +215,11 @@ function beginPlayback(s,started){
  const solar=!live&&today?.closest('.nr-route.active')&&solarWorker;
  let cursor=0,prepared=0;
  function fill(){
-  if((!live?.prepare&&!solar)||prepared>cursor+3||atTick(prepared)===end)return;
+  if((!live?.prepare&&!solar)||prepared>=cursor+3||atTick(prepared)===end)return;
   const batch=[];
   prepared=Math.max(prepared,cursor);
   // Publish the first few instants before the next tick, then refill ahead of the clock.
-  while(batch.length<5&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  while(prepared<cursor+3&&atTick(prepared)<end)batch.push(atTick(++prepared));
   if(solar){
    const {lat,lon,elevation}=s.loc;
    try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
@@ -848,7 +848,7 @@ function canvasSize(canvas){
  }
  return size;
 }
-window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,skySample,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
