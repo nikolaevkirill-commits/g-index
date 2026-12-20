@@ -417,6 +417,24 @@ function watchFoot(foot){
  });
  footObserver.observe(foot);
 }
+// Opening the drawer must not force us to position all SVG labels when the
+// map is offscreen. Keep the overview live and catch up on entry or seek.
+let positionsObserver;
+const inView=new WeakMap();
+function watchPositions(content){
+ positionsObserver?.disconnect();
+ if(!window.IntersectionObserver)return;
+ positionsObserver=new IntersectionObserver(entries=>{
+  let refresh=false;
+  for(const {target,isIntersecting} of entries){
+   if(!target.isConnected||!content.contains(target))continue;
+   if(isIntersecting&&inView.get(target)===false)refresh=true;
+   inView.set(target,isIntersecting);
+  }
+  if(refresh&&active()&&content.querySelector('.nr-sl-positions')?.open)render();
+ },{rootMargin:'64px'});
+ for(const element of content.querySelectorAll('.nr-sl-chart,.nr-sl-list'))positionsObserver.observe(element);
+}
 function watchMoon(box){
  moonObserver?.disconnect();moonInView=true;
  if(!window.IntersectionObserver)return;
@@ -595,6 +613,7 @@ function render(state){
  <p class="nr-sl-foot"></p>`;
   content.dataset.sig=sig;
   watchFoot(content.querySelector('.nr-sl-foot'));
+  watchPositions(content);
   watchMoon(content.querySelector('.nr-sl-moonbox'));
   content.querySelector('.nr-sl-positions')?.addEventListener('toggle',e=>{
    if(e.currentTarget.open)render();
@@ -615,10 +634,14 @@ function render(state){
   updateSun(frameNodes.sun,c,instant);
   const details=frameNodes.details;
   if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
-   const air=content.querySelector('.nr-sl-air');
-   if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
-   updateSky(frameNodes.sky,c);
-   updateList(content.querySelector('.nr-sl-list'),c);
+   const list=content.querySelector('.nr-sl-list'),chart=frameNodes.sky.closest('.nr-sl-chart');
+   const all=s.mode!=='playing'||!frameNodes.sky.dataset.at||details.contains(document.activeElement);
+   if(all||inView.get(chart)!==false){
+    const air=content.querySelector('.nr-sl-air');
+    if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
+    updateSky(frameNodes.sky,c);
+   }
+   if(all||inView.get(list)!==false)updateList(list,c);
   }
  }
  writeText(frameNodes.moon,moonLabel+' · '+tr(c.waxing?'росте':'спадає'));

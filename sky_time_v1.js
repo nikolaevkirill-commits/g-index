@@ -266,6 +266,9 @@ function beginPlayback(s,started){
     // writing the last frame. Unfocused controls still use normal update().
     const focused=document.activeElement;
     if(focused?.matches('.nr-route.active .sr-time-controls button[data-time-play]')){
+     // Preserve the keyboard position instead of letting Chromium drop it to body.
+     focused.closest('.sr-time-controls').querySelector('[data-time-now]')?.focus({preventScroll:true});
+     if(!playing||selected!==end)return;
      focused.disabled=true;
      if(!playing||selected!==end)return; // a blur handler changed the clock
     }
