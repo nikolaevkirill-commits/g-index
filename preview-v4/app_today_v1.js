@@ -189,7 +189,7 @@ function drawHeroSky(canvas,state,t,size){
   // The lit limb faces the Sun in the local tangent plane.
   const k=1-2*state.illum;
   g.fillStyle='#f3eedb';g.beginPath();g.arc(0,0,R,-Math.PI/2,Math.PI/2,false);g.ellipse(0,0,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,k>0);g.fill();
-  const halo=g.createRadialGradient(0,0,R,0,0,R*2.6);halo.addColorStop(0,'rgba(240,236,210,'+(.18*f+.05)+')');halo.addColorStop(1,'rgba(240,236,210,0)');g.fillStyle=halo;g.beginPath();g.arc(0,0,R*2.6,0,Math.PI*2);g.fill();
+  const halo=g.createRadialGradient(0,0,R,0,0,R*2.6);halo.addColorStop(0,'rgba(240,236,210,'+(.18*state.illum+.05)+')');halo.addColorStop(1,'rgba(240,236,210,0)');g.fillStyle=halo;g.beginPath();g.arc(0,0,R*2.6,0,Math.PI*2);g.fill();
   g.restore();}
  // ground and readability scrim (text sits on the left)
  // a low hill line, then fade into the card colour below the sky band

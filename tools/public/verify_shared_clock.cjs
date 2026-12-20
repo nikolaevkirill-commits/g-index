@@ -242,6 +242,30 @@ const server=http.createServer(async(req,res)=>{
    const second=await clockRange.getAttribute('aria-valuetext');
    assert.equal(first.split(' · ')[0],second.split(' · ')[0],'local wall time repeats');
    assert.notEqual(first.split(' · ')[1],second.split(' · ')[1],'UTC offsets disambiguate the repeated hour');
+   if(entry==='index.html'&&width===390){
+    // Exercise the real worker at every hour, including moonrise and daylight Moon.
+    await p.evaluate(async()=>{
+     const worker=new Worker(new URL('./preview-v4/app_today_v1.js',location.href));
+     try{
+      for(let hour=0;hour<24;hour++){
+       const at=Date.UTC(2026,11,14,hour);
+       await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('hero bitmap timeout '+hour)),8000);
+        worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message+' at '+hour));};
+        worker.onmessage=({data})=>{
+         clearTimeout(timer);
+         const image=data?.image;
+         const ok=image?.width===320&&image?.height===200;
+         image?.close();
+         if(ok)resolve();else reject(Error('missing hero bitmap '+hour));
+        };
+        worker.postMessage({snap:{at,mode:'playing',loc:{lat:50.45,lon:30.52}},size:{width:320,height:200,dpr:1},level:0,t:hour*72});
+       });
+      }
+     }finally{worker.terminate();}
+     if(document.getElementById('__errOverlay')?.textContent)throw Error('in-page error during clock test');
+    });
+   }
    assert.deepEqual(errors,[]);
    results.push({entry,width,visible,reference,a,b,lengths,errors});
    await ctx.close();
