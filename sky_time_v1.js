@@ -682,7 +682,7 @@ function installHorizon(panel){
  <polygon fill="#364462" opacity=".56" points="-420,51 -20,51 0,44 16,42 22,44 36,39 55,45 71,42 95,49 107,47 137,51 185,48 211,50 232,46 246,47 275,41 287,44 304,40 324,47 347,42 358,43 380,38 408,45 455,51 810,51 810,62 -420,62"/>
  <polygon fill="#162942" opacity=".83" points="-420,52 -8,44 18,50 41,49 75,57 104,54 117,55 149,52 172,56 203,57 233,53 261,56 280,52 302,54 338,46 352,48 374,45 406,51 810,52 810,65 -420,65"/>
  <polygon fill="url(#srEarth)" points="-420,53 -10,48 18,56 42,55 74,60 115,63 136,59 179,61 195,64 235,61 282,58 312,60 350,55 388,51 420,47 810,53 810,118 -420,118"/>
- <g data-lunar visibility="hidden"><circle r="5" fill="#334564"/><path style="fill:#f2f5ff;stroke:none"/></g>`;
+ <g data-lunar opacity="0" aria-hidden="true"><circle r="5" fill="#334564"/><path style="fill:#f2f5ff;stroke:none"/></g>`;
  const stars=group.querySelector('[data-stars]');
  // Stable texture, not a catalog or a set of constellation positions.
  let seed=821;
@@ -722,14 +722,14 @@ function installHorizon(panel){
   if(twilight>0&&day<1)writeAttribute(warm,'cx',x);
   if(alt>-6){writeAttribute(haze,'cx',x);writeAttribute(haze,'cy',y);}
   const {moon:body,limb,illum:lit}=skySample(s),ma=body?.alt;
-  if(!(ma>0&&lit>0)){writeAttribute(moon,'visibility','hidden');return;}
+  if(!(ma>0&&lit>0)){writeAttribute(moon,'opacity',0);return;}
   const rx=5*Math.abs(1-2*lit);
   moon.querySelector('path').setAttribute('d','M0 -5A5 5 0 0 1 0 5A'+rx+' 5 0 0 '+(lit>.5?1:0)+' 0 -5Z');
   // Separate coincident glyphs horizontally, preserving exact altitude.
   const mx=Math.abs(Y(ma)-y)<20?x+(x<195?28:-28):x;
   writeAttribute(moon,'transform','translate('+mx+' '+Y(ma)+') rotate('+limb+')');
   writeAttribute(moon,'opacity',smooth(0,6,ma)*(1-.34*day)*smooth(0,.04,lit));
-  writeAttribute(moon,'visibility','visible');
+
  };
 }
 function renderToday(s){
@@ -810,7 +810,7 @@ function renderToday(s){
   }
  }catch{
   renderToday.readyClock=null;
-  svg.querySelector('[data-lunar]')?.setAttribute('visibility','hidden');
+  svg.querySelector('[data-lunar]')?.setAttribute('opacity','0');
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
   panel.querySelector('[data-time-sun]').style.visibility='hidden';

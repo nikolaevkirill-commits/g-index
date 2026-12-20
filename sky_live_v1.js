@@ -236,17 +236,20 @@ const observingCopy=[
  {look:'Où regarder',sunCare:'Ne regardez pas directement le Soleil.',low:'bas',high:'haut',map:'Carte de l’horizon',shadow:'Lune sous l’horizon'}
 ];
 const direction=az=>DIRECTIONS[li()][Math.round(az/45+8)%8];
-const summaryContent=new WeakMap(),horizonKeys=new WeakMap(),spareRows=new WeakMap();
-// Reserve detached ranks at mount. Only bodies above the horizon enter the list.
+const summaryContent=new WeakMap(),horizonKeys=new WeakMap();
+// Keep fixed DOM slots, including text nodes. An object crossing the horizon
+// changes visibility and accessible names without inserting any descendants.
 function prepareRanks(list){
- const rows=[];
- for(let i=list.childElementCount;i<BODIES.length;i++){
+ while(list.childElementCount<BODIES.length){
   const row=document.createElement('li');
-  row.append(document.createElement('strong'),document.createElement('span'));
-  rows.push(row);
+  row.hidden=true;
+  for(const tag of ['strong','span']){
+   const label=document.createElement(tag);
+   label.append(document.createTextNode(''));
+   row.append(label);
+  }
+  list.append(row);
  }
- spareRows.set(list,rows);
- return rows;
 }
 function horizonSummary(c,summary){
  const words=plainSky[li()],guide=observingCopy[li()];
@@ -264,14 +267,19 @@ function horizonSummary(c,summary){
   }
   if(horizonKeys.get(list)===key)return null;
   horizonKeys.set(list,key);
-  const spare=spareRows.get(list)||prepareRanks(list);
-  while(list.childElementCount>up.length)spare.push(list.removeChild(list.lastElementChild));
+  if(list.childElementCount<BODIES.length)prepareRanks(list);
+  for(let i=up.length;i<list.childElementCount;i++){
+   const row=list.children[i];
+   if(row.hidden)continue;
+   row.hidden=true;delete row.dataset.lookBody;
+   writeText(row.firstElementChild,'');writeText(row.lastElementChild,'');
+  }
   for(const [rank,body] of up.entries()){
-   const row=list.children[rank]||spare.pop();
+   const row=list.children[rank];
    if(row.dataset.lookBody!==body)row.dataset.lookBody=body;
    writeText(row.firstElementChild,name(body));
    writeText(row.lastElementChild,description(body));
-   if(!row.parentNode)list.append(row);
+   if(row.hidden)row.hidden=false;
   }
   writeText(summary.firstElementChild,words.up+' · '+guide.look);
   writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
@@ -390,6 +398,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-summary .nr-sl-chart-note,.nr-sl-summary .nr-sl-none{margin:5px 0 0;color:#e1e9fa;opacity:1;line-height:1.35}
 .nr-sl[data-clock-mode=playing] .nr-sl-summary{will-change:transform}
 .nr-sl-above{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px;margin:5px 0 0;padding:0}
+.nr-sl-above li[hidden]{display:none!important}
 .nr-sl-above li{contain:layout paint;overflow-wrap:anywhere;min-width:0;padding:3px 5px;background:#101d35;border-radius:6px;line-height:1.25}
 .nr-sl-above strong{display:block;font-size:.86rem}.nr-sl-above span{display:block;color:#cfddf3;font-size:.76rem;min-block-size:2.5em}
 @media(max-width:400px){.nr-sl{padding:12px}.nr-sl .sr-time-controls{padding:6px 10px}.nr-sl .sr-time-controls button{padding-inline:7px}.nr-sl .nr-sl-sky{margin-top:4px}}
