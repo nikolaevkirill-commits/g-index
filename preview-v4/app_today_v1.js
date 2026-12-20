@@ -24,7 +24,7 @@ if(typeof document==='undefined'){
  return;
 }
 const scriptURL=document.currentScript?.src;
-let painter,painting,queued,failed=false,epoch=0,stopAt=null;
+let warmPainter,painter,painting,queued,failed=false,epoch=0,stopAt=null;
 function stopPainting(){epoch++;queued=null;}
 function background(job){
  if(failed||!scriptURL||!window.Worker||!window.OffscreenCanvas)return false;
@@ -37,7 +37,7 @@ function background(job){
  };
  try{
   if(!painter){
-   painter=new Worker(scriptURL);
+   painter=warmPainter||new Worker(scriptURL);warmPainter=null;
    painter.onerror=painter.onmessageerror=fallback;
    painter.onmessage=({data})=>{
     const image=data?.image;
@@ -194,6 +194,12 @@ function syncHeroSky(root,clock){
  const snap=clock||window.SRSkyTime?.snapshot?.();
  const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
  const stopped=snap?.mode==='selected'&&snap.at===stopAt;
+ if(snap?.mode==='selected'&&!stopped&&!painter&&!warmPainter&&!failed&&!heroMotionReduced()&&window.Worker&&window.OffscreenCanvas){
+  try{
+   const w=warmPainter=new Worker(scriptURL);
+   w.onerror=()=>{if(warmPainter===w){warmPainter=null;w.terminate();failed=true;}};
+  }catch{failed=true;}
+ }
  stopAt=null;
  if((snap?.mode==='playing'||stopped)&&snap.loc&&!heroMotionReduced()&&!failed){
   const {width,height}=window.SRSkyTime.canvasSize?.(canvas)||canvas.getBoundingClientRect();

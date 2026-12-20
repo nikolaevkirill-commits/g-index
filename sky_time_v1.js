@@ -316,12 +316,22 @@ function controls(host){
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
  const track=range.nextElementSibling,fill=track.firstElementChild,thumb=track.lastElementChild;
  const dayLabel=el.querySelector('[data-time-label]'),hint=el.querySelector('[data-time-help]');
- let lastInstant=null,lastStart=null,lastEnd=null;
+ let lastInstant=null,lastStart=null,lastEnd=null,resume=null;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
  return update;
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
+  // A paused seek already rendered this exact civil instant, including DST offset.
+  if(s.resuming&&resume&&resume.at===s.at&&resume.zone===s.zone&&resume.lang===language()&&s.allowed&&s.mode==='playing'&&!play.disabled){
+   key=resume.key;
+   text(play,resume.pause);
+   text(mode,resume.label);
+   writeAttribute(play,'aria-pressed','true');
+   writeAttribute(el,'data-mode','playing');
+   resume=null;
+   return;
+  }
   const time=timeText(s.at,s.zone);
   // Resuming the selected instant keeps the native thumb in place.
   if(lastInstant!==s.at||lastStart!==s.start||lastEnd!==s.end||s.mode!=='playing'){
@@ -339,7 +349,10 @@ function controls(host){
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
   // Keep the numeric clock live. Only rebuild the static controls at a state or offset change.
   const nextKey=[s.mode,s.date,s.zone,language(),s.allowed,offset,s.at>=s.end-1].join('|');
-  if(nextKey===key)return;
+  if(nextKey===key){
+   if(resume&&s.mode==='selected')resume.at=s.at;
+   return;
+  }
   key=nextKey;
   text(dayLabel,t('day'));
   text(play,t(s.mode==='playing'?'pause':'play'));
@@ -352,6 +365,9 @@ function controls(host){
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
   text(mode,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
+  resume=s.mode==='selected'&&!reason?{at:s.at,zone:s.zone,lang:language(),pause:t('pause'),
+   key:['playing',s.date,s.zone,language(),s.allowed,offset,false].join('|'),
+   label:[t('running'),dateFormatter.format(s.at),human].filter(Boolean).join(' · ')}:null;
 
   // Reserve the exact translated height, including wrapping at large text sizes.
   hint.hidden=false;
