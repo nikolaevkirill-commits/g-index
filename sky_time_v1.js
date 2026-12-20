@@ -200,7 +200,7 @@ function toggle(){
  // The selected instant is already painted. Acknowledge the press immediately,
  // then start the linked visualisations together on the next display cycle.
  if(s.mode==='selected'){
-  text(this,t('pause'));
+  text(this.firstElementChild,t('pause'));
   writeAttribute(this,'aria-pressed','true');
   frame=requestAnimationFrame(()=>{if(playing)beginPlayback(s,started);});
  }else beginPlayback(s,started);
@@ -276,6 +276,9 @@ function isolateClock(){
   display:block;position:absolute;inset:0;contain:strict;overflow:hidden;
   font:inherit;font-variant-numeric:tabular-nums;margin:0;white-space:nowrap}
  .sr-time-controls label{position:relative}
+ .sr-time-controls button[data-time-play]{display:inline-grid!important;justify-items:center;align-items:center;max-width:100%;overflow-wrap:anywhere}
+ .sr-time-controls button[data-time-play]>span,.sr-time-controls button[data-time-play]::before{grid-area:1/1;pointer-events:none}
+ .sr-time-controls button[data-time-play]::before{content:attr(data-rest-label);visibility:hidden}
  .sr-time-controls [data-time-mode]{padding-block-start:8px}
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage time{
   display:inline-block;contain:layout;isolation:isolate}
@@ -311,7 +314,7 @@ function controls(host){
  isolateClock();
  const el=document.createElement('div');
  el.className='sr-time-controls';
- el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"><span class="sr-time-track" aria-hidden="true"><i></i><b></b></span></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
+ el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"><span class="sr-time-track" aria-hidden="true"><i></i><b></b></span></label><div><button type="button" data-time-play><span></span></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
  // The small preview and the full slider are often several screens apart.
  // Keep every seek, focus and stop exact, including a stop outside the viewport.
  let visible=true;
@@ -338,7 +341,7 @@ function controls(host){
   // A paused seek already rendered this exact civil instant, including DST offset.
   if(s.resuming&&resume&&resume.at===s.at&&resume.zone===s.zone&&resume.lang===language()&&s.allowed&&s.mode==='playing'&&!play.disabled){
    key=resume.key;
-   text(play,resume.pause);
+   text(play.firstElementChild,resume.pause);
    text(mode,resume.label);
    writeAttribute(play,'aria-pressed','true');
    writeAttribute(el,'data-mode','playing');
@@ -368,7 +371,8 @@ function controls(host){
   }
   key=nextKey;
   text(dayLabel,t('day'));
-  text(play,t(s.mode==='playing'?'pause':'play'));
+  writeAttribute(play,'data-rest-label',t('play'));
+  text(play.firstElementChild,t(s.mode==='playing'?'pause':'play'));
   const reason=!s.allowed?t('motion'):s.mode==='selected'&&s.at>=s.end-1?t('endOfDay'):'';
   if(play.disabled!==Boolean(reason))play.disabled=Boolean(reason);
   if(play.title!==reason)play.title=reason;
