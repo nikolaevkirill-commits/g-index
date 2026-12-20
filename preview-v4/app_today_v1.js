@@ -2,6 +2,14 @@
    Інші модулі переставляють свої блоки під час рендеру, тому порядок відновлюється після кожної зміни
    складу секції (до відмальовування, без мерехтіння). */
 (()=>{'use strict';
+function fade(a,b,v){const u=Math.max(0,Math.min(1,(v-a)/(b-a)));return u*u*(3-2*u);}
+const skyBands=[
+ [-16,[5,10,28],[13,22,56],[26,37,82]],
+ [-7,[10,16,48],[34,40,92],[87,69,131]],
+ [0,[22,30,74],[97,75,139],[238,140,102]],
+ [7,[31,58,120],[90,111,174],[227,167,122]],
+ [19,[23,58,122],[61,111,179],[134,179,223]]
+];
 // The same versioned script serves as a classic worker. No blob URL or extra shell asset.
 if(typeof document==='undefined'){
  importScripts('../astronomy-engine-2.1.19.min.js');
@@ -115,12 +123,9 @@ function heroSkyState(snap,level,A){
  return {at:+at,sun,moon,phase,illum,level};
 }
 function skyColours(alt){
- // night < -12°, twilight to 0°, day above; muted so text stays readable.
- if(alt<-12)return ['#050a1c','#0d1638','#1a2552'];
- if(alt<-6)return ['#0a1030','#22285c','#4a3f7a'];
- if(alt<0)return ['#141a46','#4b3f80','#c27a6a'];
- if(alt<8)return ['#1f3a78','#5a6fae','#e3a77a'];
- return ['#173a7a','#3d6fb3','#86b3df'];
+ let i=1;while(i<skyBands.length-1&&alt>skyBands[i][0])i++;
+ const a=skyBands[i-1],b=skyBands[i],v=fade(a[0],b[0],alt);
+ return [1,2,3].map(n=>'rgb('+a[n].map((p,j)=>Math.round(p+(b[n][j]-p)*v)).join(',')+')');
 }
 function drawHeroSky(canvas,state,t,size){
  const r=size||window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect(),dpr=size?.dpr||Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
@@ -130,29 +135,39 @@ function drawHeroSky(canvas,state,t,size){
  const sky=g.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,c[0]);sky.addColorStop(.6,c[1]);sky.addColorStop(1,c[2]);
  g.fillStyle=sky;g.fillRect(0,0,W,horizon);
  g.fillStyle='rgba(10,15,36,1)';
- const dark=state.sun.alt<-6;
+ const dark=1-fade(-14,-3,state.sun.alt);
  if(dark){ // deterministic stars
   let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  for(let i=0;i<Math.round(W*band/1500);i++){const x=rnd()*W,y=rnd()*horizon*.95,s=rnd()*1.6+.6,tw=t?(.6+.4*Math.sin(t/900+i)):.85;g.globalAlpha=Math.min(1,(state.sun.alt<-12?1:.6)*tw*(.5+.5*x/W));g.fillStyle='#fff';g.beginPath();g.arc(x,y,s/2,0,Math.PI*2);g.fill();}
+  for(let i=0;i<Math.round(W*band/1500);i++){const x=rnd()*W,y=rnd()*horizon*.95,s=rnd()*1.6+.6,tw=t?(.6+.4*Math.sin(t/900+i)):.85;g.globalAlpha=Math.min(1,dark*tw*(.5+.5*x/W));g.fillStyle='#fff';g.beginPath();g.arc(x,y,s/2,0,Math.PI*2);g.fill();}
   g.globalAlpha=1;
  }
  if(state.level>0){ // aurora only on a NOAA storm forecast; stronger storms reach lower
   const amp=Math.min(1,.35+state.level*.13);
   for(let k=0;k<3;k++){
-   const band=g.createLinearGradient(0,0,0,horizon*.75);band.addColorStop(0,'rgba(120,255,190,0)');band.addColorStop(.55,'rgba(110,240,170,'+(dark?.22:.1)*amp+')');band.addColorStop(1,'rgba(160,90,255,0)');
+   const band=g.createLinearGradient(0,0,0,horizon*.75);band.addColorStop(0,'rgba(120,255,190,0)');band.addColorStop(.55,'rgba(110,240,170,'+(.1+.12*dark)*amp+')');band.addColorStop(1,'rgba(160,90,255,0)');
    g.fillStyle=band;g.beginPath();g.moveTo(0,horizon*.2);
    for(let x=0;x<=W;x+=8){const y=horizon*(.28+.12*k)+Math.sin(x/(70+k*25)+(t||0)/2400+k)*14;g.lineTo(x,y);}
    g.lineTo(W,0);g.lineTo(0,0);g.closePath();g.fill();
   }
  }
- const place=p=>{if(p.az<60||p.az>300||p.alt<-4)return null;return {x:W*.6+(p.az-60)/240*W*.36,y:horizon-Math.min(60,Math.max(-4,p.alt))/60*horizon*.42};};
- const sun=place(state.sun);
- if(sun){const glow=g.createRadialGradient(sun.x,sun.y,0,sun.x,sun.y,46);glow.addColorStop(0,'rgba(255,236,170,.95)');glow.addColorStop(.25,'rgba(255,210,120,.55)');glow.addColorStop(1,'rgba(255,190,110,0)');g.fillStyle=glow;g.beginPath();g.arc(sun.x,sun.y,46,0,Math.PI*2);g.fill();g.fillStyle='#fff4cf';g.beginPath();g.arc(sun.x,sun.y,8,0,Math.PI*2);g.fill();}
- const moon=place(state.moon);
- if(moon){const R=11;g.save();g.translate(moon.x,moon.y);
+ // Keep the entire azimuth circle in the eastern-to-western strip, including polar days.
+ const place=p=>({x:W*(.54+p.az/360*.42),y:horizon-Math.max(0,p.alt)/90*horizon*.78});
+ const sun=place(state.sun),warmth=fade(-14,0,state.sun.alt)*(1-fade(0,18,state.sun.alt));
+ if(warmth>0){
+  const glow=g.createRadialGradient(sun.x,horizon,0,sun.x,horizon,W*.45);
+  glow.addColorStop(0,'rgba(255,211,147,'+.74*warmth+')');glow.addColorStop(.5,'rgba(244,131,108,'+.31*warmth+')');glow.addColorStop(1,'rgba(244,131,108,0)');
+  g.fillStyle=glow;g.fillRect(0,0,W,horizon);
+ }
+ if(state.sun.alt>=0){
+  const glow=g.createRadialGradient(sun.x,sun.y,0,sun.x,sun.y,55);
+  glow.addColorStop(0,'#fffef1');glow.addColorStop(.14,'#fff1bc');glow.addColorStop(.18,'rgba(255,226,160,.76)');glow.addColorStop(.4,'rgba(255,210,120,.26)');glow.addColorStop(1,'rgba(255,190,110,0)');
+  g.fillStyle=glow;g.fillRect(sun.x-55,sun.y-55,110,110);
+ }
+ const moon=state.moon?.alt>0&&state.illum>0?place(state.moon):null;
+ if(moon){const R=11;g.save();g.globalAlpha=fade(0,5,-state.sun.alt)*fade(0,.04,state.illum);g.translate(moon.x,moon.y);
   g.fillStyle='rgba(40,48,80,.9)';g.beginPath();g.arc(0,0,R,0,Math.PI*2);g.fill();
   // lit part: phase 0 new, 180 full; waxing lit on the right (northern hemisphere view)
-  const waxing=state.phase<180,f=state.illum,k=Math.cos(Math.PI*f);
+  const waxing=state.phase<180,f=state.illum,k=1-2*f;
   g.fillStyle='#f3eedb';g.beginPath();g.arc(0,0,R,-Math.PI/2,Math.PI/2,!waxing);g.ellipse(0,0,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,(k>0)===waxing);g.fill();
   const halo=g.createRadialGradient(0,0,R,0,0,R*2.6);halo.addColorStop(0,'rgba(240,236,210,'+(.18*f+.05)+')');halo.addColorStop(1,'rgba(240,236,210,0)');g.fillStyle=halo;g.beginPath();g.arc(0,0,R*2.6,0,Math.PI*2);g.fill();
   g.restore();}
@@ -162,9 +177,6 @@ function drawHeroSky(canvas,state,t,size){
  const ground=g.createLinearGradient(0,horizon,0,Math.min(H,band+60));ground.addColorStop(0,'rgba(10,15,36,1)');ground.addColorStop(1,'rgba(10,15,36,0)');g.fillStyle=ground;g.fillRect(0,horizon,W,Math.min(H,band+60)-horizon);
  const scrim=g.createLinearGradient(0,0,W,0);scrim.addColorStop(0,'rgba(6,10,28,.78)');scrim.addColorStop(.45,'rgba(6,10,28,.5)');scrim.addColorStop(1,'rgba(6,10,28,.08)');g.fillStyle=scrim;g.fillRect(0,0,W,band);
 }
-const heroMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let heroMotionReduced=heroMotion.matches;
-heroMotion.addEventListener('change',e=>{heroMotionReduced=e.matches;if(observed)syncHeroSkySoon(observed);});
 function syncHeroSky(root){
  cancelAnimationFrame(HERO_SKY.raf);
  if(!heroActive(root))return;

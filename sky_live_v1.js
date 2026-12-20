@@ -245,8 +245,12 @@ function horizonSummary(c,summary){
  if(list&&up.length){
   // Rows have no interactive children. Update each altitude rank in place, including its identity.
   // Compare what is actually displayed, including rank, language and direction.
-  const labels=up.map(description);
-  const key=li()+'|'+up.join(',')+'|'+labels.join('|');
+  // Compare discrete visual bins before formatting translated labels.
+  let key=lang();
+  for(const body of up){
+   const {azimuth,altitude}=c.hz[body];
+   key+=body+Math.round(azimuth/45+8)%8+(altitude<15?'L':altitude>=45?'H':'M');
+  }
   if(horizonKeys.get(list)===key)return null;
   horizonKeys.set(list,key);
   while(list.childElementCount>up.length)list.lastElementChild.remove();
@@ -259,7 +263,7 @@ function horizonSummary(c,summary){
    }
    if(row.dataset.lookBody!==body)row.dataset.lookBody=body;
    writeText(row.firstElementChild,name(body));
-   writeText(row.lastElementChild,labels[rank]);
+   writeText(row.lastElementChild,description(body));
   }
   writeText(summary.firstElementChild,words.up+' · '+guide.look);
   writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
@@ -289,12 +293,12 @@ function writeText(el,value){
  else el.textContent=value;
 }
 let sunElements;
-function updateSun(card,c){
+function updateSun(card,c,instant){
  if(sunElements?.card!==card)sunElements={card,svg:card.querySelector('svg'),symbol:card.querySelector('[data-sun-symbol]'),labelNode:card.querySelector('small')};
  const {svg,symbol,labelNode}=sunElements;
  const {altitude,azimuth}=c.hz.Sun,up=altitude>0,y=(48-altitude*.39).toFixed(3);
  const label=tr(up?'над горизонтом':'під горизонтом')+(up?' · '+direction(azimuth):'');
- card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=c.time.toISOString();
+ card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=instant;
 
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
  symbol.style.transform='translate3d(0,'+((y-48)*100/96)+'%,0)';
@@ -406,13 +410,13 @@ function watchMoon(box){
  moonObserver.observe(box);
 }
 let moonNodes;
-function drawMoon(c,stopping=false){
+function drawMoon(c,stopping=false,instant=c.time.toISOString()){
  if(!moonNodes?.svg.isConnected){
   const box=host?.querySelector('.nr-sl-moonbox'),svg=box?.querySelector('.nr-sl-moon');if(!svg)return;
   moonNodes={box,svg};
  }
  const {box,svg}=moonNodes;
- svg.dataset.at=c.time.toISOString();
+ svg.dataset.at=instant;
  const size=152,r=size/2-4,k=c.fraction,rx=Math.abs(1-2*k)*r,sweep=k>0.5?1:0,th=rad(c.limb);
  const label=moonLight(Math.round(k*100));
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
@@ -426,7 +430,7 @@ function drawMoon(c,stopping=false){
  if(moonCanvas.parentElement!==box)svg.after(moonCanvas);
  if(moonCanvas.getAttribute('aria-label')!==label)moonCanvas.setAttribute('aria-label',label);
  const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152,playing:host.dataset.clockMode==='playing',onStopError:stopping?()=>{if(last===c&&active())showSvg();}:null});
- if(ok){moonCanvas.dataset.at=c.time.toISOString();if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
+ if(ok){moonCanvas.dataset.at=instant;if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
 }
 const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMedia('(prefers-reduced-data:reduce)');
 function active(){return !document.hidden&&location.hash.split('?')[0]==='#panch';}
@@ -501,7 +505,7 @@ function render(state){
  const context=[lang(),s.zone,observerKey(c.loc),c.loc?.example,c.loc&&SRSkyTime.cityLabel(c.loc)].join('|');
  // The final selected instant still needs dynamic content but not a second
  // pass over unchanged navigation, source links and observer settings.
- const moving=(s.mode==='playing'||(s.playbackStop&&host.dataset.clockMode==='playing'))&&clockContext===context&&host.dataset.state==='ready'&&host.querySelector('.nr-sl-top')&&host.dataset.clockMode!=='now';
+ const moving=(s.mode==='playing'||(s.playbackStop&&host.dataset.clockMode==='playing'))&&clockContext===context&&host.dataset.state==='ready'&&frameNodes?.overlay?.isConnected&&host.dataset.clockMode!=='now';
  const same=moving&&s.resuming&&frameNodes&&Object.values(frameNodes).every(node=>!node||node.isConnected)&&last&&+last.time===s.at;
  clockContext=context;
  last=c;
@@ -526,14 +530,16 @@ function render(state){
  // FP569k: near a new Moon say when it is (computed), instead of only «<1 %».
  let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
  const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
- const summary=host.querySelector('.nr-sl-summary');
+ const summary=moving&&frameNodes?.summary?.isConnected?frameNodes.summary:host.querySelector('.nr-sl-summary');
  const nextSummary=c.loc?horizonSummary(c,summary):'';
  if(nextSummary!==null&&summaryContent.get(summary)!==nextSummary){
   summary.innerHTML=nextSummary;
   summaryContent.set(summary,nextSummary);
  }
  // Stable interactive links live outside the refreshed numeric content. Dot identity survives every tick.
- let content=host.querySelector('[data-live-content]');
+ const reuse=moving&&frameNodes?.summary===summary&&Object.values(frameNodes).every(n=>!n||n.isConnected);
+ let content=reuse?frameNodes.content:host.querySelector('[data-live-content]');
+ if(!reuse){
  if(!content){content=document.createElement('div');content.dataset.liveContent='';host.append(content);const links=document.createElement('p');links.className='nr-sl-sources';links.innerHTML='<span></span>: <a href="https://www.spaceweather.gov/noaa-scales-explanation" target="_blank" rel="noopener noreferrer">NOAA G</a> · <a href="https://www.spaceweather.gov/products/aurora-30-minute-forecast" target="_blank" rel="noopener noreferrer">OVATION</a> · <a href="https://wdc.kugi.kyoto-u.ac.jp/poles/polesexp.html" target="_blank" rel="noopener noreferrer">IGRF-14</a>';host.append(links);}
  let ovation=host.querySelector('[data-local-ovation]');
  if(!ovation){
@@ -573,14 +579,15 @@ function render(state){
  }
  if(!frameNodes||frameNodes.content!==content||Object.values(frameNodes).some(node=>node&&!node.isConnected)){
   const find=selector=>content.querySelector(selector);
-  frameNodes={content,overlay:find('.nr-sl-light'),sun:find('.nr-sl-suncard'),details:find('.nr-sl-positions'),
+  frameNodes={content,summary,ovation,overlay:find('.nr-sl-light'),sun:find('.nr-sl-suncard'),details:find('.nr-sl-positions'),
    sky:find('.nr-sl-sky'),moon:find('.nr-sl-moonbox>span'),note:find('.nr-sl-moonbox>small'),aurora:find('[data-aurora-content]'),foot:find('.nr-sl-foot')};
+ }
  }
  // Keep the animated opacity on its own layer, outside the inherited style tree.
  const overlay=frameNodes.overlay;
  if(+overlay.style.opacity!==+light)overlay.style.opacity=light;
  if(c.loc){
-  updateSun(frameNodes.sun,c);
+  updateSun(frameNodes.sun,c,instant);
   const details=frameNodes.details;
   if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
    const air=content.querySelector('.nr-sl-air');
@@ -591,8 +598,10 @@ function render(state){
  }
  writeText(frameNodes.moon,moonLabel+' · '+tr(c.waxing?'росте':'спадає'));
  writeText(frameNodes.note,c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
+ if(!moving){
  const aurora=frameNodes.aurora,forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
+ }
  if(footVisible||(s.mode!=='playing'&&!s.playbackStop)){
   const foot=frameNodes.foot;
   let stamp=foot.querySelector('time');
@@ -603,7 +612,7 @@ function render(state){
   }
   SRSkyTime.clockText(stamp,SRSkyTime.timeText(s.at,zone));
  }
- drawMoon(c,s.playbackStop);
+ drawMoon(c,s.playbackStop,instant);
 }
 function sync(){
  clearTimeout(retry);
