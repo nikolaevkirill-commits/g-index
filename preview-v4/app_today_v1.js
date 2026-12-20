@@ -48,8 +48,11 @@ function background(job){
      if(current.epoch===epoch&&canvas.isConnected&&heroActive(root)&&HERO_SKY.visible){
       if(canvas.width!==image.width)canvas.width=image.width;
       if(canvas.height!==image.height)canvas.height=image.height;
-      const g=canvas.getContext('2d');
-      g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
+      if(canvas.srBitmap)canvas.srBitmap.transferFromImageBitmap(image);
+      else{
+       const g=canvas.getContext('2d');
+       g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
+      }
       canvas.hidden=false;
       if(current.stopped)canvas.dispatchEvent(new CustomEvent('sr:sky-painted',{bubbles:true,detail:{at:current.payload.snap.at}}));
       // Continue night-time twinkling after the exact terminal bitmap is displayed.
@@ -203,6 +206,18 @@ function syncHeroSky(root,clock){
  if(!HERO_SKY.visible)return;
  let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
+ if(canvas.srBitmap===undefined){
+  canvas.srBitmap=null;
+  try{
+   if(window.OffscreenCanvas&&OffscreenCanvas.prototype.transferToImageBitmap){
+    const surface=new OffscreenCanvas(1,1);
+    if(surface.getContext('2d')){
+     canvas.srBitmap=canvas.getContext('bitmaprenderer');
+     if(canvas.srBitmap)canvas.srSurface=surface;
+    }
+   }
+  }catch{}
+ }
  const snap=clock||window.SRSkyTime?.snapshot?.();
  const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
  const stopped=snap?.mode==='selected'&&snap.at===stopAt;
@@ -226,7 +241,15 @@ function syncHeroSky(root,clock){
  const reduce=heroMotionReduced();
  const animate=!reduce&&(state.sun.alt<-6||state.level>0);
  let last=0;
- const frame=t=>{if(!canvas.isConnected||!heroActive(root))return;if(!animate||t-last>=66){last=t;drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
+ const frame=t=>{if(!canvas.isConnected||!heroActive(root))return;if(!animate||t-last>=66){last=t;
+   if(canvas.srBitmap){
+    const rect=window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect();
+    const surface=canvas.srSurface;
+    drawHeroSky(surface,state,animate?t:0,{width:rect.width,height:rect.height,dpr:Math.min(2,devicePixelRatio||1)});
+    if(canvas.width!==surface.width)canvas.width=surface.width;
+    if(canvas.height!==surface.height)canvas.height=surface.height;
+    canvas.srBitmap.transferFromImageBitmap(surface.transferToImageBitmap());
+   }else drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
  frame(animate?performance.now():0);
 }
 // FP573: Today keeps the day card, Sun, space weather, day line, week and signals open. NOAA warnings, the planet

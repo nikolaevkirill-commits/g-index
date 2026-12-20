@@ -501,6 +501,12 @@ function render(state){
  if(!active()||!window.SRSkyTime)return;
  if(!mount()){clearTimeout(retry);retry=setTimeout(render,250);return;}
  const s=state?.detail?.at!==undefined?state.detail:SRSkyTime.snapshot();
+ if(s.resuming&&last&&+last.time===s.at&&host.dataset.clockMode==='selected'&&host.dataset.state==='ready'&&frameNodes?.overlay?.isConnected&&
+    clockContext===[lang(),s.zone,observerKey(s.loc),s.loc?.example,s.loc&&SRSkyTime.cityLabel(s.loc)].join('|')&&Object.values(frameNodes).every(n=>!n||n.isConnected)){
+  host.dataset.clockMode='playing';
+  updateControls(s);
+  return;
+ }
  let c;try{c=frameFor(s);}catch(e){if(host.dataset.state!=='error')host.dataset.state='error';markSkyReady(false);return;}
  const context=[lang(),s.zone,observerKey(c.loc),c.loc?.example,c.loc&&SRSkyTime.cityLabel(c.loc)].join('|');
  // The final selected instant still needs dynamic content but not a second
