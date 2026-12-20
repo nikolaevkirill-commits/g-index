@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
 <script>window.NR_PUBLIC_BUILD=true;</script>
+<link rel="preload" as="script" href="consumer_authority_v1.js">
 <script src="preview-v4/public_preview_policy.js"></script>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.nikolaev-kirill.workers.dev https://services.swpc.noaa.gov https://kp.gfz.de https://sidc.be https://www.sidc.be https://corsproxy.io https://api.allorigins.win https://api.codetabs.com https://proxy.corsfix.com https://www.gi.alaska.edu https://www.timeanddate.com https://www.vaisnavacalendar.info https://ics.calendarlabs.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'" />
@@ -9,6 +10,8 @@
 <meta name="referrer" content="no-referrer" />
 <meta name="text-scale" content="scale" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<link rel="preload" as="script" href="./civil_time_v1.js?v=fp569f-global">
+<link rel="preload" as="script" href="locale_core_v1.js?v=fp569r-release">
 <script src="consumer_authority_v1.js"></script>
 <script>
 (function(){
@@ -28,11 +31,13 @@
    document.removeEventListener('visibilitychange',close);
    window.removeEventListener('hashchange',close);
    window.removeEventListener('pagehide',close);
+   window.removeEventListener('offline',close);
   };
   document.addEventListener('DOMContentLoaded',close,{once:true});
   window.addEventListener('pagehide',close);
   window.addEventListener('hashchange',close);
   document.addEventListener('visibilitychange',close);
+  window.addEventListener('offline',close);
   request.then(feed=>{
    if(closed||!launch?.isConnected||document.hidden||navigator.onLine===false||!window.NRLocale)return;
    const now=Date.now(),zone='Europe/Kyiv',day=NRCivilTime.dayKey(now,zone);
@@ -94,45 +99,6 @@
 <link rel="preload" as="script" href="./product_render_queue_v1.js">
 <link rel="preload" as="script" href="./local_storage_v1.js">
 <link rel="preload" as="script" href="play_channel.js">
-<link rel="preload" as="script" href="astronomy-engine-2.1.19.min.js">
-<link rel="preload" as="script" href="./engine_tag_parser.js">
-<link rel="preload" as="script" href="moon_phase_v1.js">
-<link rel="preload" as="script" href="expert_start_advice_v1.js?v=1">
-<link rel="preload" as="script" href="three_day_forecast_v1.js?v=fp577-natal-strip">
-<link rel="preload" as="script" href="forecast_day_timeline_v1.js?v=fp573-day-strip">
-<link rel="preload" as="script" href="p0_layout_v1.js?v=fp576-glass">
-<link rel="preload" as="script" href="score_semantics_v1.js">
-<link rel="preload" as="script" href="forecast_journal_v1.js">
-<link rel="preload" as="script" href="calendar_context_v1.js">
-<link rel="preload" as="script" href="preview-v4/design_b/scenes/locale_extra_v1.js">
-<link rel="preload" as="script" href="preview-v4/locale_bridge_v1.js?v=fp569r-release">
-<link rel="preload" as="script" href="preview-v4/design_b/states/states.js">
-<link rel="preload" as="script" href="preview-v4/design_b/palette/palette.js">
-<link rel="preload" as="script" href="./push_client_v1.js">
-<link rel="preload" as="script" href="./mobile_navigation_v1.js">
-<link rel="preload" as="script" href="./plan_calendar_v1.js">
-<link rel="preload" as="script" href="./native_reminder_v1.js">
-<link rel="preload" as="script" href="./native_reminder_ui_v1.js">
-<link rel="preload" as="script" href="./onboarding_v1.js">
-<link rel="preload" as="script" href="./local_telemetry_v1.js">
-<link rel="preload" as="script" href="./decision_journal_v1.js">
-<link rel="preload" as="script" href="./audit_copy_v1.js">
-<link rel="preload" as="script" href="./privacy_accessibility_v1.js">
-<link rel="preload" as="script" href="panchanga_civil_adapter.js">
-<link rel="preload" as="script" href="panchanga_app_bridge.js">
-<link rel="preload" as="script" href="panchanga_civil_scene.js">
-<link rel="preload" as="script" href="observance_source_registry_v1.js">
-<link rel="preload" as="script" href="own_calendar_v1.js">
-<link rel="preload" as="script" href="research_observances_view.js?v=fp568-review-20261107">
-<link rel="preload" as="script" href="panchanga_civil_view.js?v=fp569f-global">
-<link rel="preload" as="script" href="dayline_i18n_v1.js">
-<link rel="preload" as="script" href="lunar_core_v1.js?v=fp572-lunar-display">
-<link rel="preload" as="script" href="dayline_adapter_v1.js?v=fp572-lunar">
-<link rel="preload" as="script" href="dayline_async_v1.js?v=fp573-offline">
-<link rel="preload" as="script" href="dayline_view_v1.js?v=fp573-names">
-<link rel="preload" as="script" href="preview-v4/design_candidate.js">
-<link rel="preload" as="script" href="preview-v4/design_scale.js">
-<link rel="preload" as="script" href="preview-v4/design_b/scenes/scenes.js?v=fp569c-scenes-provenance">
 <script src="./sw_update_coordination_v1.js?v=fp573-drain"></script>
 <style id="nr-startup-style">
 html.nr-shell-starting { background:#11151b; }
@@ -304,6 +270,17 @@ function __nrUtcJdToTt(jdUTC) {
   <meta name="twitter:description" content="Геомагнітна активність + Panchanga у реальному часі. Advisory / R&D." />
   <meta name="twitter:image" content="https://nikolaevkirill-commits.github.io/g-index/icon512.png" />
 
+</head>
+<body>
+<div id="nrLaunch" aria-hidden="true"><div class="nrs-launch"><svg viewBox="0 0 200 200" focusable="false"><defs><pattern id="nrsLH" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.2" stroke="currentColor" stroke-width=".8"/></pattern></defs><g fill="none" stroke="currentColor"><circle class="nrs-orbit-draw" pathLength="1" cx="100" cy="100" r="40" stroke-width=".8" opacity=".7"/><circle class="nrs-orbit-draw d2" pathLength="1" cx="100" cy="100" r="62" stroke-width=".8" opacity=".5"/><circle class="nrs-orbit-draw d3" pathLength="1" cx="100" cy="100" r="84" stroke-width=".7" opacity=".35"/></g><g class="nrs-ticks" stroke="currentColor" stroke-width=".8" opacity=".45"><line x1="190.0" y1="100.0" x2="195.0" y2="100.0"/><line x1="187.6" y1="120.8" x2="192.4" y2="121.9"/><line x1="180.4" y1="140.4" x2="184.9" y2="142.6"/><line x1="168.9" y1="157.9" x2="172.8" y2="161.1"/><line x1="153.7" y1="172.2" x2="156.7" y2="176.2"/><line x1="135.6" y1="182.6" x2="137.6" y2="187.2"/><line x1="115.6" y1="188.6" x2="116.5" y2="193.6"/><line x1="94.8" y1="189.8" x2="94.5" y2="194.8"/><line x1="74.2" y1="186.2" x2="72.8" y2="191.0"/><line x1="55.0" y1="177.9" x2="52.5" y2="182.3"/><line x1="38.2" y1="165.5" x2="34.8" y2="169.1"/><line x1="24.8" y1="149.5" x2="20.6" y2="152.2"/><line x1="15.4" y1="130.8" x2="10.7" y2="132.5"/><line x1="10.6" y1="110.4" x2="5.6" y2="111.0"/><line x1="10.6" y1="89.6" x2="5.6" y2="89.0"/><line x1="15.4" y1="69.2" x2="10.7" y2="67.5"/><line x1="24.8" y1="50.5" x2="20.6" y2="47.8"/><line x1="38.2" y1="34.5" x2="34.8" y2="30.9"/><line x1="55.0" y1="22.1" x2="52.5" y2="17.7"/><line x1="74.2" y1="13.8" x2="72.8" y2="9.0"/><line x1="94.8" y1="10.2" x2="94.5" y2="5.2"/><line x1="115.6" y1="11.4" x2="116.5" y2="6.4"/><line x1="135.6" y1="17.4" x2="137.6" y2="12.8"/><line x1="153.7" y1="27.8" x2="156.7" y2="23.8"/><line x1="168.9" y1="42.1" x2="172.8" y2="38.9"/><line x1="180.4" y1="59.6" x2="184.9" y2="57.4"/><line x1="187.6" y1="79.2" x2="192.4" y2="78.1"/></g><circle cx="100" cy="100" r="18" fill="none" stroke="currentColor" stroke-width="1"/><path d="M100 82A18 18 0 0 0 100 118A6.16 18 0 0 0 100 82Z" fill="url(#nrsLH)"/><g class="nrs-planet"><circle cx="100" cy="38" r="3.6" fill="currentColor"/></g><g class="nrs-planet slow"><circle cx="100" cy="16" r="2.4" style="fill:var(--nrs-accent)"/></g></svg><div class="nrs-word">SkyRhythm</div></div></div>
+<style>
+#nrFirstDay{contain:layout paint style;position:fixed;inset:0;z-index:2147483001;visibility:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#f4f6ff;background:radial-gradient(ellipse at 50% 32%,#233e6a,#0a1427 67%);font:500 16px/1.4 system-ui;text-align:center;padding:16px;overflow:auto}
+#nrFirstDay h2{font-size:1.3em;color:inherit;margin:0 0 8px}
+#nrFirstDay strong.nr-o-score{display:grid;place-items:center;width:112px;height:112px;border-radius:50%;font:500 48px/1 system-ui;border:1px solid #9dc8f6;color:#fff;background:#152944;box-shadow:0 0 35px #71b5ff30;margin:6px 0 14px}
+#nrFirstDay a{color:#10203c;background:#b9ddff;padding:12px 32px;min-height:44px;box-sizing:border-box;text-decoration:none;border-radius:28px;margin:8px 0}
+#nrFirstDay time{color:#b1d9ff}#nrFirstDay small{color:#c3cee0;margin-top:12px}
+</style>
+<script>window.nrMountFirstDay?.(document.getElementById('nrLaunch'));</script>
   <!-- v88.6.9: Supabase SDK loading видалено — auth мігрував на Cloudflare Worker (GAuth).
        Push backend (push_subscriptions) тимчасово inert через SUPA shim — буде відновлено
        коли Cloudflare D1 додасть push table (Phase 2.3). Бачимо ~150KB bandwidth економії. -->
@@ -1945,7 +1922,9 @@ body.fp434-app #nrEclipseCopy{color:var(--nr-copy3)}
   <!-- fp404: pinned local Astronomy Engine 2.1.19 (MIT).
        SHA-256 F41139A87941EA017AB902B954C9389FA27EA72083D7FAB4971756D7769D14E6,
        independently matched byte-for-byte on jsDelivr and unpkg before vendoring. -->
-  <script src="astronomy-engine-2.1.19.min.js" defer></script>
+  <link rel="preload" as="script" href="astronomy-engine-2.1.19.min.js">
+<link rel="preload" as="script" href="./engine_tag_parser.js">
+<script src="astronomy-engine-2.1.19.min.js" defer></script>
 
   <!-- v88.6.9: secondary Supabase load видалено разом з primary loader (див. v88.6.9 cleanup). -->
 <script>
@@ -3013,6 +2992,43 @@ html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation
 }
 
 </style>
+<link rel="preload" as="script" fetchpriority="low" href="moon_phase_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="expert_start_advice_v1.js?v=1">
+<link rel="preload" as="script" fetchpriority="low" href="three_day_forecast_v1.js?v=fp577-natal-strip">
+<link rel="preload" as="script" fetchpriority="low" href="forecast_day_timeline_v1.js?v=fp573-day-strip">
+<link rel="preload" as="script" fetchpriority="low" href="p0_layout_v1.js?v=fp576-glass">
+<link rel="preload" as="script" fetchpriority="low" href="score_semantics_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="forecast_journal_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="calendar_context_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/design_b/scenes/locale_extra_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/locale_bridge_v1.js?v=fp569r-release">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/design_b/states/states.js">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/design_b/palette/palette.js">
+<link rel="preload" as="script" fetchpriority="low" href="./push_client_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./mobile_navigation_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./plan_calendar_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./native_reminder_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./native_reminder_ui_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./onboarding_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./local_telemetry_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./decision_journal_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./audit_copy_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="./privacy_accessibility_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="panchanga_civil_adapter.js">
+<link rel="preload" as="script" fetchpriority="low" href="panchanga_app_bridge.js">
+<link rel="preload" as="script" fetchpriority="low" href="panchanga_civil_scene.js">
+<link rel="preload" as="script" fetchpriority="low" href="observance_source_registry_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="own_calendar_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="research_observances_view.js?v=fp568-review-20261107">
+<link rel="preload" as="script" fetchpriority="low" href="panchanga_civil_view.js?v=fp569f-global">
+<link rel="preload" as="script" fetchpriority="low" href="dayline_i18n_v1.js">
+<link rel="preload" as="script" fetchpriority="low" href="lunar_core_v1.js?v=fp572-lunar-display">
+<link rel="preload" as="script" fetchpriority="low" href="dayline_adapter_v1.js?v=fp572-lunar">
+<link rel="preload" as="script" fetchpriority="low" href="dayline_async_v1.js?v=fp573-offline">
+<link rel="preload" as="script" fetchpriority="low" href="dayline_view_v1.js?v=fp573-names">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/design_candidate.js">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/design_scale.js">
+<link rel="preload" as="script" fetchpriority="low" href="preview-v4/design_b/scenes/scenes.js?v=fp569c-scenes-provenance">
 <script src="moon_phase_v1.js"></script>
 <script src="expert_start_advice_v1.js?v=1"></script>
 <script src="three_day_forecast_v1.js?v=fp577-natal-strip"></script>
@@ -4108,17 +4124,6 @@ body.fp434-app #mobileNav .mnav-btn:focus-visible {
   outline-offset:2px;
 }
 </style>
-</head>
-<body>
-<div id="nrLaunch" aria-hidden="true"><div class="nrs-launch"><svg viewBox="0 0 200 200" focusable="false"><defs><pattern id="nrsLH" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.2" stroke="currentColor" stroke-width=".8"/></pattern></defs><g fill="none" stroke="currentColor"><circle class="nrs-orbit-draw" pathLength="1" cx="100" cy="100" r="40" stroke-width=".8" opacity=".7"/><circle class="nrs-orbit-draw d2" pathLength="1" cx="100" cy="100" r="62" stroke-width=".8" opacity=".5"/><circle class="nrs-orbit-draw d3" pathLength="1" cx="100" cy="100" r="84" stroke-width=".7" opacity=".35"/></g><g class="nrs-ticks" stroke="currentColor" stroke-width=".8" opacity=".45"><line x1="190.0" y1="100.0" x2="195.0" y2="100.0"/><line x1="187.6" y1="120.8" x2="192.4" y2="121.9"/><line x1="180.4" y1="140.4" x2="184.9" y2="142.6"/><line x1="168.9" y1="157.9" x2="172.8" y2="161.1"/><line x1="153.7" y1="172.2" x2="156.7" y2="176.2"/><line x1="135.6" y1="182.6" x2="137.6" y2="187.2"/><line x1="115.6" y1="188.6" x2="116.5" y2="193.6"/><line x1="94.8" y1="189.8" x2="94.5" y2="194.8"/><line x1="74.2" y1="186.2" x2="72.8" y2="191.0"/><line x1="55.0" y1="177.9" x2="52.5" y2="182.3"/><line x1="38.2" y1="165.5" x2="34.8" y2="169.1"/><line x1="24.8" y1="149.5" x2="20.6" y2="152.2"/><line x1="15.4" y1="130.8" x2="10.7" y2="132.5"/><line x1="10.6" y1="110.4" x2="5.6" y2="111.0"/><line x1="10.6" y1="89.6" x2="5.6" y2="89.0"/><line x1="15.4" y1="69.2" x2="10.7" y2="67.5"/><line x1="24.8" y1="50.5" x2="20.6" y2="47.8"/><line x1="38.2" y1="34.5" x2="34.8" y2="30.9"/><line x1="55.0" y1="22.1" x2="52.5" y2="17.7"/><line x1="74.2" y1="13.8" x2="72.8" y2="9.0"/><line x1="94.8" y1="10.2" x2="94.5" y2="5.2"/><line x1="115.6" y1="11.4" x2="116.5" y2="6.4"/><line x1="135.6" y1="17.4" x2="137.6" y2="12.8"/><line x1="153.7" y1="27.8" x2="156.7" y2="23.8"/><line x1="168.9" y1="42.1" x2="172.8" y2="38.9"/><line x1="180.4" y1="59.6" x2="184.9" y2="57.4"/><line x1="187.6" y1="79.2" x2="192.4" y2="78.1"/></g><circle cx="100" cy="100" r="18" fill="none" stroke="currentColor" stroke-width="1"/><path d="M100 82A18 18 0 0 0 100 118A6.16 18 0 0 0 100 82Z" fill="url(#nrsLH)"/><g class="nrs-planet"><circle cx="100" cy="38" r="3.6" fill="currentColor"/></g><g class="nrs-planet slow"><circle cx="100" cy="16" r="2.4" style="fill:var(--nrs-accent)"/></g></svg><div class="nrs-word">SkyRhythm</div></div></div>
-<style>
-#nrFirstDay{position:fixed;inset:0;z-index:2147483001;visibility:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#f4f6ff;background:radial-gradient(ellipse at 50% 32%,#233e6a,#0a1427 67%);font:500 16px/1.4 system-ui;text-align:center;padding:16px;overflow:auto}
-#nrFirstDay h2{font-size:1.3em;color:inherit;margin:0 0 8px}
-#nrFirstDay strong.nr-o-score{display:grid;place-items:center;width:112px;height:112px;border-radius:50%;font:500 48px/1 system-ui;border:1px solid #9dc8f6;color:#fff;background:#152944;box-shadow:0 0 35px #71b5ff30;margin:6px 0 14px}
-#nrFirstDay a{color:#10203c;background:#b9ddff;padding:12px 32px;min-height:44px;box-sizing:border-box;text-decoration:none;border-radius:28px;margin:8px 0}
-#nrFirstDay time{color:#b1d9ff}#nrFirstDay small{color:#c3cee0;margin-top:12px}
-</style>
-<script>window.nrMountFirstDay?.(document.getElementById('nrLaunch'));</script>
 <link rel="preload" as="script" href="preview-v4/locale_overview_v1.js?v=fp573-terms">
 <link rel="preload" as="script" href="preview-v4/consumer_overview_v1.js?v=fp573-terms">
 <link rel="preload" as="script" href="preview-v4/core_runtime_v1.js?v=20261213-verified-transits">
