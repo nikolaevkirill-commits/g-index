@@ -209,6 +209,9 @@ function ensureStyle(){if(document.getElementById('nrDayContextStyle'))return;co
 function renderAll(){
  ensureStyle();
  document.querySelectorAll('[data-overview]').forEach(root=>{
+  // The temporary startup card owns its source and is removed on handoff.
+  // A sibling inserted after it survives in body and shifts the navigation.
+  if(root.id==='nrFirstDay')return;
   try{const {ds,sel}=selectedDate(root);bar(root,ds,sel);provenance(root,ds);if(sel)rememberShown(root,ds);rating(root,ds);}
   catch(e){console.warn('day context',e);}
  });
