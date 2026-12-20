@@ -51,10 +51,26 @@ document.addEventListener('toggle',e=>{
  out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
  let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
  const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
+ // Static points on a unit sphere. Only the camera basis changes per frame.
+ let grid,boxWidth=0,boxHeight=0;
+ function makeGrid(){
+  const rows=[];
+  function line(meridian,k){
+   const row=[];
+   for(let j=meridian?-90:0;j<=(meridian?90:360);j+=3){
+    const a=(meridian?k:j)*rad,b=(meridian?j:k)*rad;
+    row.push(Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b));
+   }
+   rows.push(new Float64Array(row));
+  }
+  for(let i=0;i<360;i+=30)line(true,i);
+  for(let a=-75;a<=75;a+=15)if(a)line(false,a);
+  return rows;
+ }
  function draw(){
   raf=0;
   if(!active||!panel.open||!canvas.isConnected||!visible)return;
-  const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
+  const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
   if(!w||!h)return;
   const W=Math.round(w*d),H=Math.round(h*d);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
@@ -78,17 +94,20 @@ document.addEventListener('toggle',e=>{
   const ground=ctx.createLinearGradient(0,edge,0,h+1);
   ground.addColorStop(0,'#15243a');ground.addColorStop(1,'#060c1a');ctx.fillStyle=ground;ctx.fillRect(0,edge,w,h-edge);
   ctx.lineWidth=.7;ctx.strokeStyle='#94c9ff42';ctx.beginPath();
-  function arc(meridian,k){
-   let pen=false;
-   for(let j=meridian?-90:0;j<=(meridian?90:360);j+=3){
-    const p=project(meridian?k:j,meridian?j:k);
-    if(!p){pen=false;continue;}
-    if(pen)ctx.lineTo(...p);else ctx.moveTo(...p);
-    pen=true;
+  const sinYaw=Math.sin(yaw*rad),cosYaw=Math.cos(yaw*rad);
+  grid??=makeGrid();
+  for(const row of grid){
+   let pen=false,side=0;
+   for(let j=0;j<row.length;j+=3){
+    const east=row[j],north=row[j+1],up=row[j+2];
+    const n=north*cosYaw+east*sinYaw,z=c*n+s*up;
+    if(z<.02){pen=false;continue;}
+    const x=w/2+f*(east*cosYaw-north*sinYaw)/z,y=h/2+f*(s*n-c*up)/z;
+    const mask=(x<-1?1:x>w+1?2:0)|(y<-1?4:y>h+1?8:0);
+    if(pen&&!(side&mask))ctx.lineTo(x,y);else ctx.moveTo(x,y);
+    side=mask;pen=true;
    }
   }
-  for(let i=0;i<360;i+=30)arc(true,i);
-  for(let a=-75;a<=75;a+=15)if(a)arc(false,a);
   ctx.stroke();
   ctx.textAlign='center';ctx.font='600 12px system-ui';ctx.fillStyle='#c5e4ff';
   if(edge>0&&edge<h){
@@ -132,7 +151,8 @@ document.addEventListener('toggle',e=>{
    occupied.push([tx-half,ty,tx+half]);ctx.strokeStyle='#09132b';ctx.lineWidth=3;ctx.strokeText(name,tx,ty);ctx.fillStyle='#fff';ctx.fillText(name,tx,ty);
   }
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
-  if(out.textContent!==val)out.textContent=val;
+  if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
+  else out.textContent=val;
   if(canvas.dataset.at!==svg.dataset.at)canvas.dataset.at=svg.dataset.at;
  }
  function turn(x,y){
@@ -154,9 +174,13 @@ document.addEventListener('toggle',e=>{
   if(v){e.preventDefault();turn(...v);}
  };
  select.onchange=request;
- const observer=new MutationObserver(request),size=new ResizeObserver(request),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
+ const observer=new MutationObserver(request),size=new ResizeObserver(entries=>{
+  const rect=entries.at(-1)?.contentRect;
+  if(rect){boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
+  request();
+ }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
  function off(){
-  observer.disconnect();size.disconnect();view.disconnect();cancelAnimationFrame(raf);raf=0;release();
+  observer.disconnect();size.disconnect();boxWidth=boxHeight=0;view.disconnect();cancelAnimationFrame(raf);raf=0;release();
   svg.removeAttribute('data-dome-active');
   window.NRSkyLive?.restoreFlat?.(svg);
   canvas.remove();out.remove();help.remove();svg.style.display='';if(copy)copy.style.display='';
