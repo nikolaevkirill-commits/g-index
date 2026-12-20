@@ -125,7 +125,11 @@ function heroSkyState(snap,level,A){
  const pos=body=>{const eq=A.Equator(body,at,obs,true,true),h=A.Horizon(at,obs,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth};};
  let sun,moon,phase,illum;
  try{sun=pos('Sun');moon=pos('Moon');phase=A.MoonPhase(at);illum=A.Illumination('Moon',at).phase_fraction;}catch(_){return null;}
- return {at:+at,sun,moon,phase,illum,level};
+ const r=Math.PI/180,a=sun.alt*r,b=moon.alt*r,d=(sun.az-moon.az)*r;
+ const limb=Math.atan2(Math.cos(a)*Math.sin(b)*Math.cos(d)-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.sin(d));
+ // Cassiopeia W, J2000 (SIMBAD), decorative resolution.
+ const stars=sun.alt<-3?[[2.2945,59.1498],[10.1268,56.5373],[14.1772,60.7167],[21.454,60.2353],[28.5989,63.6701]].map(([ra,dec])=>A.Horizon(at,obs,ra/15,dec,'normal')):[];
+ return {at:+at,sun,moon,phase,illum,level,limb,stars};
 }
 function skyColours(alt){
  let i=1;while(i<skyBands.length-1&&alt>skyBands[i][0])i++;
@@ -144,7 +148,15 @@ function drawHeroSky(canvas,state,t,size){
  if(dark){ // deterministic stars
   let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(let i=0;i<Math.round(W*band/1500);i++){const x=rnd()*W,y=rnd()*horizon*.95,s=rnd()*1.6+.6,tw=t?(.6+.4*Math.sin(t/900+i)):.85;g.globalAlpha=Math.min(1,dark*tw*(.5+.5*x/W));g.fillStyle='#fff';g.beginPath();g.arc(x,y,s/2,0,Math.PI*2);g.fill();}
-  g.globalAlpha=1;
+  g.globalAlpha=dark;g.strokeStyle='#aacfff55';g.lineWidth=.8;g.fillStyle='#e2f3ff';g.beginPath();
+  let prev;
+  for(const h of state.stars){
+   if(h.altitude<=0){prev=null;continue;}
+   const x=W*h.azimuth/360,y=horizon*(1-.78*h.altitude/90);
+   if(prev==null||Math.abs(x-prev)>W/2)g.moveTo(x,y);else g.lineTo(x,y);
+   g.fillRect(x-1,y-1,2,2);prev=x;
+  }
+  g.stroke();g.globalAlpha=1;
  }
  if(state.level>0){ // aurora only on a NOAA storm forecast; stronger storms reach lower
   const amp=Math.min(1,.35+state.level*.13);
@@ -169,11 +181,11 @@ function drawHeroSky(canvas,state,t,size){
   g.fillStyle=glow;g.fillRect(sun.x-55,sun.y-55,110,110);
  }
  const moon=state.moon?.alt>0&&state.illum>0?place(state.moon):null;
- if(moon){const R=11;g.save();g.globalAlpha=fade(0,5,-state.sun.alt)*fade(0,.04,state.illum);g.translate(moon.x,moon.y);
+ if(moon){const R=11;g.save();g.globalAlpha=(.42+.58*dark)*fade(0,.04,state.illum);g.translate(moon.x,moon.y);g.rotate(state.limb);
   g.fillStyle='rgba(40,48,80,.9)';g.beginPath();g.arc(0,0,R,0,Math.PI*2);g.fill();
-  // lit part: phase 0 new, 180 full; waxing lit on the right (northern hemisphere view)
-  const waxing=state.phase<180,f=state.illum,k=1-2*f;
-  g.fillStyle='#f3eedb';g.beginPath();g.arc(0,0,R,-Math.PI/2,Math.PI/2,!waxing);g.ellipse(0,0,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,(k>0)===waxing);g.fill();
+  // The lit limb faces the Sun in the local tangent plane.
+  const k=1-2*state.illum;
+  g.fillStyle='#f3eedb';g.beginPath();g.arc(0,0,R,-Math.PI/2,Math.PI/2,false);g.ellipse(0,0,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,k>0);g.fill();
   const halo=g.createRadialGradient(0,0,R,0,0,R*2.6);halo.addColorStop(0,'rgba(240,236,210,'+(.18*f+.05)+')');halo.addColorStop(1,'rgba(240,236,210,0)');g.fillStyle=halo;g.beginPath();g.arc(0,0,R*2.6,0,Math.PI*2);g.fill();
   g.restore();}
  // ground and readability scrim (text sits on the left)
@@ -194,7 +206,7 @@ function syncHeroSky(root,clock){
  const snap=clock||window.SRSkyTime?.snapshot?.();
  const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
  const stopped=snap?.mode==='selected'&&snap.at===stopAt;
- if(snap?.mode==='selected'&&!stopped&&!painter&&!warmPainter&&!failed&&!heroMotionReduced()&&window.Worker&&window.OffscreenCanvas){
+ if(snap?.mode==='selected'&&!stopped&&!painter&&!warmPainter&&scriptURL&&!failed&&!heroMotionReduced()&&window.Worker&&window.OffscreenCanvas){
   try{
    const w=warmPainter=new Worker(scriptURL);
    w.onerror=()=>{if(warmPainter===w){warmPainter=null;w.terminate();failed=true;}};

@@ -151,10 +151,13 @@ function computeSkySample(s){
   return {alt:h.altitude,az:h.azimuth};
  };
  const sample={at:s.at,sun:position('Sun'),moon:null};
- if(sample.sun.alt<0)try{
+ try{
   sample.moon=position('Moon');
   if(sample.moon.alt>0){
    sample.phase=Astronomy.MoonPhase(dt);
+   // Project the Sun onto the lunar tangent plane in local SVG axes.
+   const r=Math.PI/180,a=sample.sun.alt*r,b=sample.moon.alt*r,d=(sample.sun.az-sample.moon.az)*r;
+   sample.limb=Math.atan2(Math.cos(a)*Math.sin(b)*Math.cos(d)-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.sin(d))/r;
    sample.illum=Astronomy.Illumination('Moon',dt).phase_fraction;
   }
  }catch{sample.moon=null;}
@@ -640,13 +643,14 @@ function installHorizon(panel){
   }
   if(twilight>0&&day<1)writeAttribute(warm,'cx',x);
   if(alt>-6){writeAttribute(haze,'cx',x);writeAttribute(haze,'cy',y);}
-  if(alt>=0){writeAttribute(moon,'visibility','hidden');return;}
-  const {moon:body,phase,illum:lit}=skySample(s),ma=body?.alt;
+  const {moon:body,limb,illum:lit}=skySample(s),ma=body?.alt;
   if(!(ma>0&&lit>0)){writeAttribute(moon,'visibility','hidden');return;}
   const rx=5*Math.abs(1-2*lit);
   moon.querySelector('path').setAttribute('d','M0 -5A5 5 0 0 1 0 5A'+rx+' 5 0 0 '+(lit>.5?1:0)+' 0 -5Z');
-  writeAttribute(moon,'transform','translate('+x+' '+Y(ma)+') scale('+(phase<180?1:-1)+' 1)');
-  writeAttribute(moon,'opacity',smooth(0,6,ma)*smooth(0,5,-alt)*smooth(0,.04,lit));
+  // Separate coincident glyphs horizontally, preserving exact altitude.
+  const mx=Math.abs(Y(ma)-y)<20?x+(x<195?28:-28):x;
+  writeAttribute(moon,'transform','translate('+mx+' '+Y(ma)+') rotate('+limb+')');
+  writeAttribute(moon,'opacity',smooth(0,6,ma)*(1-.34*day)*smooth(0,.04,lit));
   writeAttribute(moon,'visibility','visible');
  };
 }
@@ -724,7 +728,7 @@ function renderToday(s){
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
   if(stageVisible||s.mode!=='playing'){
 
-   text(caption,t(alt>=0?'sun':'below'));
+   text(caption,t(alt>=0?'sun':'below')+' · '+alt.toFixed(1).replace('.',language()===1?'.':',')+'°');
   }
  }catch{
   renderToday.readyClock=null;
@@ -830,7 +834,7 @@ function canvasSize(canvas){
  }
  return size;
 }
-window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,skySample,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
