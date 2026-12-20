@@ -639,7 +639,7 @@ function sync(){
 function refreshMoon(){
  if(active()&&last&&host?.isConnected&&host.dataset.state==='ready')drawMoon(last);
 }
-window.NRSkyLive={prepare,clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+window.NRSkyLive={prepare,prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
 // A NOAA retry may settle after the first scene. Update only the current
