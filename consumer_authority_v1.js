@@ -161,12 +161,33 @@ function startupSceneFeed(retry){
  if(scenePending&&typeof retry==='function')return scenePending.then(feed=>feed??retry());
  return sceneFeed && Date.now()>=sceneAt && Date.now()-sceneAt<15000 ? sceneFeed : null;
 }
-async function loadFeeds(scope){
+// Only the normal loader can populate this one-shot handoff. No feed
+// supplied by the document or by local storage can enter the authority.
+let launchRequest=null;
+function prime(){
+ if(!host.document||launchRequest)return launchRequest?.promise;
+ const scope=host.document.baseURI;
+ const promise=loadFeeds(scope,true);
+ const entry={scope,promise,at:Date.now()};
+ launchRequest=entry;
+ const clear=()=>{if(launchRequest===entry)launchRequest=null};
+ promise.catch(clear);
+ setTimeout(clear,15000);
+ return promise;
+}
+async function loadFeeds(scope,early=false){
+ const entry=launchRequest;
+ if(entry&&scope===entry.scope){
+  launchRequest=null;
+  const age=Date.now()-entry.at;
+  if(age>=0&&age<15000)return entry.promise;
+ }
  // No local fallback: a cloud gap remains missing. Only this fixed endpoint is
  // eligible, including its same-origin SW cache; source freshness stays in resolve.
  const base=new URL('./',host.location.href),requested=new URL('./',scope);
  const loopback=['127.0.0.1','localhost','[::1]'].includes(base.hostname);
  if(requested.href!==base.href||(base.protocol!=='https:'&&!(base.protocol==='http:'&&loopback)))throw new Error('Untrusted consumer scope');
+ const decisions=early?loadExpertDecisions(base):null;
  const url=new URL('consumer_cloud/forecast.json',base);
  sceneFeed=null;
  // A scene can mount while the first verified response is still in flight.
@@ -187,7 +208,7 @@ async function loadFeeds(scope){
  const controller=new AbortController();let timer;
  try{
   const result=await Promise.race([(async()=>{
-   const response=await fetch(url,{cache:'no-store',redirect:'error',credentials:'same-origin',signal:controller.signal});
+   const response=await fetch(url,{priority:'high',cache:'no-store',redirect:'error',credentials:'same-origin',signal:controller.signal});
    if(!response.ok||response.redirected||response.type==='opaque')throw new Error('Consumer delivery rejected');
    if(response.url&&response.url!==url.href)throw new Error('Unexpected consumer endpoint');
    const result=freeze({feed:await response.json(),cloud:true,cached:response.headers?.get('x-gindex-delivery')==='cached'});
@@ -195,7 +216,7 @@ async function loadFeeds(scope){
   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('consumer source deadline'))},3500)})]);
   const selected=selectFeeds([result]);
   settleScene(result.feed);
-  await loadExpertDecisions(base);
+  await (decisions||loadExpertDecisions(base));
   // Transport only. Neither a fallback timestamp for stale rows nor authority for a score.
   const stamp=result.feed.generated_at;
   host.__nrConsumerDeliveryAt=typeof stamp==='string'&&Number.isFinite(Date.parse(stamp))?stamp:null;
@@ -203,9 +224,9 @@ async function loadFeeds(scope){
  }catch(e){settleScene(null);host.NRDiagnostics?.record('consumer.source','recoverable');
   // v115: the expert registry is a separate controlled endpoint; a missing/failed formula feed
   // must not hide a verified expert decision (18.10 governance: expert > formula).
-  await loadExpertDecisions(base);throw e}
+  await (decisions||loadExpertDecisions(base));throw e}
  finally{clearTimeout(timer)}
 }
-const api=Object.freeze({resolve,resolveFinal,expertFor,scopedFor,registryStatus,present,selectFeeds,loadFeeds,startupSceneFeed,CLOCK_SKEW_MS});host.NRConsumerAuthority=api;
+const api=Object.freeze({resolve,resolveFinal,expertFor,scopedFor,registryStatus,present,selectFeeds,loadFeeds,prime,startupSceneFeed,CLOCK_SKEW_MS});host.NRConsumerAuthority=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

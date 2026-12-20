@@ -9,7 +9,84 @@
 <meta name="referrer" content="no-referrer" />
 <meta name="text-scale" content="scale" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-<link rel="preload" as="script" href="./civil_time_v1.js?v=fp569f-global">
+<script src="consumer_authority_v1.js"></script>
+<script>
+(function(){
+ let route=location.hash.slice(1);
+ if(!route){try{route=localStorage.getItem('fp434_route')||'today'}catch{route='today'}}
+ if(route!=='today'||new URLSearchParams(location.search).has('push'))return;
+ const request=window.NRConsumerAuthority?.prime();
+ if(!request)return;
+ window.nrMountFirstDay=launch=>{
+  let closed=false,expiry;
+  const close=()=>{
+   if(closed)return;
+   closed=true;clearTimeout(expiry);
+   document.getElementById('nrFirstDay')?.remove();
+   if(launch&&document.readyState==='loading'){launch.hidden=false;launch.style.removeProperty('display');}
+   delete window.nrMountFirstDay;
+   document.removeEventListener('visibilitychange',close);
+   window.removeEventListener('hashchange',close);
+   window.removeEventListener('pagehide',close);
+  };
+  document.addEventListener('DOMContentLoaded',close,{once:true});
+  window.addEventListener('pagehide',close);
+  window.addEventListener('hashchange',close);
+  document.addEventListener('visibilitychange',close);
+  request.then(feed=>{
+   if(closed||!launch?.isConnected||document.hidden||navigator.onLine===false||!window.NRLocale)return;
+   const now=Date.now(),zone='Europe/Kyiv',day=NRCivilTime.dayKey(now,zone);
+   const row=feed.days[day],auth=NRConsumerAuthority;
+   const result=auth.resolveFinal(row,day,now);
+   if(auth.registryStatus().status!=='ok'||!result.available||result.formula.state!=='fresh')return;
+   const lang=NRLocale.language,locale=NRLocale.locale;
+   const words={
+    uk:['Сьогодні','За Києвом','Оцінка експерта','Розрахунок за формулою','дані актуальні','Завантажуємо решту огляду…'],
+    en:['Today','Kyiv time','Expert assessment','Formula estimate','data up to date','Loading the rest of the overview…'],
+    es:['Hoy','Hora de Kyiv','Evaluación experta','Cálculo por fórmula','datos actualizados','Cargando el resto del resumen…'],
+    fr:['Aujourd’hui','Heure de Kyiv','Avis expert','Calcul par formule','données à jour','Chargement de la suite…']
+   }[lang];
+   if(!words)return;
+   const clock=t=>new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
+   const card=document.createElement('section');
+   card.id='nrFirstDay';card.dataset.overview='today';card.lang=lang;
+   card.setAttribute('role','status');
+   const line=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;card.append(el);return el};
+   line('h2',words[0]+' · '+new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'long'}).format(now));
+   line('strong',auth.present(result).symbol).className='nr-o-score';
+   line('div',words[result.expert?2:3]+' · '+words[1]);
+   line('div','NOAA · '+words[4]);
+   line('time',clock(Date.parse(result.generated_at))).dateTime=result.generated_at;
+   const open=line('a',{uk:'Небо',en:'Sky',es:'Cielo',fr:'Ciel'}[lang]);
+   open.href='#panch';
+   open.addEventListener('click',event=>{
+    if(event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+    event.preventDefault();
+    location.hash='panch';
+    // The shell consumes the requested route as soon as it is mounted.
+    launch.hidden=false;launch.style.removeProperty('display');
+    close();
+   });
+   line('small',words[5]);
+   window.__nrConsumerGeneratedAt=result.generated_at;
+   launch.after(card);
+   launch.hidden=true;
+   launch.style.display='none';
+   // Reuse the authority's freshness rules, including the short-range
+   // retrieval time. Never carry a card across a Kyiv date change.
+   const check=()=>{
+    const t=Date.now(),current=auth.resolveFinal(row,day,t);
+    if(t-now>=15000||t<now||!navigator.onLine||NRCivilTime.dayKey(t,zone)!==day||
+       current.formula.state!=='fresh'||current.score!==result.score||current.state!==result.state)close();
+    else expiry=setTimeout(check,250);
+   };
+   expiry=setTimeout(check,250);
+  }).catch(close);
+ };
+})();
+</script>
+<script src="./civil_time_v1.js?v=fp569f-global"></script>
+<script src="locale_core_v1.js?v=fp569r-release"></script>
 <link rel="preload" as="script" href="./sw_update_coordination_v1.js?v=fp573-drain">
 <link rel="preload" as="script" href="./runtime_diagnostics_v1.js">
 <link rel="preload" as="script" href="./lifecycle_refresh_v1.js">
@@ -25,23 +102,17 @@
 <link rel="preload" as="script" href="forecast_day_timeline_v1.js?v=fp573-day-strip">
 <link rel="preload" as="script" href="p0_layout_v1.js?v=fp576-glass">
 <link rel="preload" as="script" href="score_semantics_v1.js">
-<link rel="preload" as="script" href="consumer_authority_v1.js">
 <link rel="preload" as="script" href="forecast_journal_v1.js">
 <link rel="preload" as="script" href="calendar_context_v1.js">
-<link rel="preload" as="script" href="locale_core_v1.js?v=fp569r-release">
-<link rel="preload" as="script" href="preview-v4/locale_overview_v1.js?v=fp573-terms">
 <link rel="preload" as="script" href="preview-v4/design_b/scenes/locale_extra_v1.js">
-<link rel="preload" as="script" href="preview-v4/consumer_overview_v1.js?v=fp573-terms">
 <link rel="preload" as="script" href="preview-v4/locale_bridge_v1.js?v=fp569r-release">
 <link rel="preload" as="script" href="preview-v4/design_b/states/states.js">
 <link rel="preload" as="script" href="preview-v4/design_b/palette/palette.js">
 <link rel="preload" as="script" href="./push_client_v1.js">
-<link rel="preload" as="script" href="preview-v4/core_runtime_v1.js?v=20261213-verified-transits">
 <link rel="preload" as="script" href="./mobile_navigation_v1.js">
 <link rel="preload" as="script" href="./plan_calendar_v1.js">
 <link rel="preload" as="script" href="./native_reminder_v1.js">
 <link rel="preload" as="script" href="./native_reminder_ui_v1.js">
-<link rel="preload" as="script" href="preview-v4/product_shell_v1.js?v=fp573-health-read">
 <link rel="preload" as="script" href="./onboarding_v1.js">
 <link rel="preload" as="script" href="./local_telemetry_v1.js">
 <link rel="preload" as="script" href="./decision_journal_v1.js">
@@ -51,9 +122,7 @@
 <link rel="preload" as="script" href="panchanga_app_bridge.js">
 <link rel="preload" as="script" href="panchanga_civil_scene.js">
 <link rel="preload" as="script" href="observance_source_registry_v1.js">
-<link rel="preload" as="script" href="observances_tanita_v1.js">
 <link rel="preload" as="script" href="own_calendar_v1.js">
-<link rel="preload" as="script" href="research_observances_v1.js">
 <link rel="preload" as="script" href="research_observances_view.js?v=fp568-review-20261107">
 <link rel="preload" as="script" href="panchanga_civil_view.js?v=fp569f-global">
 <link rel="preload" as="script" href="dayline_i18n_v1.js">
@@ -64,7 +133,6 @@
 <link rel="preload" as="script" href="preview-v4/design_candidate.js">
 <link rel="preload" as="script" href="preview-v4/design_scale.js">
 <link rel="preload" as="script" href="preview-v4/design_b/scenes/scenes.js?v=fp569c-scenes-provenance">
-<script src="./civil_time_v1.js?v=fp569f-global"></script>
 <script src="./sw_update_coordination_v1.js?v=fp573-drain"></script>
 <style id="nr-startup-style">
 html.nr-shell-starting { background:#11151b; }
@@ -2951,7 +3019,6 @@ html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation
 <script src="forecast_day_timeline_v1.js?v=fp573-day-strip"></script>
 <script src="p0_layout_v1.js?v=fp576-glass"></script>
 <script src="score_semantics_v1.js"></script>
-<script src="consumer_authority_v1.js"></script>
 <script src="forecast_journal_v1.js"></script>
 <style data-inline-source="consumer_overview_v1.css" data-css-sha256="1915076abd9b5183aeb69078e1f07de60e34ff30a350d707ddc1b2d674806075">
 .nr-overview{color-scheme:light dark;--o-bg:light-dark(#f7faf9,#101b20);--o-fg:light-dark(#163c35,#e5f4ef);background:var(--o-bg);color:var(--o-fg);padding:clamp(1rem,3vw,2rem);border-radius:1.25rem;font:1rem/1.6 system-ui;max-width:52rem;margin:0 auto 1rem;overflow-wrap:anywhere}
@@ -3136,7 +3203,6 @@ html body :is(#nrRoute-today,#nrRoute-forecast,#nrRoute-calendar) .nr-o-verdict 
 
 </style>
 <script src="calendar_context_v1.js"></script>
-<script src="locale_core_v1.js?v=fp569r-release" defer></script>
 <script src="preview-v4/locale_overview_v1.js?v=fp573-terms" defer></script>
 <script src="preview-v4/design_b/scenes/locale_extra_v1.js" defer></script>
 <script src="preview-v4/consumer_overview_v1.js?v=fp573-terms" defer></script>
@@ -4045,6 +4111,20 @@ body.fp434-app #mobileNav .mnav-btn:focus-visible {
 </head>
 <body>
 <div id="nrLaunch" aria-hidden="true"><div class="nrs-launch"><svg viewBox="0 0 200 200" focusable="false"><defs><pattern id="nrsLH" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.2" stroke="currentColor" stroke-width=".8"/></pattern></defs><g fill="none" stroke="currentColor"><circle class="nrs-orbit-draw" pathLength="1" cx="100" cy="100" r="40" stroke-width=".8" opacity=".7"/><circle class="nrs-orbit-draw d2" pathLength="1" cx="100" cy="100" r="62" stroke-width=".8" opacity=".5"/><circle class="nrs-orbit-draw d3" pathLength="1" cx="100" cy="100" r="84" stroke-width=".7" opacity=".35"/></g><g class="nrs-ticks" stroke="currentColor" stroke-width=".8" opacity=".45"><line x1="190.0" y1="100.0" x2="195.0" y2="100.0"/><line x1="187.6" y1="120.8" x2="192.4" y2="121.9"/><line x1="180.4" y1="140.4" x2="184.9" y2="142.6"/><line x1="168.9" y1="157.9" x2="172.8" y2="161.1"/><line x1="153.7" y1="172.2" x2="156.7" y2="176.2"/><line x1="135.6" y1="182.6" x2="137.6" y2="187.2"/><line x1="115.6" y1="188.6" x2="116.5" y2="193.6"/><line x1="94.8" y1="189.8" x2="94.5" y2="194.8"/><line x1="74.2" y1="186.2" x2="72.8" y2="191.0"/><line x1="55.0" y1="177.9" x2="52.5" y2="182.3"/><line x1="38.2" y1="165.5" x2="34.8" y2="169.1"/><line x1="24.8" y1="149.5" x2="20.6" y2="152.2"/><line x1="15.4" y1="130.8" x2="10.7" y2="132.5"/><line x1="10.6" y1="110.4" x2="5.6" y2="111.0"/><line x1="10.6" y1="89.6" x2="5.6" y2="89.0"/><line x1="15.4" y1="69.2" x2="10.7" y2="67.5"/><line x1="24.8" y1="50.5" x2="20.6" y2="47.8"/><line x1="38.2" y1="34.5" x2="34.8" y2="30.9"/><line x1="55.0" y1="22.1" x2="52.5" y2="17.7"/><line x1="74.2" y1="13.8" x2="72.8" y2="9.0"/><line x1="94.8" y1="10.2" x2="94.5" y2="5.2"/><line x1="115.6" y1="11.4" x2="116.5" y2="6.4"/><line x1="135.6" y1="17.4" x2="137.6" y2="12.8"/><line x1="153.7" y1="27.8" x2="156.7" y2="23.8"/><line x1="168.9" y1="42.1" x2="172.8" y2="38.9"/><line x1="180.4" y1="59.6" x2="184.9" y2="57.4"/><line x1="187.6" y1="79.2" x2="192.4" y2="78.1"/></g><circle cx="100" cy="100" r="18" fill="none" stroke="currentColor" stroke-width="1"/><path d="M100 82A18 18 0 0 0 100 118A6.16 18 0 0 0 100 82Z" fill="url(#nrsLH)"/><g class="nrs-planet"><circle cx="100" cy="38" r="3.6" fill="currentColor"/></g><g class="nrs-planet slow"><circle cx="100" cy="16" r="2.4" style="fill:var(--nrs-accent)"/></g></svg><div class="nrs-word">SkyRhythm</div></div></div>
+<style>
+#nrFirstDay{position:fixed;inset:0;z-index:2147483001;visibility:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#f4f6ff;background:radial-gradient(ellipse at 50% 32%,#233e6a,#0a1427 67%);font:500 16px/1.4 system-ui;text-align:center;padding:16px;overflow:auto}
+#nrFirstDay h2{font-size:1.3em;color:inherit;margin:0 0 8px}
+#nrFirstDay strong.nr-o-score{display:grid;place-items:center;width:112px;height:112px;border-radius:50%;font:500 48px/1 system-ui;border:1px solid #9dc8f6;color:#fff;background:#152944;box-shadow:0 0 35px #71b5ff30;margin:6px 0 14px}
+#nrFirstDay a{color:#10203c;background:#b9ddff;padding:12px 32px;min-height:44px;box-sizing:border-box;text-decoration:none;border-radius:28px;margin:8px 0}
+#nrFirstDay time{color:#b1d9ff}#nrFirstDay small{color:#c3cee0;margin-top:12px}
+</style>
+<script>window.nrMountFirstDay?.(document.getElementById('nrLaunch'));</script>
+<link rel="preload" as="script" href="preview-v4/locale_overview_v1.js?v=fp573-terms">
+<link rel="preload" as="script" href="preview-v4/consumer_overview_v1.js?v=fp573-terms">
+<link rel="preload" as="script" href="preview-v4/core_runtime_v1.js?v=20261213-verified-transits">
+<link rel="preload" as="script" href="preview-v4/product_shell_v1.js?v=fp573-health-read">
+<link rel="preload" as="script" href="observances_tanita_v1.js">
+<link rel="preload" as="script" href="research_observances_v1.js">
 <!-- fp153: __cpPanel boot-трасувальник видалено — залишався видимим на екрані постійно (fp148-152 регресія). cp()-виклики лишились у коді, безпечно no-op через try/catch. -->
 <!-- v88.8.58: пароль-гейт видалено (Kyrylo — власник, гейт не потрібен; блокував доступ/зависав) -->
   <noscript>
