@@ -135,7 +135,20 @@ function arrange(root){
  syncHeroSkySoon(root);
  const els=ORDER.map(s=>root.querySelector(s)).filter(Boolean);if(els.length<2)return false;
  let moved=false,prev=els[0];
- for(const el of els.slice(1)){if(prev.nextElementSibling!==el){const focused=el.contains(document.activeElement)?document.activeElement:null;prev.after(el);focused?.focus?.({preventScroll:true});moved=true}prev=el}
+ for(const el of els.slice(1)){
+  if(prev.nextElementSibling!==el){
+   // Keep the focused hourly panel connected while late sections arrive.
+   if(el.parentNode===root&&prev.parentNode===root&&typeof root.moveBefore==='function'){
+    root.moveBefore(el,prev.nextSibling);
+   }else{
+    const focused=el.contains(document.activeElement)?document.activeElement:null;
+    prev.after(el);
+    if(focused&&document.activeElement!==focused)focused.focus({preventScroll:true});
+   }
+   moved=true;
+  }
+  prev=el;
+ }
  return moved;
 }
 let observed=null,observer;
