@@ -348,6 +348,27 @@ function cssChipColor(value){
  }
  return chipColors.get(value);
 }
+function skyDate(root,ds){
+ const clock=window.SRSkyTime;
+ if(!clock||!window.fp434Go)return;
+ let b=root.querySelector('[data-sky-date]');
+ if(!b){
+  b=make('button');b.type='button';b.dataset.skyDate='';b.translate=false;
+  b.style.cssText='min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere';
+  root.querySelector('.nr-o-hero').after(b);
+ }
+ const zone=clock.place(true).zone,at=NRCivilTime.localNoon(ds,zone);
+ b.hidden=at===null;
+ if(b.hidden)return;
+ const label=({uk:'Відкрити небо',en:'Open sky',es:'Ver el cielo',fr:'Voir le ciel'})[window.NRLocale?.language]||'Відкрити небо';
+ const title=label+' · '+ds+' · 12:00 · '+zone;
+ if(b.textContent!==title)b.textContent=title;
+ b.onclick=()=>{
+  if(zone!==clock.place(true).zone){skyDate(root,ds);return;}
+  window.fp434Go('panch',true);
+  clock.selectMoment(new Date(at).toISOString());
+ };
+}
 function extras(root,ds){
  const route=root.dataset.overview;
  for(const btn of root.querySelectorAll('[data-day]')){
@@ -362,6 +383,7 @@ function extras(root,ds){
    if(number.getAttribute('aria-label')!==description)number.setAttribute('aria-label',description);
   }
  }
+ if(route==='forecast'||route==='calendar')skyDate(root,ds);
  if(route==='forecast')forecastOverview(root,ds);
  if(route!=='calendar')return;
  let box=root.querySelector('[data-p0-month]');if(!box){box=make('section','sr-p0-month');box.dataset.p0Month='';root.querySelector('.nr-o-hero').after(box);}
