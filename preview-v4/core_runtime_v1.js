@@ -8086,7 +8086,8 @@ function renderPanchangaCard(state){
         return isFinite(_slotUtcH) && _slotUtcH + 3 > _nowUtcH; // включно з поточним
       });
       const _activeSlots = _futureSlots; // НЕ fallback — якщо все минуло, краще не показати ніж показати минуле
-      if (_activeSlots.length >= 2 || _activeSlots.length === 1) {
+      // Do not rank incomplete days: both extrema and the daily average need finite inputs.
+      if (_activeSlots.length && slots.every(slot => Number.isFinite(slot.G))) {
         // Знайти найкращий (max G) та найгірший (min G) слот у actionable set
         const sorted = [..._activeSlots].sort((a,b) => b.G - a.G);
         const best = sorted[0];
