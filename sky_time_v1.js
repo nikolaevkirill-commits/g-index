@@ -192,11 +192,21 @@ function selectMoment(instant){
 function toggle(){
  if(playing){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  if(!allowed())return;
- const s=snapshot(), length=s.end-s.start-1;
+ const s=snapshot();
  const from=s.at;
  if(from>=s.end-1)return;
  selected=from;playing=true;
  const started=performance.now();
+ // The selected instant is already painted. Acknowledge the press immediately,
+ // then start the linked visualisations together on the next display cycle.
+ if(s.mode==='selected'){
+  text(this,t('pause'));
+  writeAttribute(this,'aria-pressed','true');
+  frame=requestAnimationFrame(()=>{if(playing)beginPlayback(s,started);});
+ }else beginPlayback(s,started);
+}
+function beginPlayback(s,started){
+ const from=s.at,length=s.end-s.start-1;
  // A fixed sampling grid lets the worker prepare exact instants ahead of
  // playback. Skip missed samples on slow devices without stretching the day.
  const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
@@ -228,7 +238,7 @@ function toggle(){
   }
   if(playing)frame=requestAnimationFrame(step);
  }
- notify(false,s.mode==='selected',s);frame=requestAnimationFrame(step);
+ notify(false,s.mode==='selected',s);if(playing)frame=requestAnimationFrame(step);
 }
 // Only HH:MM has a bounded layout. Leave translated event dates in flow.
 function clockText(el,value){
