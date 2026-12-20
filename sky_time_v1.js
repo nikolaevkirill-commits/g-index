@@ -260,7 +260,17 @@ function beginPlayback(s,started){
   if(tick>cursor||finished){
    if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
    cursor=tick;selected=finished?end:atTick(tick);
-   if(selected===end)stop();else fill();
+   if(selected===end){
+    // Chromium synchronously checks focusability when disabling a focused
+    // button. Do this on the clean layout before cancelling animations and
+    // writing the last frame. Unfocused controls still use normal update().
+    const focused=document.activeElement;
+    if(focused?.matches('.nr-route.active .sr-time-controls button[data-time-play]')){
+     focused.disabled=true;
+     if(!playing||selected!==end)return; // a blur handler changed the clock
+    }
+    stop();
+   }else fill();
    notify(!playing,false,s);
    if(!playing)live?.clearFrames?.();
   }
