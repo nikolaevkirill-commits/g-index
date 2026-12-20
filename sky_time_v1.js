@@ -474,6 +474,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const style=document.createElement('style');style.id='srSkyTocStyle';
  style.textContent='html body .sr-sky-toc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:0}html body .sr-sky-toc span{width:100%;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#aebbd6}html body .sr-sky-toc button{min-height:44px!important;min-width:0!important;width:auto!important;padding:4px 11px!important;border-radius:999px!important;border:1px solid rgba(242,196,107,.5)!important;background:rgba(12,20,40,.82)!important;color:#f4ead2!important;font:600 12.5px/1.2 system-ui,sans-serif!important;box-shadow:none!important;cursor:pointer;max-width:100%;overflow-wrap:anywhere}html body .sr-sky-toc button:hover{border-color:#f2c46b!important}html body .sr-sky-toc button:focus-visible{outline:3px solid #f2c46b;outline-offset:2px}';
  style.textContent+=' .nr-sky-expand>summary,.sr-sky-reference>summary{display:flex;align-items:center;gap:.65rem;min-height:44px;cursor:pointer}.nr-sky-expand>summary::before,.sr-sky-reference>summary::before{content:"+";color:#f2c46b;font-weight:700}.nr-sky-expand[open]>summary::before,.sr-sky-reference[open]>summary::before{content:"−"}.nr-sky-expand>summary:focus-visible,.sr-sky-reference>summary:focus-visible{outline:2px solid #f2c46b;outline-offset:3px}.sr-sky-reference{padding:0 14px;margin:12px 0;border:1px solid var(--nr-line);border-radius:14px}';
+ style.textContent+=`
+ html body .sr-sky-toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px}
+ html body .sr-sky-toc span{grid-column:1/-1}
+ html body .sr-sky-toc button[type=button]{display:flex;align-items:center;justify-content:space-between;gap:4px;text-align:start;line-height:1.3!important;border-radius:13px!important;padding:7px 9px!important;background:linear-gradient(125deg,#203454,#12203b)!important;color:#f1f6ff!important;border:1px solid #58749a!important}
+ html body .sr-sky-toc button[type=button]::after{content:"";width:6px;height:6px;flex:none;border-right:2px solid #9ddfff;border-bottom:2px solid #9ddfff;transform:rotate(45deg);margin:0 3px 3px}
+ html body .sr-sky-toc button[type=button]:is(:hover,:focus-visible,:active){border-color:#9ddfff!important;background:#23446b!important}
+ @media(prefers-reduced-motion:no-preference){
+ html:not(.nr-design-motion-off) body .sr-sky-toc button[type=button]::after{transition:transform 140ms ease-out}
+ html:not(.nr-design-motion-off) body .sr-sky-toc button[type=button]:active::after{transform:translateY(3px) rotate(45deg)}
+ }
+ @media(forced-colors:active){html body .sr-sky-toc button[type=button]::after{border-color:ButtonText}}
+ `;
  if(!document.getElementById('srSkyTocStyle'))document.head.append(style);
  // The route node is created later by the shell; watch the body (throttled) instead of a missing node.
  const start=()=>{new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});soon();};

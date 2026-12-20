@@ -52,6 +52,9 @@ window.__nrWeekdayDate=function(loc,opts,d){const f=window.NRPresentation.dateFo
     ['scenarioCard','threeCard','twentysevenCard'].forEach(id=>move(id,c));
     const seven=document.getElementById('scenarioCard');if(seven)seven.open=false;
     ['panchCard','astroGrid','antiActionCard'].forEach(id=>move(id,p));
+    // The legacy mobile 'now' tab can hide this before the shell takes over.
+    const calendarCard=p?.querySelector(':scope > #panchCard');
+    if(calendarCard?.style.display==='none')calendarCard.style.removeProperty('display');
     ['personalCard','profileBar','profileRec','ppProfileBlock'].forEach(id=>move(id,pr));
     [...main.children].filter(n=>n!==shell).forEach(n=>ex.appendChild(n));
     renderCategories();

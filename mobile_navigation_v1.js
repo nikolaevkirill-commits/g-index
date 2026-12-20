@@ -32,6 +32,8 @@ function mnavGo(tab, scroll) {
   all.forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
+    // Once moved, the Sky route owns the calendar, including on resize.
+    if (id === 'panchCard' && el.closest('#nrPanchLive')) return;
     el.style.display = show.includes(id) ? '' : 'none';
   });
 
