@@ -5907,7 +5907,7 @@ function draw27dTable(){
   }
 }
 
-function render27Day(rows, last3D){
+function render27Day(rows, last3D, splitRender = false){
   const tbody = document.getElementById('twentysevenContent');
   _table27Pending = false;
   if(!rows||!rows.length){ tbody.innerHTML='<tr><td colspan="15" style="color: var(--muted)">Немає даних</td></tr>'; return; }
@@ -5936,10 +5936,17 @@ function render27Day(rows, last3D){
   // Фільтр
   document.getElementById('sel27Filter').onchange = draw27dTable;
 
+  return runRenderSteps([renderComparisonPanels, renderOutlookPanels], splitRender);
+}
+
+function renderComparisonPanels(){
   // v87.28: compare periods (non-blocking, errors isolated)
   try{ renderComparePeriods(); }catch(e){ globalThis.NRDiagnostics?.record('catch.113','recoverable');  console.warn('[comparePeriods]', e); }
   // v87.34: forward timeline (non-blocking, errors isolated)
   try{ renderForwardTimeline(); }catch(e){ globalThis.NRDiagnostics?.record('catch.114','recoverable');  console.warn('[forwardTimeline]', e); }
+}
+
+function renderOutlookPanels(){
   // v88.8.37-fp70: Тема дня
   try{ renderDayTheme(); }catch(e){ globalThis.NRDiagnostics?.record('catch.115','recoverable');  console.warn('[dayTheme]', e); }
   // v88.8.37-fp70: GNSS/UAV Risk Layer
@@ -14676,12 +14683,36 @@ function renderCounterfactual(){
   }
 }
 
-function syncV702UI(){
+// A Promise continuation alone would keep the browser in the same task.
+// Timers also progress in background tabs where animation frames can stop.
+function nextRenderTask(){
+  if(typeof globalThis.scheduler?.yield === 'function') return globalThis.scheduler.yield();
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function runRenderSteps(steps, splitRender){
+  if(splitRender !== true){
+    for(const step of steps) step();
+    return;
+  }
+  return (async () => {
+    for(const step of steps){
+      await nextRenderTask();
+      step();
+    }
+  })();
+}
+
+function syncV702UI(splitRender = false){
   // v85: build centralized state first
   const _ds = buildDashboardState();
   window.__dashState = _ds; // available for any function
 
   try{syncHero();}catch(e){ globalThis.NRDiagnostics?.record('catch.198','recoverable'); console.warn('syncHero:',e);}
+  return runRenderSteps([syncDashboardDetails, syncDashboardHistory, syncDashboardContext], splitRender);
+}
+
+function syncDashboardDetails(){
   try{syncWhy();}catch(e){ globalThis.NRDiagnostics?.record('catch.199','recoverable'); console.warn('syncWhy:',e);}
   try{renderMoonRetroTop();}catch(e){ globalThis.NRDiagnostics?.record('catch.200','recoverable'); console.warn('renderMoonRetroTop:',e);}
   try{syncPanchSummary();}catch(e){ globalThis.NRDiagnostics?.record('catch.201','recoverable'); console.warn('syncPanchSummary:',e);}
@@ -14692,6 +14723,9 @@ function syncV702UI(){
   try{syncTrustStrip();}catch(e){ globalThis.NRDiagnostics?.record('catch.206','recoverable'); console.warn("trustStrip:",e);}
   try{syncDayPlanCard();}catch(e){ globalThis.NRDiagnostics?.record('catch.207','recoverable'); console.warn("dayPlan:",e);}
   try{syncPersonalContext();}catch(e){ globalThis.NRDiagnostics?.record('catch.208','recoverable'); console.warn("personalCtx:",e);}
+}
+
+function syncDashboardHistory(){
   // v85b-F9 (CRIT): re-render Personal block on every G tick, щоб F7-A risk-override спрацьовував
   // (раніше renderPersonal викликався тільки при input-change → при G-tick глобальний ризик не синхронізувався)
   try{if(typeof renderPersonal==='function')renderPersonal();}catch(e){ globalThis.NRDiagnostics?.record('catch.209','recoverable'); console.warn("renderPersonal:",e);}
@@ -14700,6 +14734,9 @@ function syncV702UI(){
   try{ _renderChangeLog(); }catch(e){ globalThis.NRDiagnostics?.record('catch.212','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
   // v87.19 U4: render best/worst days after history save
   try{ renderBestWorstDays(); }catch(e){ globalThis.NRDiagnostics?.record('catch.213','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}
+}
+
+function syncDashboardContext(){
   // v87.90: provenance ledger render
   try{ renderProvenance(); }catch(e){ globalThis.NRDiagnostics?.record('catch.214','recoverable'); console.warn("provenance:",e);}
   // v87.90: model disagreement alert + counterfactual analysis
@@ -15148,6 +15185,7 @@ async function loadAll(){
     if (_snEl) _snEl.style.display = 'none'; // fp297: Sn is context-only
   } catch(e){ window.NRDiagnostics?.record('legacy.catch.207','recoverable'); }
 
+  await nextRenderTask();
   try{
     renderCurrentPanel({panchRenderFollows:true});
   }catch(e){ globalThis.NRDiagnostics?.record('catch.237','recoverable');
@@ -15155,6 +15193,7 @@ async function loadAll(){
     el('nowError').textContent = 'Помилка панелі: ' + e.message;
   }
 
+  await nextRenderTask();
   try{
     renderObserverPanchanga(); // v37.6: noon для консистентності з G
   }catch(e){ globalThis.NRDiagnostics?.record('catch.238','recoverable');  console.error('renderPanchanga error:', e); }
@@ -15168,7 +15207,8 @@ async function loadAll(){
         const todayStr = todayKyivStr();
         const r27today = r27.find(r=>fmtDate(r.date)===todayStr) || r27[0];
         window._lastF107 = r27today && isFinite(r27today.flux) ? r27today.flux : null;
-        render27Day(r27, last3D);
+        await render27Day(r27, last3D, true);
+        await nextRenderTask();
     // fp53-B: re-render 3-day quick cards AFTER _27dComputed is populated so delta lookup works.
     // render3Day ran earlier when _27dComputed was empty → delta column showed nothing.
     try {
@@ -15195,7 +15235,7 @@ async function loadAll(){
       }
       if(r27uaf && r27uaf.length){
         window._lastF107 = null; // UAF не дає F10.7
-        render27Day(r27uaf, last3D);
+        await render27Day(r27uaf, last3D, true);
         _setSrcStatus('src27Day','cache');
         el('twentysevenError').textContent = '⚠ NOAA 27-day .txt недоступний — показано UAF Alaska mirror (без F10.7)';
         if(window._DEBUG) console.log('[v88.6.9] 27-day UAF Alaska OK ('+r27uaf.length+' days)');
@@ -15214,7 +15254,7 @@ async function loadAll(){
       const todayStr = todayKyivStr();
       const r27today = r27fb.find(r=>fmtDate(r.date)===todayStr) || r27fb[0];
       window._lastF107 = r27today && Number.isFinite(r27today.flux) ? r27today.flux : null;
-      render27Day(r27fb, last3D);
+      await render27Day(r27fb, last3D, true);
       _setSrcStatus('src27Day','cache');
       el('twentysevenError').textContent = '⚠ 27-day недоступний — показано 45-day Ap; максимум Kp із добового Ap не визначається';
       if(window._DEBUG) console.log('[v43] 45-day fallback OK,', r27fb.length, 'рядків');
@@ -15227,13 +15267,14 @@ async function loadAll(){
         const d=new Date(todayKyivStr()+'T12:00:00Z'); d.setUTCHours(0,0,0,0); d.setUTCDate(d.getUTCDate()+i);
         return {date:d, flux:null, Ap:null, kpMax:_kp27, _synthetic:true};
       });
-      render27Day(_syn27, last3D);
+      await render27Day(_syn27, last3D, true);
       _setSrcStatus('src27Day','synthetic');
       el('twentysevenError').textContent = '⚠ NOAA 27/45-day недоступні — synthetic прогноз (Kp='+_kp27.toFixed(1)+')';
     }
   }
   // v88.6.9: try27Day у outer try щоб помилка не зламала рендеринг
   try {
+    await nextRenderTask();
     await try27Day();
   } catch(e) { globalThis.NRDiagnostics?.record('catch.242','recoverable');
     console.warn('[loadAll] try27Day failed:', e.message);
@@ -15243,7 +15284,8 @@ async function loadAll(){
   // ── Freshness badge ──
   updateFreshnessBadge();
 
-  try{ syncV702UI(); }catch(e){ globalThis.NRDiagnostics?.record('catch.243','recoverable');  console.warn('syncV702UI:', e); }
+  await nextRenderTask();
+  try{ await syncV702UI(true); }catch(e){ globalThis.NRDiagnostics?.record('catch.243','recoverable');  console.warn('syncV702UI:', e); }
   // v88.8.51-fp128 BUGFIX: renderRegimeCards() раніше викликалась ЛИШЕ ОДИН РАЗ при
   // початковому завантаженні сторінки (addEventListener('load',...)), НЕ в кожному
   // циклі loadAll(). Якщо на той єдиний момент live Kp (lastWWV.kNow) ще не встиг
@@ -15252,10 +15294,13 @@ async function loadAll(){
   // на відміну від hero-кільця/GNSS, які проходять через syncV702UI() тут же.
   // Тепер renderRegimeCards() теж в циклі — самокорегується на наступному refresh.
   // Regime cards remain retired until independent outcomes exist.
+  await nextRenderTask();
   try{ if(typeof renderUnifiedIndicesPanel === 'function') renderUnifiedIndicesPanel(); }catch(e){ globalThis.NRDiagnostics?.record('catch.244','recoverable'); if(window._DEBUG)console.warn('[fp126 unifiedIndices]:',e.message)}
   // fp54-A: _daySlots may now be populated (from renderDayForecast earlier in the cycle)
   // Final pass to patch any stale "Немає даних по слотах" placeholders.
-  setTimeout(() => {
+  const patchGeneration = _refreshGeneration;
+  setTimeout(async () => {
+    if(patchGeneration !== _refreshGeneration) return;
     try { if(typeof _patchStaleLoadingDOM === 'function') _patchStaleLoadingDOM(); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.209','recoverable'); }
     try { if(typeof _applyStormGuardDOM === 'function') _applyStormGuardDOM(); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.210','recoverable'); }
     // v88.8.51-fp128 BUGFIX: hero-число іноді застрягало на G_now (fallback) замість
@@ -15263,6 +15308,8 @@ async function loadAll(){
     // правильний результат (entry.eng вже доступний), отже це race condition між
     // паралельними syncHero()-викликами при завантаженні сторінки, не баг логіки.
     // Гарантований відкладений повтор самокоригує це на кожному циклі.
+    await nextRenderTask();
+    if(patchGeneration !== _refreshGeneration) return;
     try { if(typeof syncHero === 'function') syncHero(); } catch(_e){ window.NRDiagnostics?.record('legacy.catch.211','recoverable'); }
   }, 400);
   try{ applyWowFromG(); }catch(e){ globalThis.NRDiagnostics?.record('catch.245','recoverable'); if(window._DEBUG)console.warn('[silent]:',e.message)}

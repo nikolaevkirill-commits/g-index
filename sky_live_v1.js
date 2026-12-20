@@ -298,7 +298,7 @@ function render(state){
  if(!active()||!window.SRSkyTime)return;
  if(!mount()){clearTimeout(retry);retry=setTimeout(render,250);return;}
  const s=state?.detail?.at!==undefined?state.detail:SRSkyTime.snapshot();
- let c;try{c=compute(new Date(s.at),s.loc);}catch(e){host.dataset.state='error';return;}
+ let c;try{c=compute(new Date(s.at),s.loc);}catch(e){host.dataset.state='error';motion();return;}
  last=c;host.dataset.state='ready';host.dataset.time=c.time.toISOString();host.dataset.clockMode=s.mode;motion();
  host.querySelector('h2').textContent=s.mode==='now'?tr('Небо зараз над вами'):['Небо у вибраний час','Sky at the selected time','Cielo a la hora elegida','Ciel à l’heure choisie'][li()];
  if(c.loc?.example)host.querySelector('h2').textContent=['Небо над Києвом','Sky above Kyiv','Cielo sobre Kyiv','Ciel au-dessus de Kyiv'][li()];
@@ -371,8 +371,9 @@ function render(state){
  drawMoon(c);
 }
 function sync(){
- clearTimeout(retry);motion();
- if(active())render();
+ clearTimeout(retry);
+ // render() syncs motion on entry. Stop animations immediately on exit.
+ if(active()&&window.SRSkyTime)render();else motion();
 }
 function refreshMoon(){
  if(active()&&last&&host?.isConnected&&host.dataset.state==='ready')drawMoon(last);

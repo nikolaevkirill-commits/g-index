@@ -428,13 +428,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const REFERENCE=['Докладніше про Панчангу','Panchanga reference','Más sobre el Panchanga','En savoir plus sur le Panchanga'];
  const short=s=>{const head=s.split('·')[0].trim();s=head.length<8?s.trim():head;return s.length>22?s.slice(0,21)+'…':s;};
  let timer=0,last='',previous=[];
- // Read all layout-dependent positions after the browser's layout pass.
- // ResizeObserver can omit individual headings in offscreen sections.
- const sizes=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
-  sizes.disconnect();
-  const route=entries[0].target;
-  if(route.isConnected&&route.classList.contains('active'))readHeads(route);
- }):null;
+ // A summary remains navigable when its details is closed. Offscreen layout
+ // and observer delivery are not reliable indicators of section membership.
+ function goToHeading(h){
+  if(!h.isConnected)return;
+  for(let d=h.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
+  const target=h.closest('summary')||h;
+  if(target===h&&!h.hasAttribute('tabindex'))h.tabIndex=-1;
+  target.style.scrollMarginTop='72px';
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ }
  function build(){
   const route=document.getElementById('nrRoute-panch');if(!route)return;
   const live=route.querySelector(':scope > [data-sky-live]'),evening=route.querySelector(':scope > [data-sky-evening]');
@@ -449,11 +453,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const reference=route.querySelector('.sr-sky-reference > summary'),referenceLabel=REFERENCE[language()]||REFERENCE[0];
   if(reference&&reference.textContent!==referenceLabel)reference.textContent=referenceLabel;
   if(!route.classList.contains('active'))return;
-  if(sizes){sizes.disconnect();sizes.observe(route);return;}
   readHeads(route);
  }
  function readHeads(route){
-  const heads=[...route.querySelectorAll('h2')].filter(h=>!h.closest('.sr-sky-toc,.sr-sky-reference')&&h.textContent.trim()&&h.offsetParent);
+  const heads=[...route.querySelectorAll('h2')].filter(h=>h.textContent.trim()&&!h.closest('.sr-sky-toc,.sr-sky-reference,[hidden],[inert],[aria-hidden=true],.sr-civil-enabled .nr-scene[data-scene=panch]'));
   const sig=heads.map(h=>h.textContent.trim()).join('|')+language();
   let nav=route.querySelector(':scope > .sr-sky-toc');
   if(heads.length<3){nav?.remove();last='';return;}
@@ -463,12 +466,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   nav.setAttribute('aria-label',TITLE[language()]||TITLE[0]);nav.replaceChildren();
   const label=document.createElement('span');label.textContent=TITLE[language()]||TITLE[0];nav.append(label);
   heads.forEach((h,i)=>{if(!h.id)h.id='srSkySec'+i;const b=document.createElement('button');b.type='button';b.textContent=short(h.textContent.trim());
-   b.onclick=()=>{const target=h.closest('summary')||h;target.style.scrollMarginTop='72px';target.scrollIntoView({block:'start'});if(target===h)target.tabIndex=-1;target.focus({preventScroll:true});};nav.append(b);});
+   b.setAttribute('aria-label',h.textContent.trim());
+   b.onclick=()=>goToHeading(h);nav.append(b);});
  }
  // Throttle, not debounce: the live sky keeps mutating the route, a debounce would never fire.
  const soon=()=>{if(timer)return;timer=setTimeout(()=>{timer=0;build();},600);};
  const style=document.createElement('style');style.id='srSkyTocStyle';
- style.textContent='html body .sr-sky-toc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:0}html body .sr-sky-toc span{width:100%;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#aebbd6}html body .sr-sky-toc button{min-height:32px!important;min-width:0!important;width:auto!important;padding:4px 11px!important;border-radius:999px!important;border:1px solid rgba(242,196,107,.5)!important;background:rgba(12,20,40,.82)!important;color:#f4ead2!important;font:600 12.5px/1.2 system-ui,sans-serif!important;box-shadow:none!important;cursor:pointer;max-width:100%;overflow-wrap:anywhere}html body .sr-sky-toc button:hover{border-color:#f2c46b!important}html body .sr-sky-toc button:focus-visible{outline:3px solid #f2c46b;outline-offset:2px}';
+ style.textContent='html body .sr-sky-toc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:0}html body .sr-sky-toc span{width:100%;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#aebbd6}html body .sr-sky-toc button{min-height:44px!important;min-width:0!important;width:auto!important;padding:4px 11px!important;border-radius:999px!important;border:1px solid rgba(242,196,107,.5)!important;background:rgba(12,20,40,.82)!important;color:#f4ead2!important;font:600 12.5px/1.2 system-ui,sans-serif!important;box-shadow:none!important;cursor:pointer;max-width:100%;overflow-wrap:anywhere}html body .sr-sky-toc button:hover{border-color:#f2c46b!important}html body .sr-sky-toc button:focus-visible{outline:3px solid #f2c46b;outline-offset:2px}';
  style.textContent+=' .nr-sky-expand>summary,.sr-sky-reference>summary{display:flex;align-items:center;gap:.65rem;min-height:44px;cursor:pointer}.nr-sky-expand>summary::before,.sr-sky-reference>summary::before{content:"+";color:#f2c46b;font-weight:700}.nr-sky-expand[open]>summary::before,.sr-sky-reference[open]>summary::before{content:"−"}.nr-sky-expand>summary:focus-visible,.sr-sky-reference>summary:focus-visible{outline:2px solid #f2c46b;outline-offset:3px}.sr-sky-reference{padding:0 14px;margin:12px 0;border:1px solid var(--nr-line);border-radius:14px}';
  if(!document.getElementById('srSkyTocStyle'))document.head.append(style);
  // The route node is created later by the shell; watch the body (throttled) instead of a missing node.
