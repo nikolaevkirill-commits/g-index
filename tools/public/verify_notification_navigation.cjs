@@ -7,6 +7,19 @@ const server=http.createServer((q,s)=>{
  fs.readFile(source,(e,b)=>{s.writeHead(e?404:200,{'content-type':mime[path.extname(f)]||'application/octet-stream'});s.end(e?'':b)});
 });
 (async()=>{
+ const client=fs.readFileSync(path.join(root,'push_client_v1.js'),'utf8');
+ for(const permission of ['default','denied','granted']){
+  let reads=0,queries=0;
+  const serviceWorker={get ready(){
+   reads++;
+   return Promise.resolve({pushManager:{getSubscription:async()=>{queries++;return {endpoint:'https://example.invalid/'}}}});
+  }};
+  const Notification={permission};
+  const api=require('node:vm').runInNewContext(client+';PUSH',{navigator:{serviceWorker},Notification,window:{Notification,PushManager:{}}});
+  const granted=permission==='granted';
+  assert.equal(await api.isSubscribed(),granted,permission);
+  assert.deepEqual([reads,queries],granted?[1,1]:[0,0],permission);
+ }
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const b=await chromium.launch({...(process.env.FP463_BROWSER?{executablePath:process.env.FP463_BROWSER}:{})}),results=[];
  try{

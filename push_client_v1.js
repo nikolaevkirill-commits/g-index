@@ -23,7 +23,9 @@ const PUSH = (function(){
   }
 
   async function isSubscribed(){
-    if(!isSupported()) return false;
+    // WebKit can stall while querying PushManager on a fresh, ungranted origin.
+    // Only an authorised origin can have a usable notification subscription.
+    if(currentPermission() !== 'granted') return false;
     try{
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
