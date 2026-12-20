@@ -167,6 +167,7 @@ function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
 // A selected instant can be held for a long time. Only prime the current
 // route after scrubbing settles. A seek, resume or change of observer invalidates it.
 let primeTimer,prime=null,previewMotion=null;
+const movingTracks=new Map();
 function schedulePrime(s){
  clearTimeout(primeTimer);prime=null;
  if(!s.allowed||s.mode!=='selected'||!s.loc||s.at>=s.end-1)return;
@@ -198,6 +199,8 @@ function notify(playbackStop=false,resuming=false,day=null){
 function stop(){
  if(!playing)return;
  cancelAnimationFrame(frame);playing=false;sunMotion?.cancel();sunMotion=null;previewMotion?.cancel();previewMotion=null;
+ for(const pair of movingTracks.values())for(const motion of pair)motion.cancel();
+ movingTracks.clear();
 }
 function seek(value){
  stop();const s=snapshot();
@@ -360,9 +363,33 @@ function controls(host){
  let lastInstant=null,lastStart=null,lastEnd=null,resume=null;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
+ // The native range remains authoritative for input and accessibility. Its
+ // decorative fill and thumb share one timeline until pause, seek or stop.
+ let trackEffects;
+ if(window.KeyframeEffect&&window.Animation){
+  try{
+   const opts={duration:PLAY_MS,fill:'both',easing:'linear'};
+   trackEffects=[new KeyframeEffect(fill,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],opts),
+     new KeyframeEffect(thumb,[{transform:'translateX(0%)'},{transform:'translateX(100%)'}],opts)];
+  }catch{}
+ }
+ function startTrack(s){
+  if(!trackEffects||movingTracks.has(el)||!visible||!playing||s.mode!=='playing')return;
+  const pair=[];
+  try{
+   const time=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
+   for(const effect of trackEffects){
+    const motion=new Animation(effect,document.timeline);
+    pair.push(motion);
+    motion.currentTime=time;motion.play();
+   }
+   movingTracks.set(el,pair);
+  }catch{for(const motion of pair)motion.cancel();trackEffects=null;}
+ }
  return update;
  function update(s){
   if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
+  startTrack(s);
   // A paused seek already rendered this exact civil instant, including DST offset.
   if(s.resuming&&resume&&resume.at===s.at&&resume.zone===s.zone&&resume.lang===language()&&s.allowed&&s.mode==='playing'&&!play.disabled){
    key=resume.key;
@@ -381,8 +408,10 @@ function controls(host){
    stamp.dateTime=new Date(s.at).toISOString();
    const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
    range.value=value;
-   fill.style.transform='scaleX('+value/1000+')';
-   thumb.style.transform='translateX('+value/10+'%)';
+   if(!movingTracks.has(el)){
+    fill.style.transform='scaleX('+value/1000+')';
+    thumb.style.transform='translateX('+value/10+'%)';
+   }
   }
   clockText(stamp,time);
   // The same local clock reading occurs twice when the UTC offset moves back.
