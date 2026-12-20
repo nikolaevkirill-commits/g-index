@@ -87,6 +87,13 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
  });
  const p=await context.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(String(e)));
+ if(hourlyState&&routeName==='today')await p.addInitScript(()=>{
+  window.__hourlyTrace=[];
+  for(const name of ['touchstart','touchend','click','focusin','focusout'])document.addEventListener(name,e=>{
+   const b=document.querySelector('#nrRoute-today [data-hourly-toggle]'),r=b?.getBoundingClientRect();
+   window.__hourlyTrace.push([name,e.target.tagName,b?.contains(e.target),Math.round(r?.top),b?.getAttribute('aria-expanded'),document.activeElement?.id]);
+  },true);
+ });
  await p.clock.setFixedTime(mode==='live'?new Date():new Date(at));
  await p.goto(base+'/index.html?channel=play#'+routeName,{waitUntil:'load'});
  await p.waitForFunction(()=>typeof window.fp434Go==='function');
@@ -311,7 +318,12 @@ async function setup(browser,base,{width=390,height=width>900?920:844,lang='uk',
     await button.waitFor({state:'visible'});
     assert.equal(await box.isVisible(),false);
     await tapVisible(button);
-    await p.waitForFunction(sel=>document.activeElement===document.querySelector(sel),route+'[data-hourly-noaa]');
+    try{
+     await p.waitForFunction(sel=>document.activeElement===document.querySelector(sel),route+'[data-hourly-noaa]');
+    }catch(error){
+     console.error('Hourly touch',width,height,state,await p.evaluate(()=>window.__hourlyTrace));
+     throw error;
+    }
     assert.equal(await button.getAttribute('aria-expanded'),'true');
     assert.equal(await box.locator('a').getAttribute('href'),'personal_dayline.html');
     const waitContent=text=>p.waitForFunction(([sel,text])=>document.querySelector(sel).textContent.includes(text),[route+'[data-hourly-noaa]',text]);

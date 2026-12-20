@@ -67,13 +67,20 @@
    open.addEventListener('click',event=>{
     if(event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
     event.preventDefault();
-    location.hash='panch';
-    // The shell consumes the requested route as soon as it is mounted.
-    launch.hidden=false;launch.style.removeProperty('display');
-    close();
+    if(open.getAttribute('aria-busy')==='true')return;
+    open.setAttribute('aria-busy','true');
+    open.textContent={uk:'Відкриваємо небо…',en:'Opening the sky…',es:'Abriendo el cielo…',fr:'Ouverture du ciel…'}[lang];
+    // Keep the verified card in view until the selected route can take over.
+    if(document.readyState==='loading')history.pushState(null,'','#panch');
+    else {location.hash='panch';close();}
+    for(const src of ['sky_live_v1.js?v=fp569r-cosmos','moon_gl_v1.js?v=fp569n-integrated']){
+     const hint=document.createElement('link');
+     hint.rel='preload';hint.as='script';hint.href=src;document.head.append(hint);
+    }
    });
    line('small',words[5]);
    window.__nrConsumerGeneratedAt=result.generated_at;
+   launch.dataset.firstDay='1';
    launch.after(card);
    launch.hidden=true;
    launch.style.display='none';

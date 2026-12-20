@@ -15,6 +15,7 @@ const launch=document.getElementById('nrLaunch');
 if(launch){
   const t0=performance.now();let seen=false;try{seen=sessionStorage.getItem('nrs_launch')==='1';sessionStorage.setItem('nrs_launch','1')}catch{}
   const end=()=>{if(launch.dataset.done)return;launch.dataset.done='1';
+    if(launch.dataset.firstDay){launch.remove();return}
     const min=(seen||!motionOn())?0:520,wait=Math.max(0,min-(performance.now()-t0));
     setTimeout(()=>{launch.classList.add('is-leaving');setTimeout(()=>launch.remove(),motionOn()?440:0)},wait)};
   if(!root.classList.contains('nr-shell-starting'))end();

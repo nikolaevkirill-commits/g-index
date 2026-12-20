@@ -177,7 +177,9 @@ function prime(){
 }
 async function loadFeeds(scope,early=false){
  const entry=launchRequest;
- if(entry&&scope===entry.scope){
+ // A first-screen link may change the fragment during startup.
+ // Keep path, query and origin checks intact.
+ if(entry&&typeof scope==='string'&&scope.split('#')[0]===entry.scope.split('#')[0]){
   launchRequest=null;
   const age=Date.now()-entry.at;
   if(age>=0&&age<15000)return entry.promise;
