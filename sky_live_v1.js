@@ -341,13 +341,14 @@ function render(state){
  }
  showOvation(s,c);
  host.querySelector('.nr-sl-sources span').textContent=tr('Джерела');
- const sig=lang()+':'+Boolean(c.loc)+':'+Boolean(c.loc?.example),tmp=document.createElement('div');tmp.innerHTML=html;
+ const sig=lang()+':'+Boolean(c.loc)+':'+Boolean(c.loc?.example);
  if(content.dataset.sig!==sig){
   content.innerHTML=html;content.dataset.sig=sig;
   const credit=window.SRP0Layout?.cosmosCredit?.();
   if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
   drawMoon(c);return;
  }
+ const tmp=document.createElement('div');tmp.innerHTML=html;
  if(c.loc)content.querySelector('.nr-sl-sky').dataset.at=c.time.toISOString();
  for(const g of tmp.querySelectorAll('.nr-sl-body')){
   const cur=content.querySelector(`.nr-sl-body[data-body="${g.dataset.body}"]`);if(!cur)continue;
@@ -373,7 +374,10 @@ function sync(){
  clearTimeout(retry);motion();
  if(active())render();
 }
-window.NRSkyLive={render,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+function refreshMoon(){
+ if(active()&&last&&host?.isConnected&&host.dataset.state==='ready')drawMoon(last);
+}
+window.NRSkyLive={render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
 // A NOAA retry may settle after the first scene. Update only the current

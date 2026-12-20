@@ -55,7 +55,7 @@ function renderForecastGraph(root){
  plot.replaceChildren(svg);
  const geometry=[...svg.querySelectorAll('[x],[x1],[cx]')].map(el=>({el,values:['x','x1','x2','cx'].filter(a=>el.hasAttribute(a)).map(a=>[a,Number(el.getAttribute(a))])}));
  const resizeLabels=()=>{const width=svg.getBoundingClientRect().width;if(!svg.isConnected||!(width>0))return;const W=innerWidth>=900?width:360;svg.setAttribute('viewBox','0 0 '+W+' 225');for(const {el,values} of geometry)for(const [a,v]of values)el.setAttribute(a,W===360||v<30?v:30+(v-30)*(W-40)/320);for(const label of svg.querySelectorAll('text'))label.style.setProperty('font-size',(13*W/width)+'px','important');};
- figure._labelObserver?.disconnect();figure._labelObserver=new ResizeObserver(()=>requestAnimationFrame(resizeLabels));figure._labelObserver.observe(svg);resizeLabels();
+ figure._labelObserver?.disconnect();figure._labelObserver=new ResizeObserver(()=>requestAnimationFrame(resizeLabels));figure._labelObserver.observe(svg);
 
 }
 function moon(at){

@@ -16096,6 +16096,26 @@ function renderPlanetAnimation(kp, moonPhaseDeg, G, panchCtx, astroCtx) {
     canv._justCreated = true;
   }
 
+  // Wait for the first visible layout without forcing geometry of a closed panel.
+  if (window.IntersectionObserver && !canv._planetNear) {
+    canv._pendingPlanet = [kp, moonPhaseDeg, G, panchCtx, astroCtx];
+    if (!canv._planetObserver) {
+      const observer = new IntersectionObserver(entries => {
+        const entry = entries[entries.length - 1];
+        if (!entry.isIntersecting || !entry.boundingClientRect.width || !entry.boundingClientRect.height) return;
+        observer.disconnect();
+        canv._planetObserver = null;
+        canv._planetNear = true;
+        canv._justCreated = false;
+        const args = canv._pendingPlanet;
+        canv._pendingPlanet = null;
+        if (canv.isConnected) renderPlanetAnimation(...args);
+      }, {rootMargin:'120px'});
+      canv._planetObserver = observer;
+      observer.observe(canv);
+    }
+    return;
+  }
   // v57: якщо canvas щойно створений — ще один rAF щоб браузер виміряв layout
   if (canv._justCreated) {
     canv._justCreated = false;
