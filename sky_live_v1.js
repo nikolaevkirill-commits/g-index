@@ -324,7 +324,10 @@ function updateSun(card,c,instant){
  const {svg,symbol,labelNode}=sunElements;
  const {altitude,azimuth}=c.hz.Sun,up=altitude>0,y=(48-altitude*.39).toFixed(3);
  const label=tr(up?'над горизонтом':'під горизонтом')+(up?' · '+direction(azimuth):'');
- card.dataset.sunAlt=altitude.toFixed(3);if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);card.dataset.at=instant;
+ const alt=altitude.toFixed(3);
+ if(card.dataset.sunAlt!==alt)card.dataset.sunAlt=alt;
+ if(card.dataset.sunUp!==String(up))card.dataset.sunUp=String(up);
+ if(card.dataset.at!==instant)card.dataset.at=instant;
 
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
  symbol.style.transform='translate3d(0,'+((y-48)*100/96)+'%,0)';
@@ -415,7 +418,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 @media(max-width:400px){.nr-sl{padding:12px}.nr-sl .sr-time-controls{padding:6px 10px}.nr-sl .sr-time-controls button{padding-inline:7px}.nr-sl .nr-sl-sky{margin-top:4px}}
 .nr-sl-foot{margin:.5rem 0 0;font-size:.78rem;opacity:.8}.nr-sl-noloc{margin:0;font-size:.92rem}`;
 let host=null,retry=null,last=null,moonCanvas=null,updateControls;
-let moonInView=true,moonObserver,footObserver,footVisible=true;
+let footObserver,footVisible=true;
 function watchFoot(foot){
  footObserver?.disconnect();footVisible=true;
  if(!window.IntersectionObserver)return;
@@ -431,30 +434,27 @@ function watchFoot(foot){
 // Opening the drawer must not force us to position all SVG labels when the
 // map is offscreen. Keep the overview live and catch up on entry or seek.
 let positionsObserver;
-const inView=new WeakMap();
-function watchPositions(content){
+const inView=new WeakMap(),deferred=new WeakSet();
+function canPaint(node,moving){
+ if(moving&&inView.get(node)===false&&!node.contains(document.activeElement)){
+  deferred.add(node);return false;
+ }
+ deferred.delete(node);return true;
+}
+function watchPositions(content,summary){
  positionsObserver?.disconnect();
  if(!window.IntersectionObserver)return;
  positionsObserver=new IntersectionObserver(entries=>{
   let refresh=false;
   for(const {target,isIntersecting} of entries){
-   if(!target.isConnected||!content.contains(target))continue;
-   if(isIntersecting&&inView.get(target)===false)refresh=true;
+   if(!target.isConnected||target!==summary&&!content.contains(target))continue;
+   if(isIntersecting&&deferred.has(target))refresh=true;
    inView.set(target,isIntersecting);
   }
-  if(refresh&&active()&&content.querySelector('.nr-sl-positions')?.open)render();
+  if(refresh&&active())render();
  },{rootMargin:'64px'});
- for(const element of content.querySelectorAll('.nr-sl-chart,.nr-sl-list'))positionsObserver.observe(element);
-}
-function watchMoon(box){
- moonObserver?.disconnect();moonInView=true;
- if(!window.IntersectionObserver)return;
- moonObserver=new IntersectionObserver(entries=>{const entry=entries.at(-1);
-  const resume=entry.isIntersecting&&!moonInView;
-  moonInView=entry.isIntersecting;
-  if(resume&&last&&active())drawMoon(last);
- });
- moonObserver.observe(box);
+ positionsObserver.observe(summary);
+ for(const element of content.querySelectorAll('.nr-sl-top,.nr-sl-chart,.nr-sl-list'))positionsObserver.observe(element);
 }
 let moonNodes;
 function drawMoon(c,stopping=false,instant=c.time.toISOString()){
@@ -463,7 +463,7 @@ function drawMoon(c,stopping=false,instant=c.time.toISOString()){
   moonNodes={box,svg};
  }
  const {box,svg}=moonNodes;
- svg.dataset.at=instant;
+ if(svg.dataset.at!==instant)svg.dataset.at=instant;
  const size=152,r=size/2-4,k=c.fraction,rx=Math.abs(1-2*k)*r,sweep=k>0.5?1:0,th=rad(c.limb);
  const label=moonLight(Math.round(k*100));
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
@@ -472,12 +472,12 @@ function drawMoon(c,stopping=false,instant=c.time.toISOString()){
  svg.querySelector('g').setAttribute('transform','rotate('+deg(Math.atan2(-Math.cos(th),-Math.sin(th))).toFixed(2)+')');
  svg.querySelector('path').setAttribute('d',`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`);
  if(svg.style.display)svg.style.display='';if(moonCanvas&&!moonCanvas.hidden)moonCanvas.hidden=true;};
- if((host.dataset.clockMode==='playing'&&!moonInView)||!window.NRMoonGL||navigator.connection?.saveData||dataReduced.matches){showSvg();return;}
+ if(!window.NRMoonGL||navigator.connection?.saveData||dataReduced.matches){showSvg();return;}
  if(!moonCanvas){moonCanvas=document.createElement('canvas');moonCanvas.className='nr-sl-moon-gl';moonCanvas.setAttribute('role','img');}
  if(moonCanvas.parentElement!==box)svg.after(moonCanvas);
  if(moonCanvas.getAttribute('aria-label')!==label)moonCanvas.setAttribute('aria-label',label);
  const ok=NRMoonGL.draw(moonCanvas,{phaseAngle:c.phaseAngle,limb:c.limb,size:152,playing:host.dataset.clockMode==='playing',onStopError:stopping?()=>{if(last===c&&active())showSvg();}:null});
- if(ok){moonCanvas.dataset.at=instant;if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
+ if(ok){if(moonCanvas.dataset.at!==instant)moonCanvas.dataset.at=instant;if(svg.style.display!=='none')svg.style.display='none';if(moonCanvas.hidden)moonCanvas.hidden=false;}else showSvg();
 }
 const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMedia('(prefers-reduced-data:reduce)');
 function active(){return !document.hidden&&location.hash.split('?')[0]==='#panch';}
@@ -584,7 +584,7 @@ function render(state){
  let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
  const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
  const summary=moving&&frameNodes?.summary?.isConnected?frameNodes.summary:host.querySelector('.nr-sl-summary');
- const nextSummary=c.loc?horizonSummary(c,summary):'';
+ const nextSummary=canPaint(summary,moving&&!s.playbackStop)?(c.loc?horizonSummary(c,summary):''):null;
  if(nextSummary!==null&&summaryContent.get(summary)!==nextSummary){
   summary.innerHTML=nextSummary;
   const ranks=summary.querySelector('.nr-sl-above');if(ranks)prepareRanks(ranks);
@@ -624,8 +624,7 @@ function render(state){
  <p class="nr-sl-foot"></p>`;
   content.dataset.sig=sig;
   watchFoot(content.querySelector('.nr-sl-foot'));
-  watchPositions(content);
-  watchMoon(content.querySelector('.nr-sl-moonbox'));
+  watchPositions(content,summary);
   content.querySelector('.nr-sl-positions')?.addEventListener('toggle',e=>{
    if(e.currentTarget.open)render();
   });
@@ -634,29 +633,31 @@ function render(state){
  }
  if(!frameNodes||frameNodes.content!==content||Object.values(frameNodes).some(node=>node&&!node.isConnected)){
   const find=selector=>content.querySelector(selector);
-  frameNodes={content,summary,ovation,overlay:find('.nr-sl-light'),sun:find('.nr-sl-suncard'),details:find('.nr-sl-positions'),
+  frameNodes={content,summary,ovation,top:find('.nr-sl-top'),chart:find('.nr-sl-chart'),list:find('.nr-sl-list'),overlay:find('.nr-sl-light'),sun:find('.nr-sl-suncard'),details:find('.nr-sl-positions'),
    sky:find('.nr-sl-sky'),moon:find('.nr-sl-moonbox>span'),note:find('.nr-sl-moonbox>small'),aurora:find('[data-aurora-content]'),foot:find('.nr-sl-foot')};
  }
  }
  // Keep the animated opacity on its own layer, outside the inherited style tree.
- const overlay=frameNodes.overlay;
- if(+overlay.style.opacity!==+light)overlay.style.opacity=light;
+ const paintTop=canPaint(frameNodes.top,moving&&!s.playbackStop),overlay=frameNodes.overlay;
+ if(paintTop&&+overlay.style.opacity!==+light)overlay.style.opacity=light;
  if(c.loc){
-  updateSun(frameNodes.sun,c,instant);
+  if(paintTop)updateSun(frameNodes.sun,c,instant);
   const details=frameNodes.details;
   if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
-   const list=content.querySelector('.nr-sl-list'),chart=frameNodes.sky.closest('.nr-sl-chart');
-   const all=s.mode!=='playing'||!frameNodes.sky.dataset.at||details.contains(document.activeElement);
-   if(all||inView.get(chart)!==false){
+   const {list,chart}=frameNodes;
+   const lazy=moving&&!!frameNodes.sky.dataset.at;
+   if(canPaint(chart,lazy)){
     const air=content.querySelector('.nr-sl-air');
     if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
     updateSky(frameNodes.sky,c);
    }
-   if(all||inView.get(list)!==false)updateList(list,c);
+   if(canPaint(list,lazy))updateList(list,c);
   }
  }
+ if(paintTop){
  writeText(frameNodes.moon,moonLabel+' · '+tr(c.waxing?'росте':'спадає'));
  writeText(frameNodes.note,c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
+ }
  if(!moving){
  const aurora=frameNodes.aurora,forecast=s.mode==='now'?auroraHtml(c):'';
  if(aurora.dataset.html!==forecast){aurora.innerHTML=forecast;aurora.dataset.html=forecast;}
@@ -671,7 +672,7 @@ function render(state){
   }
   SRSkyTime.clockText(stamp,SRSkyTime.timeText(s.at,zone));
  }
- drawMoon(c,s.playbackStop,instant);
+ if(paintTop)drawMoon(c,s.playbackStop,instant);
 }
 function sync(){
  clearTimeout(retry);

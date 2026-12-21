@@ -177,6 +177,7 @@ function schedulePrime(s){
   const worker=!live&&today?.closest('.nr-route.active')&&solarWorker;
   if(!live?.prepare&&!worker)return;
   const batch=[1,2,3].map(i=>Math.min(s.end-1,Math.round(s.at+i*STEP_MS*(s.end-s.start)/PLAY_MS)));
+  if(batch.at(-1)!==s.end-1)batch.push(s.end-1);
   const {lat,lon,elevation}=s.loc;
   try{
    if(worker)worker.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});
@@ -225,7 +226,8 @@ function toggle(){
  // The selected instant is already painted. Acknowledge the press immediately,
  // then start the linked visualisations together on the next display cycle.
  if(s.mode==='selected'){
-  text(this.firstElementChild,t('pause'));
+  // Change the visible label once, in the same render pass as the clock
+  // mode and track. The pressed state still acknowledges input immediately.
   writeAttribute(this,'aria-pressed','true');
   frame=requestAnimationFrame(()=>{if(playing)beginPlayback(s,started);});
  }else beginPlayback(s,started);
@@ -248,6 +250,9 @@ function beginPlayback(s,started){
   prepared=Math.max(prepared,cursor);
   // Publish the first few instants before the next tick, then refill ahead of the clock.
   while(prepared<cursor+3&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  // The terminal sample is also used on short seeks. Compute it while
+  // playing, not on the last refresh, even when scrubbing skipped priming.
+  if(cursor===0&&batch.at(-1)!==end)batch.push(end);
   if(solar){
    const {lat,lon,elevation}=s.loc;
    try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
@@ -373,7 +378,7 @@ function controls(host){
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
  const track=range.nextElementSibling,fill=track.firstElementChild,thumb=track.lastElementChild;
  const dayLabel=el.querySelector('[data-time-label]'),hint=el.querySelector('[data-time-help]');
- let lastInstant=null,lastStart=null,lastEnd=null,resume=null;
+ let lastInstant=null,lastStart=null,lastEnd=null,resume=null,civilLabel=null;
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
  // The native range remains authoritative for input and accessibility. Its
@@ -447,15 +452,21 @@ function controls(host){
   text(now,t('now'));writeAttribute(now,'aria-pressed',String(s.mode==='now'));
 
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
-  const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
-  text(mode,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
+  const labelKey=[s.date,s.zone,formatterKey,offset].join('|');
+  if(civilLabel?.key!==labelKey){
+   const human=(offset||offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
+   civilLabel={key:labelKey,date:dateFormatter.format(s.at),human};
+  }
+  const {date,human}=civilLabel;
+  text(mode,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),date,human].filter(Boolean).join(' · '));
   resume=s.mode==='selected'&&!reason?{at:s.at,zone:s.zone,lang:language(),pause:t('pause'),
    key:['playing',s.date,s.zone,language(),s.allowed,offset,false].join('|'),
-   label:[t('running'),dateFormatter.format(s.at),human].filter(Boolean).join(' · ')}:null;
+   label:[t('running'),date,human].filter(Boolean).join(' · ')}:null;
 
   // Reserve the exact translated height, including wrapping at large text sizes.
-  hint.hidden=false;
-  hint.style.visibility=reason?'visible':'hidden';
+  if(hint.hidden)hint.hidden=false;
+  const hintVisibility=reason?'visible':'hidden';
+  if(hint.style.visibility!==hintVisibility)hint.style.visibility=hintVisibility;
   text(hint,reason||t('endOfDay'));
   writeAttribute(el,'data-mode',s.mode);
  };

@@ -2,6 +2,7 @@
 // The service worker may precache these small scripts; GPU resources are created only in Sky.
 (function(){
 'use strict';
+if(typeof document==='undefined')return;
 let loading=false;
 function load(){
  if(document.hidden||location.hash.split('?')[0]!=='#panch'||loading||window.NRSkyLive)return;
@@ -24,35 +25,8 @@ const labels={
  es:['Girar el cielo','Dirección','Acimut','Altura','Arrastra o usa las flechas. La línea discontinua marca el horizonte.','Vista libre'],
  fr:['Tourner le ciel','Direction','Azimut','Hauteur','Faites glisser ou utilisez les flèches. Les tirets marquent l’horizon.','Vue libre']
 };
-let dispose;
-document.addEventListener('toggle',e=>{
- const panel=e.target;
- if(!panel.matches?.('details.nr-sl-positions')||!panel.open)return;
- const chart=panel.querySelector('.nr-sl-chart'),svg=chart?.querySelector('.nr-sl-sky');
- if(!svg||chart.querySelector('[data-dome]'))return;
- dispose?.();
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- if(!ctx||!window.ResizeObserver||!window.IntersectionObserver)return;
- const note=chart.nextElementSibling,bar=document.createElement('div'),mode=document.createElement('button');
- const select=document.createElement('select'),out=document.createElement('div'),help=document.createElement('p');
- const points=[...svg.querySelectorAll('.nr-sl-body')],directions=[...svg.querySelectorAll('.nr-sl-tick')];
- const locale=window.NRLocale?.language||document.documentElement.lang.split('-')[0]||'uk';
- const words=labels[locale]||labels.uk;
- const number=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
- const copy=note?.matches('.nr-sl-chart-note')?note:null;
- bar.dataset.dome='';bar.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0';
- mode.type='button';mode.style.cssText='min-width:64px;min-height:44px';mode.textContent='3D';mode.setAttribute('aria-label','3D · '+words[0]);
- select.style.cssText='flex:1 1 9em;min-width:0;max-width:100%;min-height:44px;border:1px solid #6f91b6;border-radius:12px;background:#101e37;color:#effaff;padding:4px 10px;font:inherit';
- select.setAttribute('aria-label',words[1]);select.add(new Option(words[5],''));
- for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
- select.hidden=true;bar.append(mode,select);chart.prepend(bar);
- canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
- canvas.style.cssText='display:block;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;cursor:grab';
- out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
- let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
- const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
  // Static points on a unit sphere. Only the camera basis changes per frame.
- let grid,boxWidth=0,boxHeight=0;
+ let grid;
  function makeGrid(){
   const rows=[];
   function line(meridian,k){
@@ -67,16 +41,12 @@ document.addEventListener('toggle',e=>{
   for(let a=-75;a<=75;a+=15)if(a)line(false,a);
   return rows;
  }
- function draw(){
-  raf=0;
-  if(!active||!panel.open||!canvas.isConnected||!visible)return;
-  const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
-  if(!w||!h)return;
+ function paint(ctx,{w,h,d,yaw,pitch,points,directions,selected,fraction}){
+  const canvas=ctx.canvas;
   const W=Math.round(w*d),H=Math.round(h*d);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
   ctx.setTransform(W/w,0,0,H/h,0,0);
-  const target=points.find(p=>p.dataset.body===select.value);
-  if(target){yaw=+target.dataset.az;pitch=+target.dataset.alt;}
+  const target=points.find(p=>p.body===selected);
   const f=Math.max(w*.48,h*.54),s=Math.sin(pitch*rad),c=Math.cos(pitch*rad);
   // Rotate east/north/up vectors into the camera basis. Reject the rear hemisphere.
   function camera(az,alt){
@@ -115,24 +85,24 @@ document.addEventListener('toggle',e=>{
   }
   for(let i=0;i<8;i++){
    const p=project(45*i,0);
-   if(p&&p[0]>18&&p[0]<w-18&&edge<h-20&&edge>0)ctx.fillText(directions[i].textContent,p[0],edge+16);
+   if(p&&p[0]>18&&p[0]<w-18&&edge<h-20&&edge>0)ctx.fillText(directions[i],p[0],edge+16);
   }
   const occupied=[],colors={Sun:'#ffce6c',Moon:'#edf4fe',Mars:'#ff987a',Jupiter:'#f3ceac',Saturn:'#ffda91',Venus:'#fff8df',Mercury:'#b4c4db'};
   for(const body of [...points].sort((a,b)=>(b===target)-(a===target))){
-   const id=body.dataset.body,p=project(+body.dataset.az,+body.dataset.alt);
+   const id=body.body,p=project(+body.az,+body.alt);
    if(!p)continue;
    const [x,y]=p;
    if(x<0||x>w||y<0||y>h)continue;
    const color=colors[id]||'#c4d9ff',r=id==='Sun'?9:id==='Moon'?7:4;
-   ctx.save();ctx.translate(x,y);ctx.globalAlpha=+body.dataset.alt>0?1:.68;
+   ctx.save();ctx.translate(x,y);ctx.globalAlpha=+body.alt>0?1:.68;
    const glow=ctx.createRadialGradient(0,0,0,0,0,4*r);
    glow.addColorStop(0,color+'a0');glow.addColorStop(1,color+'00');ctx.fillStyle=glow;ctx.fillRect(-4*r,-4*r,8*r,8*r);
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fill();
    if(id==='Moon'){
-    const snapshot=window.NRSkyLive?.snapshot(),sun=snapshot?.hz?.Sun,k=snapshot?.fraction;
+    const sun=points.find(p=>p.body==='Sun'),k=fraction;
     if(sun&&Number.isFinite(k)){
      // Tangent toward the Sun, including when it is behind the observer.
-     const [sx,sy,sz]=camera(sun.azimuth,sun.altitude);
+     const [sx,sy,sz]=camera(sun.az,sun.alt);
      ctx.save();ctx.rotate(Math.atan2(sy*f-(y-h/2)*sz,sx*f-(x-w/2)*sz));
      ctx.fillStyle='#233653';ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fill();
      ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,-Math.PI/2,Math.PI/2);
@@ -144,16 +114,108 @@ document.addEventListener('toggle',e=>{
    if(id==='Saturn'){ctx.beginPath();ctx.ellipse(0,0,9,2,-.4,0,Math.PI*2);ctx.stroke();}
    if(target===body){ctx.beginPath();ctx.arc(0,0,r+6,0,Math.PI*2);ctx.stroke();}
    ctx.restore();
-   const name=body.querySelector('text').textContent,half=ctx.measureText(name).width/2+4;
+   const name=body.label,half=ctx.measureText(name).width/2+4;
    const tx=Math.min(w-half,Math.max(half,x));
    const ty=[y-r-10,y+r+22,y-r-28,y+r+40].find(v=>v>=15&&v<h-5&&Math.abs(v-edge-16)>14&&!occupied.some(([l,b,r])=>tx+half>l&&tx-half<r&&Math.abs(v-b)<16));
    if(ty===undefined)continue;
    occupied.push([tx-half,ty,tx+half]);ctx.strokeStyle='#09132b';ctx.lineWidth=3;ctx.strokeText(name,tx,ty);ctx.fillStyle='#fff';ctx.fillText(name,tx,ty);
   }
+ }
+ if(typeof document==='undefined'){
+  const surface=new OffscreenCanvas(1,1),context=surface.getContext('2d');
+  self.onmessage=({data})=>{
+   paint(context,data);
+   const bitmap=surface.transferToImageBitmap();
+   self.postMessage(bitmap,[bitmap]);
+  };
+  return;
+ }
+ const source=document.currentScript?.src;
+let dispose;
+document.addEventListener('toggle',e=>{
+ const panel=e.target;
+ if(!panel.matches?.('details.nr-sl-positions')||!panel.open)return;
+ const chart=panel.querySelector('.nr-sl-chart'),svg=chart?.querySelector('.nr-sl-sky');
+ if(!svg||chart.querySelector('[data-dome]'))return;
+ dispose?.();
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ if(!ctx||!window.ResizeObserver||!window.IntersectionObserver)return;
+ const note=chart.nextElementSibling,bar=document.createElement('div'),mode=document.createElement('button');
+ const select=document.createElement('select'),out=document.createElement('div'),help=document.createElement('p');
+ const points=[...svg.querySelectorAll('.nr-sl-body')],directions=[...svg.querySelectorAll('.nr-sl-tick')];
+ const locale=window.NRLocale?.language||document.documentElement.lang.split('-')[0]||'uk';
+ const words=labels[locale]||labels.uk;
+ const number=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
+ const copy=note?.matches('.nr-sl-chart-note')?note:null;
+ bar.dataset.dome='';bar.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0';
+ mode.type='button';mode.style.cssText='min-width:64px;min-height:44px';mode.textContent='3D';mode.setAttribute('aria-label','3D · '+words[0]);
+ select.style.cssText='flex:1 1 9em;min-width:0;max-width:100%;min-height:44px;border:1px solid #6f91b6;border-radius:12px;background:#101e37;color:#effaff;padding:4px 10px;font:inherit';
+ select.setAttribute('aria-label',words[1]);select.add(new Option(words[5],''));
+ for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
+ select.hidden=true;bar.append(mode,select);chart.prepend(bar);
+ canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
+ canvas.style.cssText='display:block;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;cursor:grab';
+ out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
+ let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
+ const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
+ let boxWidth=0,boxHeight=0,worker=null,pending=null,dirty=false,timer=0,failed=false;
+ const cardinals=directions.map(n=>n.textContent);
+ const names=points.map(n=>n.querySelector('text').textContent);
+ function reset(){
+  clearTimeout(timer);pending=null;dirty=false;
+  worker?.terminate();worker=null;
+ }
+ function fallback(){
+  failed=true;reset();request();
+ }
+ function openWorker(){
+  if(failed||!source||!window.Worker||!window.OffscreenCanvas||!OffscreenCanvas.prototype.transferToImageBitmap)return;
+  try{
+   const w=new Worker(source);
+   worker=w;
+   w.onerror=e=>{if(worker===w){e.preventDefault();fallback();}};
+   w.onmessageerror=()=>{if(worker===w)fallback();};
+   w.onmessage=({data})=>{
+    if(worker!==w||!pending){data?.close?.();return;}
+    clearTimeout(timer);
+    const frame=pending;pending=null;
+    try{
+     if(active&&panel.open&&visible&&canvas.isConnected&&frame.at===svg.dataset.at){
+      if(canvas.width!==data.width)canvas.width=data.width;
+      if(canvas.height!==data.height)canvas.height=data.height;
+      ctx.resetTransform();ctx.drawImage(data,0,0);
+      display(frame);
+     }
+    }catch{fallback();}finally{data.close();}
+    if(dirty){dirty=false;request();}
+   };
+  }catch{fallback();}
+ }
+ function draw(){
+  raf=0;
+  if(!active||!panel.open||!canvas.isConnected||!visible)return;
+  const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
+  if(!w||!h)return;
+  // Bounded mailbox: one outstanding raster, only the latest camera state queued.
+  if(pending){dirty=true;return;}
+  const selected=select.value;
+  const bodies=points.map(({dataset:p},i)=>({body:p.body,az:+p.az,alt:+p.alt,label:names[i]}));
+  const target=bodies.find(p=>p.body===selected);
+  if(target){yaw=target.az;pitch=target.alt;}
+  const frame={at:svg.dataset.at,w,h,d,yaw,pitch,selected,points:bodies,directions:cardinals,fraction:window.NRSkyLive?.snapshot()?.fraction};
+  if(worker){
+   try{
+    pending=frame;worker.postMessage(frame);
+    timer=setTimeout(fallback,2500);return;
+   }catch{failed=true;reset();}
+  }
+  paint(ctx,frame);display(frame);
+ }
+ function display({at,yaw,pitch}){
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
   if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
   else out.textContent=val;
-  if(canvas.dataset.at!==svg.dataset.at)canvas.dataset.at=svg.dataset.at;
+  if(canvas.dataset.at!==at)canvas.dataset.at=at;
  }
  function turn(x,y){
   select.value='';yaw=wrap(yaw+x);pitch=limit(pitch+y);request();
@@ -180,6 +242,7 @@ document.addEventListener('toggle',e=>{
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
  function off(){
+  reset();
   observer.disconnect();size.disconnect();boxWidth=boxHeight=0;view.disconnect();cancelAnimationFrame(raf);raf=0;release();
   svg.removeAttribute('data-dome-active');
   window.NRSkyLive?.restoreFlat?.(svg);
@@ -192,7 +255,7 @@ document.addEventListener('toggle',e=>{
   if(!active){off();return;}
   mode.textContent='2D';mode.setAttribute('aria-label','2D · '+words[1]);mode.setAttribute('aria-pressed','true');select.hidden=false;
   svg.setAttribute('data-dome-active','');svg.style.display='none';if(copy)copy.style.display='none';
-  chart.append(canvas,out,help);size.observe(canvas);view.observe(canvas);
+  openWorker();chart.append(canvas,out,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);
    if(first)select.value=first.dataset.body;
