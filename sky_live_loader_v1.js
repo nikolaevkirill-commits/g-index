@@ -229,7 +229,7 @@ document.addEventListener('toggle',e=>{
  for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
  select.hidden=true;bar.append(mode,select);chart.prepend(bar);
  canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
- canvas.style.cssText='display:block;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;cursor:grab';
+ canvas.style.cssText='display:block;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;will-change:transform;cursor:grab';
  out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
  let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
  const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
@@ -240,7 +240,7 @@ document.addEventListener('toggle',e=>{
  // must never wait behind a future frame. State is compared again at use.
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const stage=document.createElement('div');
- stage.style.cssText='position:relative;isolation:isolate';
+ stage.style.cssText='position:relative;isolation:isolate;contain:layout style';
  stage.append(canvas);
  let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
  function stopMotion(){
@@ -258,7 +258,7 @@ document.addEventListener('toggle',e=>{
    const w=animation=new Worker(source);
    overlay=document.createElement('canvas');
    overlay.dataset.domeOverlay='';overlay.setAttribute('aria-hidden','true');
-   overlay.style.cssText='position:absolute;top:0;left:0;width:100%;pointer-events:none;border-radius:14px';
+   overlay.style.cssText='position:absolute;top:0;left:0;width:100%;pointer-events:none;border-radius:14px;will-change:transform';
    overlay.style.height=canvas.style.height;
    const layer=overlay.transferControlToOffscreen();
    w.onerror=e=>{if(animation===w){e.preventDefault();unavailable=true;closeMotion();}};
@@ -293,7 +293,7 @@ document.addEventListener('toggle',e=>{
    const ms=+item.time,stamp=clock.playbackTime(ms);
    if(!Number.isFinite(stamp)||(frames.length&&stamp<=frames.at(-1).stamp))break;
    const frame=geometry(item,item.time.toISOString(),boxWidth,boxHeight,d);
-   frame.stamp=stamp;frames.push(frame);
+   frames.push({...frame,stamp});
    item=live.nextFrame?.(state.loc,ms);
   }
   if(frames.length<(extend?1:2)||frames.at(-1).stamp<=performance.now())return;
@@ -307,11 +307,27 @@ document.addEventListener('toggle',e=>{
   catch{unavailable=true;closeMotion();}
  }
  function onClock({detail}){
-  if(detail?.mode==='playing'&&detail.allowed!==false)animate();else stopMotion();
+  if(detail?.mode==='playing'&&detail.allowed!==false)scheduleAhead();else stopMotion();
  }
  let shown=null,spare=null,baking=null,ready=null,disabled=false,expiry=0;
  function drop(){
   ready?.image.close();ready=null;
+ }
+ // Coalesce buffer arrivals and clock/DOM notifications in a separate task.
+ // Always re-read the current time and camera there. Exact drawing never waits.
+ let ahead=null,scheduled=false;
+ function scheduleAhead(){
+  if(scheduled||!active||!visible||document.hidden||!panel.open||drag||(!animation&&!worker))return;
+  scheduled=true;
+  if(!ahead){
+   ahead=new MessageChannel();
+   ahead.port1.onmessage=()=>{
+    scheduled=false;
+    if(!chart.isConnected){off();return;}
+    animate();prepare();
+   };
+  }
+  ahead.port2.postMessage(null);
  }
  function stopAhead(){
   clearTimeout(expiry);drop();spare?.terminate();spare=null;baking=null;
@@ -321,9 +337,13 @@ document.addEventListener('toggle',e=>{
   disabled=true;stopAhead();
   if(waiting)request();
  }
- const bodyIds=points.map(dot=>dot.dataset.body),coordinates=new WeakMap();
+ const bodyIds=points.map(dot=>dot.dataset.body),coordinates=new WeakMap(),projected=new WeakMap();
  function geometry(state,at,w,h,d){
   const selected=select.value,positions=state?.time?.toISOString()===at?state.hz:null;
+  const cached=positions&&projected.get(positions);
+  if(cached&&cached.at===at&&cached.w===w&&cached.h===h&&cached.d===d&&
+     cached.selected===selected&&cached.fraction===state.fraction&&
+     (selected||cached.yaw===yaw&&cached.pitch===pitch))return cached;
   let bodies=positions&&coordinates.get(positions);
   if(!bodies){
    let complete=true;
@@ -335,10 +355,12 @@ document.addEventListener('toggle',e=>{
    if(complete)coordinates.set(positions,bodies);
   }
   const target=bodies.find(p=>p.body===selected);
-  return {at,w,h,d,yaw:target?.az??yaw,pitch:target?.alt??pitch,selected,points:bodies,directions:cardinals,fraction:state?.fraction};
+  const frame={at,w,h,d,yaw:target?.az??yaw,pitch:target?.alt??pitch,selected,points:bodies,directions:cardinals,fraction:state?.fraction};
+  if(positions&&coordinates.has(positions))projected.set(positions,frame);
+  return frame;
  }
  function same(a,b){
-  return a.at===b.at&&a.selected===b.selected&&a.yaw===b.yaw&&a.pitch===b.pitch&&
+  return a===b||a.at===b.at&&a.selected===b.selected&&a.yaw===b.yaw&&a.pitch===b.pitch&&
    a.w===b.w&&a.h===b.h&&a.d===b.d&&a.fraction===b.fraction&&
    a.points.every((p,i)=>p.az===b.points[i].az&&p.alt===b.points[i].alt);
  }
@@ -364,7 +386,7 @@ document.addEventListener('toggle',e=>{
      clearTimeout(expiry);
      const frame=baking;baking=null;
      if(!active||!panel.open||!canvas.isConnected||frame.at<svg.dataset.at){
-      data.close();prepare();return;
+      data.close();scheduleAhead();return;
      }
      ready={frame,image:data};
      // The clock may have advanced while the speculative job was painting.
@@ -427,19 +449,19 @@ document.addEventListener('toggle',e=>{
   if(!w||!h)return;
   const frame=geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,w,h,d);
   yaw=frame.yaw;pitch=frame.pitch;
-  if(shown&&same(shown,frame)){prepare();return;}
+  if(shown&&same(shown,frame))return;
   // Do not duplicate in-flight work. A failed speculative worker wakes the normal path.
   if(baking&&same(baking,frame))return;
   if(ready&&same(ready.frame,frame)){
-   try{present(frame,ready.image);drop();prepare();return;}
+   try{present(frame,ready.image);drop();scheduleAhead();return;}
    catch{failed=true;reset();}
   }
   if(ready&&ready.frame.at<=frame.at)drop();
-  if(pending){dirty=!same(pending,frame);prepare();return;}
+  if(pending){dirty=!same(pending,frame);scheduleAhead();return;}
   if(worker){
    try{
     pending=frame;worker.postMessage(frame);
-    timer=setTimeout(fallback,2500);prepare();return;
+    timer=setTimeout(fallback,2500);scheduleAhead();return;
    }catch{failed=true;reset();}
   }
   localPaint(frame);
@@ -489,8 +511,8 @@ document.addEventListener('toggle',e=>{
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;if(!visible)stopMotion();request();});
  function off(){
-  window.removeEventListener('sr:sky-buffer',prepare);
-  window.removeEventListener('sr:sky-buffer',animate);
+  window.removeEventListener('sr:sky-buffer',scheduleAhead);
+  ahead?.port1.close();ahead?.port2.close();ahead=null;scheduled=false;
   document.removeEventListener('visibilitychange',stopMotion);
   panel.removeEventListener('toggle',stopMotion);
   closeMotion();
@@ -515,8 +537,7 @@ document.addEventListener('toggle',e=>{
   if(!active){off();return;}
   mode.textContent='2D';mode.setAttribute('aria-label','2D · '+words[1]);mode.setAttribute('aria-pressed','true');select.hidden=false;
   svg.setAttribute('data-dome-active','');svg.style.display='none';if(copy)copy.style.display='none';
-  window.addEventListener('sr:sky-buffer',prepare);
-  window.addEventListener('sr:sky-buffer',animate);
+  window.addEventListener('sr:sky-buffer',scheduleAhead);
   document.addEventListener('visibilitychange',stopMotion);
   panel.addEventListener('toggle',stopMotion);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);

@@ -172,7 +172,7 @@ let primeTimer,prime=null,previewMotion=null;
 const movingTracks=new Map();
 // Visual tracks run on the document timeline. The ephemeris grid supplies exact
 // instants for labels, interactions and the terminal frame, not a frame rate.
-let playback=null;
+let playback=null,deadlineTimer=0;
 function playbackTime(at){
  if(!playing||!playback||!Number.isFinite(at))return null;
  return playback.started+(at-playback.from)*PLAY_MS/playback.length;
@@ -221,6 +221,7 @@ function notify(playbackStop=false,resuming=false,day=null){
 }
 function stop(){
  if(!playing)return;
+ clearTimeout(deadlineTimer);deadlineTimer=0;
  cancelAnimationFrame(frame);playing=false;playback=null;sunMotion?.cancel();sunMotion=null;previewMotion?.cancel();previewMotion=null;
  for(const pair of movingTracks.values())for(const motion of pair)motion.cancel();
  movingTracks.clear();
@@ -259,7 +260,7 @@ function beginPlayback(s,started){
  // Do not publish a disabled button in playing mode on the deferred first frame.
  if(!allowed()){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  const from=s.at,length=s.end-s.start-1;
- playback={started,from,length};
+ const session=playback={started,from,length};
  // A fixed sampling grid lets the worker prepare exact instants ahead of
  // playback. Skip missed samples on slow devices without stretching the day.
  const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
@@ -289,9 +290,22 @@ function beginPlayback(s,started){
  }
  fill();
  let yielded=false;
- function step(now){
+ // Keep exact time independent of display refresh. WAAPI and the dome
+ // worker render between samples. Wake only at a sample or the civil
+ // boundary, and never replay a backlog after a slow frame or a sleep.
+ const finishAt=started+(end-from)*PLAY_MS/length;
+ function arm(retry=false){
+  if(!playing||playback!==session)return;
+  const now=performance.now();
+  const due=Math.min(finishAt,retry?now+8:started+(cursor+1)*STEP_MS);
+  deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
+ }
+ function step(){
+  if(!playing||playback!==session)return;
+  deadlineTimer=0;
+  const now=performance.now();
   const elapsed=now-started, tick=Math.floor(elapsed/STEP_MS);
-  const finished=elapsed*length>=(end-from)*PLAY_MS;
+  const finished=now>=finishAt;
   if(tick>cursor||finished){
    if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
    const target=finished?end:atTick(tick);
@@ -300,7 +314,7 @@ function beginPlayback(s,started){
    // animations keep running. Never defer a stop, a seek or the final instant.
    if(!yielded&&target!==end&&tick<=prepared&&
       (solar&&!solarFailed&&!solarFrames.has(target)||live?.buffering?.(s.loc,target))){
-    yielded=true;frame=requestAnimationFrame(step);return;
+    yielded=true;arm(true);return;
    }
    yielded=false;cursor=tick;selected=target;
    if(selected===end){
@@ -320,9 +334,9 @@ function beginPlayback(s,started){
    notify(!playing,false,s);
    if(!playing)live?.clearFrames?.();
   }
-  if(playing)frame=requestAnimationFrame(step);
+  arm();
  }
- notify(false,s.mode==='selected',s);if(playing)frame=requestAnimationFrame(step);
+ notify(false,s.mode==='selected',s);arm();
 }
 // Only HH:MM has a bounded layout. Leave translated event dates in flow.
 function clockText(el,value){
