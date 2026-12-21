@@ -757,7 +757,9 @@ function render(state){
     if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
     updateSky(frameNodes.sky,c);
    }
-   if(list)updateList(list,c,lazy);
+   // At rest even rows outside the viewport are reachable by the
+   // accessibility cursor without triggering an intersection callback.
+   if(list)updateList(list,c,lazy&&!s.playbackStop);
   }
  }
  if(paintTop){

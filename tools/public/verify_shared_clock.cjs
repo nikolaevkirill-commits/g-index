@@ -185,6 +185,25 @@ const server=http.createServer(async(req,res)=>{
    await today.locator('[data-time-open]').click({noWaitAfter:true});
    await p.waitForFunction(iso=>document.querySelector('#nrRoute-panch.active [data-sky-live]')?.dataset.time===iso,paused);
    assert.equal(await p.evaluate(()=>NRSkyLive.snapshot().time.toISOString()),paused);
+   if(entry==='index.html'&&width===390){
+    const details=sky.locator('details.nr-sl-positions');
+    await details.evaluate(el=>{el.open=true;el.closest('[data-sky-live]').querySelector('.nr-sl-top').scrollIntoView({behavior:'instant',block:'start'});});
+    await p.waitForFunction(()=>document.querySelector('.nr-sl-list').getBoundingClientRect().top>=innerHeight);
+    const skyPlay=sky.locator('[data-time-play]');
+    await skyPlay.evaluate(btn=>btn.click());
+    await p.waitForFunction(at=>SRSkyTime.snapshot().at>Date.parse(at),paused);
+    await skyPlay.evaluate(btn=>btn.click());
+    const exact=await details.evaluate(el=>{
+     const c=NRSkyLive.snapshot(),num=new Intl.NumberFormat(NRLocale.locale,{maximumFractionDigits:2});
+     return [...el.querySelectorAll('.nr-sl-list li')].filter(row=>{
+      const h=c.hz[row.dataset.body];
+      return row.textContent.includes(num.format(h.altitude)+'°')&&row.textContent.includes(num.format(h.azimuth)+'°');
+     }).length;
+    });
+    assert.equal(exact,7,'All accessible rows must match the paused sky before scrolling');
+    await details.evaluate(el=>{el.open=false;});
+    await p.evaluate(at=>SRSkyTime.selectMoment(at),paused);
+   }
    await p.evaluate(()=>fp434Go('today',false));
    assert.equal(await sun.getAttribute('data-at'),paused);
    // A transient ephemeris failure must not hide the marker for the rest of playback.
