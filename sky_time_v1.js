@@ -5,6 +5,8 @@
 if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
  self.onmessage=({data:{generation,loc,batch}})=>{
+  // A long last-instant calculation must not hold the first sample.
+  if(batch.length>1)self.postMessage({generation,values:[computeSkySample({at:batch.shift(),loc})]});
   self.postMessage({generation,values:batch.map(at=>computeSkySample({at,loc}))});
  };
  return;
@@ -168,6 +170,22 @@ function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
 // route after scrubbing settles. A seek, resume or change of observer invalidates it.
 let primeTimer,prime=null,previewMotion=null;
 const movingTracks=new Map();
+// Visual tracks run on the document timeline. The ephemeris grid supplies exact
+// instants for labels, interactions and the terminal frame, not a frame rate.
+let playback=null;
+function playbackTime(at){
+ if(!playing||!playback||!Number.isFinite(at))return null;
+ return playback.started+(at-playback.from)*PLAY_MS/playback.length;
+}
+function startMotion(motion,s){
+ const start=playbackTime(s.start);
+ if(start!==null&&Number.isFinite(document.timeline.currentTime)){
+  motion.startTime=start;
+ }else{
+  motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
+  motion.play();
+ }
+}
 function schedulePrime(s){
  clearTimeout(primeTimer);prime=null;
  if(!s.allowed||s.mode!=='selected'||!s.loc||s.at>=s.end-1)return;
@@ -199,7 +217,7 @@ function notify(playbackStop=false,resuming=false,day=null){
 }
 function stop(){
  if(!playing)return;
- cancelAnimationFrame(frame);playing=false;sunMotion?.cancel();sunMotion=null;previewMotion?.cancel();previewMotion=null;
+ cancelAnimationFrame(frame);playing=false;playback=null;sunMotion?.cancel();sunMotion=null;previewMotion?.cancel();previewMotion=null;
  for(const pair of movingTracks.values())for(const motion of pair)motion.cancel();
  movingTracks.clear();
 }
@@ -237,6 +255,7 @@ function beginPlayback(s,started){
  // Do not publish a disabled button in playing mode on the deferred first frame.
  if(!allowed()){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  const from=s.at,length=s.end-s.start-1;
+ playback={started,from,length};
  // A fixed sampling grid lets the worker prepare exact instants ahead of
  // playback. Skip missed samples on slow devices without stretching the day.
  const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
@@ -398,11 +417,10 @@ function controls(host){
   if(!trackEffects||movingTracks.has(el)||!visible||!playing||s.mode!=='playing')return;
   const pair=[];
   try{
-   const time=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
    for(const effect of trackEffects){
     const motion=new Animation(effect,document.timeline);
     pair.push(motion);
-    motion.currentTime=time;motion.play();
+    startMotion(motion,s);
    }
    movingTracks.set(el,pair);
   }catch{for(const motion of pair)motion.cancel();trackEffects=null;}
@@ -506,8 +524,7 @@ function followSolarPath(marker,s){
  if(s.mode!=='playing'||sunMotion||orbitEffect?.target!==marker||s.at>=s.end-1)return;
  try{
   const motion=new Animation(orbitEffect,document.timeline);
-  motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
-  motion.play();
+  startMotion(motion,s);
   sunMotion=motion;
  }catch{orbitEffect=null;}
 }
@@ -589,8 +606,7 @@ function renderFirstSky(s,orbit,x,y){
   if(s.mode==='playing'&&!previewMotion&&previewCache.effect?.target===circle){
    try{
     const motion=new Animation(previewCache.effect,document.timeline);
-    motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
-    motion.play();previewMotion=motion;
+    startMotion(motion,s);previewMotion=motion;
    }catch{previewCache.effect=null;}
   }
   if(!previewMotion)circle.style.transform=shiftSun(x,y);
@@ -950,7 +966,7 @@ function canvasSize(canvas){
  }
  return size;
 }
-window.SRSkyTime=Object.freeze({clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({playbackTime,playbackMs:PLAY_MS,stepMs:STEP_MS,clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);

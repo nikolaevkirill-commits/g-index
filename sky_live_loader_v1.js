@@ -123,7 +123,34 @@ const labels={
  }
  if(typeof document==='undefined'){
   const surface=new OffscreenCanvas(1,1),context=surface.getContext('2d');
+  // Interpolate directions on the unit sphere, then reproject every object
+  // and grid through the same camera. Never interpolate a rendered image.
+  let serial=0;
+  function motion({id,from,to,start,end}){
+   serial=id;
+   const mix=(p,q,t)=>{
+    const a=p.az*rad,b=q.az*rad,u=p.alt*rad,v=q.alt*rad;
+    const l=(1-t)*Math.cos(u),r=t*Math.cos(v);
+    const x=l*Math.sin(a)+r*Math.sin(b),y=l*Math.cos(a)+r*Math.cos(b);
+    return {...p,az:wrap(Math.atan2(x,y)/rad),alt:Math.atan2((1-t)*Math.sin(u)+t*Math.sin(v),Math.hypot(x,y))/rad};
+   };
+   function sample(){
+    const now=performance.timeOrigin+performance.now();
+    if(serial!==id||now>=end)return;
+    self.requestAnimationFrame(sample);
+    if(now<=start)return;
+    const t=(now-start)/(end-start),points=from.points.map((p,i)=>mix(p,to.points[i],t));
+    const target=points.find(p=>p.body===from.selected);
+    const yaw=target?.az??from.yaw,pitch=target?.alt??from.pitch;
+    paint(context,{...from,yaw,pitch,points,fraction:from.fraction+t*(to.fraction-from.fraction)});
+    const image=surface.transferToImageBitmap(),sun=points.find(p=>p.body==='Sun');
+    self.postMessage({id,image,t,yaw,pitch,az:sun?.az,alt:sun?.alt},[image]);
+   }
+   if(self.requestAnimationFrame)sample();
+  }
   self.onmessage=({data})=>{
+   if(data.from){motion(data);return;}
+   serial=0;
    paint(context,data);
    const bitmap=surface.transferToImageBitmap();
    self.postMessage(bitmap,[bitmap]);
@@ -173,8 +200,49 @@ document.addEventListener('toggle',e=>{
  const names=points.map(n=>n.querySelector('text').textContent);
  // A single speculative image has its own raster lane. A miss or a drag
  // must never wait behind a future frame. State is compared again at use.
+ let serial=0,tween=null;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ function animate(){
+  const to=ready?.frame,from=shown;
+  if(!from||!to||!spare||drag||!active||!visible||!panel.open||document.hidden||reduced.matches||
+     from.at!==svg.dataset.at||from.selected!==select.value||from.selected!==to.selected||
+     from.w!==to.w||from.h!==to.h||from.d!==to.d||
+     (!from.selected&&(from.pitch!==to.pitch||from.yaw!==to.yaw)))return;
+  const start=window.SRSkyTime?.playbackTime?.(Date.parse(from.at));
+  const end=window.SRSkyTime?.playbackTime?.(Date.parse(to.at));
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end<=performance.now()||
+     (tween?.from===from&&tween.to===to&&tween.start===start))return;
+  tween={id:++serial,from,to,start,end};
+  try{spare.postMessage({id:serial,from,to,start:performance.timeOrigin+start,end:performance.timeOrigin+end});}
+  catch{tween=null;}
+ }
+ function intermediate(w,data){
+  const {id,image,t,yaw,pitch,az,alt}=data;
+  try{
+   if(w!==spare||id!==tween?.id||!active||!visible||!panel.open||drag||reduced.matches||
+      !canvas.isConnected||document.hidden||shown!==tween.from||svg.dataset.at!==shown.at||
+      shown.selected!==select.value||performance.now()>=tween.end||
+      window.SRSkyTime?.playbackTime?.(Date.parse(shown.at))!==tween.start)return;
+   blit(image);
+   canvas.srDomeMotion={from:shown.at,to:tween.to.at,t,yaw,pitch,az,alt,painted:performance.now()};
+  }catch{tween=null;}finally{image.close();}
+ }
+ function onClock({detail}){
+  if(detail?.mode==='playing'&&detail.allowed!==false){animate();return;}
+  stopMotion();
+ }
+ function stopMotion(){
+  tween=null;
+  if(canvas.srDomeMotion&&active&&shown&&shown.at===svg.dataset.at){
+   // Restore the exact sample on pause even if the clock's time did not change.
+   const frame=shown;
+   localPaint(frame);
+  }
+  canvas.srDomeMotion=null;
+ }
  let shown=null,spare=null,baking=null,ready=null,disabled=false,expiry=0;
  function drop(){
+  tween=null;
   ready?.image.close();ready=null;
  }
  function stopAhead(){
@@ -217,6 +285,7 @@ document.addEventListener('toggle',e=>{
     w.onerror=e=>{if(w===spare){e.preventDefault();noAhead();}};
     w.onmessageerror=()=>{if(w===spare)noAhead();};
     w.onmessage=({data})=>{
+     if(data?.image){intermediate(w,data);return;}
      if(w!==spare||!baking){data?.close?.();return;}
      clearTimeout(expiry);
      const frame=baking;baking=null;
@@ -226,20 +295,23 @@ document.addEventListener('toggle',e=>{
      ready={frame,image:data};
      // The clock may have advanced while the speculative job was painting.
      // Revalidate its camera and ephemeris before consuming this exact tick.
-     if(frame.at===svg.dataset.at)flush();
+     if(frame.at===svg.dataset.at)flush();else animate();
     };
    }
    baking=future;spare.postMessage(future);expiry=setTimeout(noAhead,2500);
   }catch{noAhead();}
  }
- function present(frame,data){
+ function blit(data){
   if(canvas.width!==data.width)canvas.width=data.width;
   if(canvas.height!==data.height)canvas.height=data.height;
   if(bitmap)bitmap.transferFromImageBitmap(data);
   else{ctx.resetTransform();ctx.drawImage(data,0,0);}
-  display(frame);
+ }
+ function present(frame,data){
+  blit(data);display(frame);
  }
  function reset(){
+  canvas.srDomeMotion=null;
   stopAhead();shown=null;
   clearTimeout(timer);pending=null;dirty=false;
   worker?.terminate();worker=null;
@@ -296,6 +368,9 @@ document.addEventListener('toggle',e=>{
     timer=setTimeout(fallback,2500);prepare();return;
    }catch{failed=true;reset();}
   }
+  localPaint(frame);
+ }
+ function localPaint(frame){
   paint(ctx,frame);
   if(bitmap){
    if(canvas.width!==local.width)canvas.width=local.width;
@@ -305,7 +380,7 @@ document.addEventListener('toggle',e=>{
   display(frame);
  }
  function display(frame){
-  shown=frame;
+  canvas.srDomeMotion=null;shown=frame;animate();
   const {at,yaw,pitch}=frame;
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
   if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
@@ -313,6 +388,7 @@ document.addEventListener('toggle',e=>{
   if(canvas.dataset.at!==at)canvas.dataset.at=at;
  }
  function turn(x,y){
+  tween=null;
   select.value='';yaw=wrap(yaw+x);pitch=limit(pitch+y);request();
  }
  function release(){drag=null;canvas.style.cursor='grab';}
@@ -330,7 +406,7 @@ document.addEventListener('toggle',e=>{
   const v={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];
   if(v){e.preventDefault();turn(...v);}
  };
- select.onchange=request;
+ select.onchange=()=>{tween=null;request();};
  // Once dimensions are known this path only posts coordinates and never reads
  // layout. Start rasterising now instead of waiting for another display cycle.
  const observer=new MutationObserver(flush),size=new ResizeObserver(entries=>{
@@ -340,6 +416,7 @@ document.addEventListener('toggle',e=>{
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
  function off(){
   window.removeEventListener('sr:sky-buffer',prepare);
+  window.removeEventListener('sr:sky-time',onClock);reduced.removeEventListener('change',stopMotion);
   reset();
   observer.disconnect();size.disconnect();boxWidth=boxHeight=0;view.disconnect();cancelAnimationFrame(raf);raf=0;release();
   svg.removeAttribute('data-dome-active');
@@ -361,6 +438,7 @@ document.addEventListener('toggle',e=>{
   mode.textContent='2D';mode.setAttribute('aria-label','2D · '+words[1]);mode.setAttribute('aria-pressed','true');select.hidden=false;
   svg.setAttribute('data-dome-active','');svg.style.display='none';if(copy)copy.style.display='none';
   window.addEventListener('sr:sky-buffer',prepare);
+  window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
   openWorker();chart.append(canvas,out,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);

@@ -128,15 +128,17 @@ function heroSkyState(snap,level,A,sample){
  const pos=body=>{const eq=A.Equator(body,at,obs,true,true),h=A.Horizon(at,obs,eq.ra,eq.dec,'normal');return {alt:h.altitude,az:h.azimuth};};
  // The shared clock has already computed these topocentric positions.
  // Keep the independent path for a missed sample or a standalone view.
- if(sample?.at===snap.at&&sample.moon&&sample.sun.alt>=-3){
-  return {...sample,limb:(sample.limb||0)*Math.PI/180,level,stars:[]};
+ // At night only the decorative stars need the extra horizon conversion.
+ const backgroundStars=()=>[[2.2945,59.1498],[10.1268,56.5373],[14.1772,60.7167],[21.454,60.2353],[28.5989,63.6701]].map(([ra,dec])=>A.Horizon(at,obs,ra/15,dec,'normal'));
+ if(sample?.at===snap.at&&sample.moon){
+  return {...sample,limb:(sample.limb||0)*Math.PI/180,level,stars:sample.sun.alt<-3?backgroundStars():[]};
  }
  let sun,moon,phase,illum;
  try{sun=pos('Sun');moon=pos('Moon');phase=A.MoonPhase(at);illum=A.Illumination('Moon',at).phase_fraction;}catch(_){return null;}
  const r=Math.PI/180,a=sun.alt*r,b=moon.alt*r,d=(sun.az-moon.az)*r;
  const limb=Math.atan2(Math.cos(a)*Math.sin(b)*Math.cos(d)-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.sin(d));
  // Cassiopeia W, J2000 (SIMBAD), decorative resolution.
- const stars=sun.alt<-3?[[2.2945,59.1498],[10.1268,56.5373],[14.1772,60.7167],[21.454,60.2353],[28.5989,63.6701]].map(([ra,dec])=>A.Horizon(at,obs,ra/15,dec,'normal')):[];
+ const stars=sun.alt<-3?backgroundStars():[];
  return {at:+at,sun,moon,phase,illum,level,limb,stars};
 }
 function skyColours(alt){

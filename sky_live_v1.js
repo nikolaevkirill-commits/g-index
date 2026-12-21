@@ -332,11 +332,52 @@ function writeText(el,value){
  if(el.firstChild?.nodeType===Node.TEXT_NODE&&el.childNodes.length===1)el.firstChild.data=value;
  else el.textContent=value;
 }
-let sunElements;
+let sunElements,solarRun;
+function solarShift(alt){
+ const y=(48-alt*.39).toFixed(3);
+ return 'translate3d(0,'+((y-48)*100/96)+'%,0)';
+}
+function cancelRun(){
+ if(!solarRun)return;
+ solarRun.sun.cancel();solarRun.light?.cancel();solarRun=null;
+}
+// Interpolate only visual transforms between exact worker samples. The
+// underlying DOM, Moon phase and accessible values stay on the shared clock.
+function extendRun(){
+ const symbol=sunElements?.symbol,clock=window.SRSkyTime;
+ if(!last?.loc||!active()||!symbol?.isConnected||!symbol.animate||!clock?.playbackTime||
+    host.dataset.clockMode!=='playing'||!host.classList.contains('nr-sl-motion')||
+    inView.get(frameNodes.top)===false){cancelRun();return;}
+ const at=+last.time;
+ if(solarRun&&solarRun.until>at&&solarRun.target===symbol)return;
+ cancelRun();
+ const begin=clock.playbackTime(at);
+ if(!Number.isFinite(begin))return;
+ const points=[[0,last.hz.Sun.altitude]];
+ let until=at,ms=0;
+ for(let i=0;i<8;i++){
+  const f=nextFrame(last.loc,until);
+  if(!f)break;
+  const t=clock.playbackTime(f.at);
+  if(!Number.isFinite(t)||t<=begin+ms)break;
+  ms=t-begin;until=f.at;points.push([ms,f.hz.Sun.altitude]);
+ }
+ if(!ms||begin+ms<=performance.now())return;
+ const timing={duration:ms,fill:'both',easing:'linear'};
+ const sun=symbol.animate(points.map(([t,h])=>({offset:t/ms,transform:solarShift(h)})),timing);
+ sun.startTime=begin;
+ solarRun={sun,until,target:symbol};
+ const tones=points.map(([t,h])=>({offset:t/ms,opacity:clock.light(h).toFixed(3)}));
+ if(tones.some(v=>v.opacity!==tones[0].opacity)){
+  solarRun.light=frameNodes.overlay.animate(tones,timing);
+  solarRun.light.startTime=begin;
+ }
+}
+window.addEventListener('sr:sky-buffer',()=>{if(host?.dataset.clockMode==='playing')extendRun();});
 function updateSun(card,c,instant){
  if(sunElements?.card!==card)sunElements={card,svg:card.querySelector('svg'),symbol:card.querySelector('[data-sun-symbol]'),labelNode:card.querySelector('small')};
  const {svg,symbol,labelNode}=sunElements;
- const {altitude,azimuth}=c.hz.Sun,up=altitude>0,y=(48-altitude*.39).toFixed(3);
+ const {altitude,azimuth}=c.hz.Sun,up=altitude>0;
  const label=tr(up?'над горизонтом':'під горизонтом')+(up?' · '+direction(azimuth):'');
  const alt=altitude.toFixed(3);
  if(card.dataset.sunAlt!==alt)card.dataset.sunAlt=alt;
@@ -344,7 +385,7 @@ function updateSun(card,c,instant){
  if(card.dataset.at!==instant)card.dataset.at=instant;
 
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- symbol.style.transform='translate3d(0,'+((y-48)*100/96)+'%,0)';
+ symbol.style.transform=solarShift(altitude);
  writeText(labelNode,label);
 }
 function listHtml(c){
@@ -382,7 +423,7 @@ const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:in
 .nr-sl .nr-sl-lights small{color:#dbe6f3}
 @media(prefers-contrast:more){.nr-sl-top::before{background:#091527bb}}
 @media(forced-colors:active){.nr-sl-top{background:Canvas}.nr-sl-top::before,.nr-sl-light{display:none}.nr-sl .nr-sl-lights :is(.nr-sl-suncard,.nr-sl-moonbox),.nr-sl .nr-sl-lights small{color:CanvasText}}
-@media(prefers-reduced-motion:no-preference){.nr-sl-motion[data-clock-mode=playing] .nr-sl-light{will-change:opacity;transition:opacity 120ms linear}}
+@media(prefers-reduced-motion:no-preference){.nr-sl-motion[data-clock-mode=playing] .nr-sl-light{will-change:opacity}}
 .nr-sl-map{min-width:0}.nr-sl-map .nr-sl-chart-note{margin:4px 0 0}
 body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-lights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
@@ -442,7 +483,7 @@ function watchFoot(foot){
   if(entry.target!==foot||!foot.isConnected)return;
   const refresh=!footVisible&&entry.isIntersecting;
   footVisible=entry.isIntersecting;
-  if(refresh&&active())render();
+  if(refresh&&active())render({visibleOnly:true});
  });
  footObserver.observe(foot);
 }
@@ -466,7 +507,8 @@ function watchPositions(content,summary){
    if(isIntersecting&&deferred.has(target))refresh=true;
    inView.set(target,isIntersecting);
   }
-  if(refresh&&active())render();
+  if(inView.get(frameNodes?.top)===false)cancelRun();
+  if(refresh&&active())render({visibleOnly:true});
  },{rootMargin:'64px'});
  positionsObserver.observe(summary);
  for(const element of content.querySelectorAll('.nr-sl-top,.nr-sl-chart,.nr-sl-list,.nr-sl-list>li'))positionsObserver.observe(element);
@@ -498,6 +540,7 @@ const reduced=matchMedia('(prefers-reduced-motion:reduce)'),dataReduced=matchMed
 function active(){return !document.hidden&&location.hash.split('?')[0]==='#panch';}
 function motion(){
  const on=active()&&document.documentElement.classList.contains('sr-sky-motion')&&!document.documentElement.classList.contains('nr-design-motion-off')&&!reduced.matches&&!dataReduced.matches&&!navigator.connection?.saveData;
+ if(!on)cancelRun();
  if(host){host.classList.toggle('nr-sl-motion',on);if(!on)for(const a of host.getAnimations({subtree:true}))a.cancel();}
  return on;
 }
@@ -563,10 +606,11 @@ function render(state){
  if(!active()||!window.SRSkyTime)return;
  if(!mount()){clearTimeout(retry);retry=setTimeout(render,250);return;}
  const s=state?.detail?.at!==undefined?state.detail:SRSkyTime.snapshot();
+ if(s.mode!=='playing')cancelRun();
  if(s.resuming&&last&&+last.time===s.at&&host.dataset.clockMode==='selected'&&host.dataset.state==='ready'&&frameNodes?.overlay?.isConnected&&
     clockContext===[lang(),s.zone,observerKey(s.loc),s.loc?.example,s.loc&&SRSkyTime.cityLabel(s.loc)].join('|')&&Object.values(frameNodes).every(n=>!n||n.isConnected)){
   host.dataset.clockMode='playing';
-  updateControls(s);
+  updateControls(s);extendRun();
   return;
  }
  let c;try{c=frameFor(s);}catch(e){if(host.dataset.state!=='error')host.dataset.state='error';markSkyReady(false);return;}
@@ -599,7 +643,8 @@ function render(state){
  let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
  const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
  const summary=moving&&frameNodes?.summary?.isConnected?frameNodes.summary:host.querySelector('.nr-sl-summary');
- const nextSummary=canPaint(summary,moving)?(c.loc?horizonSummary(c,summary):''):null;
+ const partial=moving||state?.visibleOnly===true;
+ const nextSummary=canPaint(summary,partial)?(c.loc?horizonSummary(c,summary):''):null;
  if(nextSummary!==null&&summaryContent.get(summary)!==nextSummary){
   summary.innerHTML=nextSummary;
   const ranks=summary.querySelector('.nr-sl-above');if(ranks)prepareRanks(ranks);
@@ -653,16 +698,16 @@ function render(state){
  }
  }
  // Keep the animated opacity on its own layer, outside the inherited style tree.
- const paintTop=canPaint(frameNodes.top,moving&&!s.playbackStop),overlay=frameNodes.overlay;
+ const paintTop=canPaint(frameNodes.top,partial&&!s.playbackStop),overlay=frameNodes.overlay;
  if(paintTop&&+overlay.style.opacity!==+light)overlay.style.opacity=light;
  if(c.loc){
   if(paintTop)updateSun(frameNodes.sun,c,instant);
   const details=frameNodes.details;
-  if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
+  if(details.open||!frameNodes.sky?.dataset.at||(!state?.visibleOnly&&!state?.detail?.playbackStop&&s.mode!=='playing')){
    const {list,chart}=frameNodes;
    // A stop still paints the exact Sun and Moon above, but keeps offscreen
    // positions deferred until the observer reports their return.
-   const lazy=moving&&!!frameNodes.sky.dataset.at;
+   const lazy=partial&&!!frameNodes.sky.dataset.at;
    if(canPaint(chart,lazy)){
     const air=frameNodes.sky.hasAttribute('data-dome-active')?null:content.querySelector('.nr-sl-air');
     if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
@@ -690,6 +735,7 @@ function render(state){
   SRSkyTime.clockText(stamp,SRSkyTime.timeText(s.at,zone));
  }
  if(paintTop)drawMoon(c,s.playbackStop,instant);
+ if(s.mode==='playing'&&paintTop)extendRun();
 }
 function sync(){
  clearTimeout(retry);
