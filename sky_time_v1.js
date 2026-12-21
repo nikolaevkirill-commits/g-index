@@ -372,7 +372,7 @@ function controls(host){
   if(!was&&visible&&playing){lastInstant=null;refresh();}
  },{rootMargin:'48px'});
  watcher?.observe(el);
- el.addEventListener('focusin',()=>{if(!visible&&playing)refresh();});
+ el.addEventListener('focusin',e=>{if(!visible&&playing&&e.target.matches('input'))refresh();});
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
  let key='';
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
@@ -406,7 +406,7 @@ function controls(host){
  }
  return update;
  function update(s){
-  if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&!el.contains(document.activeElement))return;
+  if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&document.activeElement!==range)return;
   startTrack(s);
   // A paused seek already rendered this exact civil instant, including DST offset.
   if(s.resuming&&resume&&resume.at===s.at&&resume.zone===s.zone&&resume.lang===language()&&s.allowed&&s.mode==='playing'&&!play.disabled){
@@ -820,8 +820,17 @@ function renderToday(s){
    if(twilight>0||s.mode!=='playing')glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
 
    // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
-   if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
-    if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
+   if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;
+    const display=s.mode==='now'||!inDay?'none':'';
+    if(nowG.style.display!==display)nowG.style.display=display;
+    if(inDay){
+     const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');
+     const minute=Math.floor(n/60000);
+     if(plot.minute!==minute||plot.labelKey!==key){
+      text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));
+      plot.minute=minute;plot.labelKey=key;
+     }
+    }}
    progress.setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
   }
   writeAttribute(panel,'data-sun',alt>=0?'above':'below');

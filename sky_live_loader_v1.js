@@ -258,7 +258,12 @@ document.addEventListener('toggle',e=>{
   if(v){e.preventDefault();turn(...v);}
  };
  select.onchange=request;
- const observer=new MutationObserver(request),size=new ResizeObserver(entries=>{
+ // Once dimensions are known this path only posts coordinates and never reads
+ // layout. Start rasterising now instead of waiting for another display cycle.
+ const observer=new MutationObserver(()=>{
+  if(worker&&boxWidth&&boxHeight&&!raf&&!document.hidden)draw();
+  else request();
+ }),size=new ResizeObserver(entries=>{
   const rect=entries.at(-1)?.contentRect;
   if(rect){boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
   request();
@@ -272,6 +277,13 @@ document.addEventListener('toggle',e=>{
   select.hidden=true;mode.textContent='3D';mode.setAttribute('aria-label','3D · '+words[0]);mode.setAttribute('aria-pressed','false');
  }
  mode.setAttribute('aria-pressed','false');
+ // On WebKit a pointer press can focus the containing <main tabindex=-1>
+ // and scroll the target away before mouseup. Keep native click and keys.
+ mode.addEventListener('mousedown',e=>{
+  if(e.button!==0||e.defaultPrevented)return;
+  mode.focus({preventScroll:true});
+  if(document.activeElement===mode)e.preventDefault();
+ });
  mode.onclick=()=>{
   active=!active;
   if(!active){off();return;}
