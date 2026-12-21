@@ -17,10 +17,10 @@ const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 // Use exactly the same ephemeris for buffered frames and direct selection.
 if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
- self.onmessage=({data:{id,loc,times}})=>{
+ self.onmessage=({data:{id,loc,times,urgent}})=>{
   // A later sample must not hold up the first one on a slow CPU.
-  if(times.length)self.postMessage({id,frames:[compute(new Date(times[0]),loc)]});
-  if(times.length>1)self.postMessage({id,frames:times.slice(1).map(at=>compute(new Date(at),loc))});
+  if(urgent&&times.length)self.postMessage({id,frames:[compute(new Date(times.shift()),loc)]});
+  if(times.length)self.postMessage({id,frames:times.map(at=>compute(new Date(at),loc))});
  };
  return;
 }
@@ -48,7 +48,7 @@ function prepare(loc,times,reset,spacing){
  if(reset)stepLimit=spacing>0?Math.ceil(spacing):Infinity;
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
  if(!ephemeris||bufferPlace!==observerKey(loc))return;
- try{ephemeris.postMessage({id,loc,times});}catch{clearFrames();}
+ try{ephemeris.postMessage({id,loc,times,urgent:reset});}catch{clearFrames();}
 }
 // Read ahead only within the current observer generation. Workers can return
 // irregular batches, so choose by time rather than insertion order.
@@ -395,16 +395,16 @@ function listHtml(c){
  return '<ul class="nr-sl-list">'+BODIES.map(b=>'<li data-body="'+b+'"><b>'+esc(name(b))+'</b><span></span></li>').join('')+'</ul>';
 }
 let numberLocale,numberFormat;
-function updateList(list,c,lazy=false){
+function updateRow(item,c){
  const locale=window.NRLocale?.locale||'uk-UA';
  if(numberLocale!==locale){numberFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:2});numberLocale=locale;}
- for(const item of list.children){
-  if(!canPaint(item,lazy))continue;
-  const h=c.hz[item.dataset.body];
-  const visibility=h.altitude>0?'is-up':'is-down';
-  if(item.className!==visibility)item.className=visibility;
-  writeText(item.lastElementChild,' '+numberFormat.format(h.altitude)+'° · '+compass(h.azimuth)+' '+numberFormat.format(h.azimuth)+'° — '+tr(h.altitude>0?'над горизонтом':'під горизонтом'));
- }
+ const h=c.hz[item.dataset.body];
+ const visibility=h.altitude>0?'is-up':'is-down';
+ if(item.className!==visibility)item.className=visibility;
+ writeText(item.lastElementChild,' '+numberFormat.format(h.altitude)+'° · '+compass(h.azimuth)+' '+numberFormat.format(h.azimuth)+'° — '+tr(h.altitude>0?'над горизонтом':'під горизонтом'));
+}
+function updateList(list,c,lazy=false){
+ for(const item of list.children)if(canPaint(item,lazy))updateRow(item,c);
 }
 const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:inherit}.nr-sl-aurora p{margin:.35rem 0}.nr-sl-chart-note{font-size:.8rem;opacity:.8}.nr-sl h2{margin:0 0 8px}
 
@@ -491,7 +491,7 @@ function watchFoot(foot){
 }
 // Opening the drawer must not force us to position all SVG labels when the
 // map is offscreen. Keep the overview live and catch up on entry or seek.
-let positionsObserver;
+let positionsObserver,rowsObserver;
 const inView=new WeakMap(),deferred=new WeakSet();
 function canPaint(node,moving){
  if(moving&&inView.get(node)===false&&!node.contains(document.activeElement)){
@@ -500,7 +500,7 @@ function canPaint(node,moving){
  deferred.delete(node);return true;
 }
 function watchPositions(content,summary){
- positionsObserver?.disconnect();
+ positionsObserver?.disconnect();rowsObserver?.disconnect();
  if(!window.IntersectionObserver)return;
  positionsObserver=new IntersectionObserver(entries=>{
   let refresh=false;
@@ -513,7 +513,19 @@ function watchPositions(content,summary){
   if(refresh&&active())render({visibleOnly:true});
  },{rootMargin:'64px'});
  positionsObserver.observe(summary);
- for(const element of content.querySelectorAll('.nr-sl-top,.nr-sl-chart,.nr-sl-list,.nr-sl-list>li'))positionsObserver.observe(element);
+ for(const element of content.querySelectorAll('.nr-sl-top,.nr-sl-chart'))positionsObserver.observe(element);
+ // Rows need no map prefetch margin. Catch up from the last exact snapshot.
+ rowsObserver=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(!target.isConnected||!content.contains(target))continue;
+   inView.set(target,isIntersecting);
+   if(isIntersecting&&deferred.has(target)&&last?.hz?.[target.dataset.body]&&active()){
+    updateRow(target,last);
+    deferred.delete(target);
+   }
+  }
+ });
+ for(const item of content.querySelectorAll('.nr-sl-list>li'))rowsObserver.observe(item);
 }
 let moonNodes;
 function drawMoon(c,stopping=false,instant=c.time.toISOString()){
@@ -712,7 +724,7 @@ function render(state){
     if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
     updateSky(frameNodes.sky,c);
    }
-   if(canPaint(list,lazy))updateList(list,c,lazy);
+   if(list)updateList(list,c,lazy);
   }
  }
  if(paintTop){

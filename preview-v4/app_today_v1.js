@@ -211,12 +211,14 @@ function syncHeroSky(root,clock){
  const hero=clock&&known?.parentNode===root?known:root.querySelector(':scope > .nr-o-hero');if(!hero)return;
  watchHero(hero,root);
  if(!HERO_SKY.visible)return;
- let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
+ let canvas=HERO_SKY.canvas;
+ if(!canvas||canvas.parentNode!==hero)canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
  if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';
  // The sky occupies 300 CSS pixels plus a 60px fade. Keep the transparent
  // remainder out of bitmap transfers, even on tall or enlarged cards.
  canvas.style.maxHeight='360px';canvas.style.bottom='auto';
  canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
+ HERO_SKY.canvas=canvas;
  if(canvas.srBitmap===undefined){
   canvas.srBitmap=null;
   try{
@@ -321,6 +323,8 @@ function watch(){
  observer=new MutationObserver(()=>arrange(root));observer.observe(root,{childList:true});
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
  const refresh=event=>{
+  // Route changes already release the painter. Ignore ticks from the other screen.
+  if(event?.type==='sr:sky-time'&&!heroActive(root))return;
   // Worker messages can arrive before the next rAF. Invalidate synchronously.
   if(event?.detail?.resuming){
    // Already painted for this exact selected instant. Discard queued older bitmaps.
@@ -330,7 +334,7 @@ function watch(){
   if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing'||event.detail.resuming)stopPainting();
   // Send the selected instant before the browser paints the stop controls.
   // The worker and the canvas size cache are already warm during playback.
-  if((stopAt!==null||event?.detail?.mode==='playing')&&painter&&!failed&&HERO_SKY.visible&&heroActive(root)){
+  if((stopAt!==null||event?.detail?.mode==='playing')&&(painter||warmPainter)&&!failed&&HERO_SKY.visible&&heroActive(root)){
    cancelAnimationFrame(heroSkyPending);heroSkyPending=0;
    try{syncHeroSky(root,event.detail);return;}catch(_){stopAt=event.detail.playbackStop?event.detail.at:null;}
   }

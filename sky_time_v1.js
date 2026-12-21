@@ -645,7 +645,7 @@ function renderFirstSky(s,orbit,x,y){
    if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
- if(s.mode!=='playing'||largeDuringPlayback===null){
+ if((s.mode!=='playing'&&!s.playbackStop)||largeDuringPlayback===null){
   const style=getComputedStyle(document.documentElement);
   largeDuringPlayback=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
  }
@@ -852,8 +852,9 @@ function renderToday(s){
    if(marker.hasAttribute("data-motion-path")!==!!sunMotion)marker.toggleAttribute("data-motion-path",!!sunMotion);
    marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
 
-   shade.style.opacity=String(Math.max(0,1-daylight-.75*twilight));
-   glow.style.opacity=String(twilight);
+   const alpha=Math.max(0,1-daylight-.75*twilight);
+   if(plot.alpha!==alpha){shade.style.opacity=String(alpha);plot.alpha=alpha;}
+   if(plot.twilight!==twilight){glow.style.opacity=String(twilight);plot.twilight=twilight;}
    if(twilight>0||s.mode!=='playing')glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
 
    // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
