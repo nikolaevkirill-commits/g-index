@@ -221,11 +221,21 @@ const server=http.createServer(async(req,res)=>{
     };
     function tick({detail}){
      if(detail.mode!=='playing')return;
-     if(++n===2)Astronomy.Equator=function(...args){
-      if(args[0]==='Sun'){Astronomy.Equator=original;injected=true;throw Error('single missing sample');}
-      return original.apply(this,args);
-     };
-     if(n===3)hidden=marker.style.visibility==='hidden';
+     if(++n===2){
+      // Other views may still compute the previous instant. Inject only
+      // into the next selected clock sample, not a background calculation.
+      Astronomy.Equator=function(...args){
+       const current=SRSkyTime.snapshot().at;
+       if(args[0]==='Sun'&&current!==detail.at&&+args[1]===current){
+        Astronomy.Equator=original;injected=true;throw Error('single missing sample');
+       }
+       return original.apply(this,args);
+      };
+      const {lat,lon,elevation}=detail.loc;
+      Astronomy.Equator('Sun',new Date(detail.at),new Astronomy.Observer(lat,lon,elevation||0),true,true);
+      if(injected){cleanup();reject(Error('The previous sample consumed the injected failure'));return;}
+     }
+     if(n===3)hidden=injected&&marker.style.visibility==='hidden';
      if(n===4){
       const visible=marker.style.visibility!=='hidden';
       cleanup();resolve({injected,hidden,visible});
