@@ -436,7 +436,21 @@ setInterval(()=>update(),60000);
 'use strict';
 const key='gindex_local_context_v1',tr=s=>window.NRLocale?.text(s)||s;
 let location=null,source='saved',message='',busy=false;
-function valid(x,requireSaved=true){if(!x||typeof x.lat!=='number'||typeof x.lon!=='number'||!Number.isFinite(x.lat)||!Number.isFinite(x.lon)||Math.abs(x.lat)>90||Math.abs(x.lon)>180)return false;try{new Intl.DateTimeFormat('en',{timeZone:x.zone});return typeof x.zone==='string'&&(!requireSaved||Number.isFinite(Date.parse(x.saved_at)))}catch{return false}}
+// A clock snapshot validates the current location on every read. Reuse only
+// a successfully parsed zone, never coordinates or saved-record validity.
+let parsedZone,zoneParser;
+function valid(x,requireSaved=true){
+ if(!x||!Number.isFinite(x.lat)||!Number.isFinite(x.lon)||Math.abs(x.lat)>90||Math.abs(x.lon)>180)return false;
+ try{
+  const zone=x.zone;
+  if(typeof zone!=='string')return false;
+  if(zone!==parsedZone||zoneParser!==Intl.DateTimeFormat){
+   new Intl.DateTimeFormat('en',{timeZone:zone});
+   parsedZone=zone;zoneParser=Intl.DateTimeFormat;
+  }
+  return !requireSaved||Number.isFinite(Date.parse(x.saved_at));
+ }catch{return false}
+}
 try{const saved=JSON.parse(localStorage.getItem(key));if(valid(saved))location=saved}catch{}
 const dateIn=(t,zone)=>NRCivilTime.dayKey(new Date(t),zone);
 // Complete missing events when the noon hour-angle approximation is undefined.
