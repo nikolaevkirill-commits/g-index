@@ -172,7 +172,9 @@ function updateSky(chart,c){
   for(const dot of chart.querySelectorAll('.nr-sl-body')){
    const h=c.hz[dot.dataset.body];
    if(!h)continue;
-   dot.dataset.alt=h.altitude.toFixed(3);dot.dataset.az=h.azimuth.toFixed(3);
+   const alt=h.altitude.toFixed(3),az=h.azimuth.toFixed(3);
+   if(dot.dataset.alt!==alt)dot.dataset.alt=alt;
+   if(dot.dataset.az!==az)dot.dataset.az=az;
   }
   return;
  }
@@ -638,10 +640,7 @@ function render(state){
  writeText(host.querySelector('[data-live-place]'),['Місце','Place','Lugar','Lieu'][li()]);
  }
  const light=SRSkyTime.light(c.hz.Sun?.altitude??-18).toFixed(3);
- const zone=s.zone,pct=Math.round(c.fraction*100);
- // FP569k: near a new Moon say when it is (computed), instead of only «<1 %».
- let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
- const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
+ const zone=s.zone;
  const summary=moving&&frameNodes?.summary?.isConnected?frameNodes.summary:host.querySelector('.nr-sl-summary');
  const partial=moving||state?.visibleOnly===true;
  const nextSummary=canPaint(summary,partial)?(c.loc?horizonSummary(c,summary):''):null;
@@ -717,6 +716,10 @@ function render(state){
   }
  }
  if(paintTop){
+ const pct=Math.round(c.fraction*100);
+ // FP569k: near a new Moon say when it is (computed), instead of only «<1 %».
+ let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
+ const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
  writeText(frameNodes.moon,moonLabel+' · '+tr(c.waxing?'росте':'спадає'));
  writeText(frameNodes.note,c.hz.Moon?.altitude<=0?observingCopy[li()].shadow:tr('Верх зображення спрямований до зеніту.'));
  }

@@ -42,7 +42,7 @@ const cities=[
 const narrowQuery=matchMedia('(max-width:600px)');
 let narrowScreen=narrowQuery.matches;
 narrowQuery.addEventListener('change',e=>{narrowScreen=e.matches;});
-const DAY=86400000, PLAY_MS=16000, STEP_MS=72;
+const DAY=86400000, PLAY_MS=16000, STEP_MS=72,LEAD=5;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const reducedData=matchMedia('(prefers-reduced-data: reduce)');
 const html=document.documentElement;
@@ -194,7 +194,11 @@ function schedulePrime(s){
   const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
   const worker=!live&&today?.closest('.nr-route.active')&&solarWorker;
   if(!live?.prepare&&!worker)return;
-  const batch=[1,2,3].map(i=>Math.min(s.end-1,Math.round(s.at+i*STEP_MS*(s.end-s.start-1)/PLAY_MS)));
+  const batch=[];
+  for(let i=1;i<=LEAD;i++){
+   batch.push(Math.min(s.end-1,Math.round(s.at+i*STEP_MS*(s.end-s.start-1)/PLAY_MS)));
+   if(batch.at(-1)===s.end-1)break;
+  }
   if(batch.at(-1)!==s.end-1)batch.push(s.end-1);
   const {lat,lon,elevation}=s.loc;
   try{
@@ -265,10 +269,10 @@ function beginPlayback(s,started){
    prime.key===primeKey(s)&&prime.batch.every(at=>solar?solarFrames.has(at):live?.prepared?.(s.loc,at));
  prime=null;
  if(!ready)clearSolar();
- let cursor=0,prepared=ready?3:0;
+ let cursor=0,prepared=ready?LEAD:0;
  // Submit a pair before the buffer drains. Keep a short lead even when the
  // browser skips a display cycle. Avoid re-queuing missing ticks behind it.
- const lead=5;
+ const lead=LEAD;
  function fill(){
   if((!live?.prepare&&!solar)||prepared>=cursor+lead-1||atTick(prepared)===end)return;
   const batch=[];

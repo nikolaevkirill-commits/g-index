@@ -177,7 +177,12 @@ const labels={
     return;
    }
    if(data.queue){
-    generation=data.generation;origin=data.origin;queue=data.queue;
+    // FIFO updates extend the previous trajectory. Retain the shared
+    // endpoint when the next packet contains no current sample.
+    if(data.extend&&generation===data.generation){
+     queue=queue.filter(frame=>frame.stamp>=data.start).concat(data.queue);
+    }else queue=data.queue;
+    generation=data.generation;origin=data.origin;
     if(!queue.length){
      if(raf)self.cancelAnimationFrame(raf);
      raf=0;layer.clearRect(0,0,layer.canvas.width,layer.canvas.height);
@@ -237,7 +242,7 @@ document.addEventListener('toggle',e=>{
  const stage=document.createElement('div');
  stage.style.cssText='position:relative;isolation:isolate';
  stage.append(canvas);
- let animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
+ let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
  function stopMotion(){
   if(!running)return;
   running=false;queuedUntil=-Infinity;canvas.srDomeMotion=null;
@@ -274,8 +279,16 @@ document.addEventListener('toggle',e=>{
      !boxWidth||!boxHeight||reduced.matches){stopMotion();return;}
   const live=window.NRSkyLive,clock=window.SRSkyTime,state=live?.snapshot();
   if(!state?.loc||!state.hz||!Number.isFinite(clock?.playbackTime?.(+state.time))){stopMotion();return;}
-  const frames=[],d=Math.min(devicePixelRatio||1,2);
-  let item=state;
+  const d=Math.min(devicePixelRatio||1,2),current=+state.time;
+  const start=clock.playbackTime(current);
+  const extend=running&&tailMs>=current&&tailDpr===d&&
+    clock.playbackTime(tailMs)===queuedUntil&&state.loc.lat===tailLocation.lat&&
+    state.loc.lon===tailLocation.lon&&state.loc.elevation===tailLocation.elevation;
+  // Only serialize newly received ephemerides. A clock tick without a
+  // worker response normally leaves the end of the trajectory unchanged.
+  let item=extend?live.nextFrame(state.loc,tailMs):state;
+  if(!item)return;
+  const frames=[];
   while(item?.hz&&frames.length<6){
    const ms=+item.time,stamp=clock.playbackTime(ms);
    if(!Number.isFinite(stamp)||(frames.length&&stamp<=frames.at(-1).stamp))break;
@@ -283,14 +296,14 @@ document.addEventListener('toggle',e=>{
    frame.stamp=stamp;frames.push(frame);
    item=live.nextFrame?.(state.loc,ms);
   }
-  if(frames.length<2||frames.at(-1).stamp<=performance.now())return;
-  if(running&&frames.at(-1).stamp<=queuedUntil)return;
+  if(frames.length<(extend?1:2)||frames.at(-1).stamp<=performance.now())return;
+  tailMs=Date.parse(frames.at(-1).at);tailLocation=state.loc;tailDpr=d;
   if(!running){
    running=true;generation++;canvas.srDomeFrames=[];
    stage.append(overlay);
   }
   queuedUntil=frames.at(-1).stamp;
-  try{animation.postMessage({generation,queue:frames,origin:performance.timeOrigin});}
+  try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
   catch{unavailable=true;closeMotion();}
  }
  function onClock({detail}){
@@ -308,12 +321,19 @@ document.addEventListener('toggle',e=>{
   disabled=true;stopAhead();
   if(waiting)request();
  }
+ const bodyIds=points.map(dot=>dot.dataset.body),coordinates=new WeakMap();
  function geometry(state,at,w,h,d){
   const selected=select.value,positions=state?.time?.toISOString()===at?state.hz:null;
-  const bodies=points.map(({dataset:p},i)=>{
-   const h=positions?.[p.body];
-   return {body:p.body,az:h?.azimuth??+p.az,alt:h?.altitude??+p.alt,label:names[i]};
-  });
+  let bodies=positions&&coordinates.get(positions);
+  if(!bodies){
+   let complete=true;
+   bodies=bodyIds.map((body,i)=>{
+    const h=positions?.[body];
+    if(!h)complete=false;
+    return {body,az:h?.azimuth??+points[i].dataset.az,alt:h?.altitude??+points[i].dataset.alt,label:names[i]};
+   });
+   if(complete)coordinates.set(positions,bodies);
+  }
   const target=bodies.find(p=>p.body===selected);
   return {at,w,h,d,yaw:target?.az??yaw,pitch:target?.alt??pitch,selected,points:bodies,directions:cardinals,fraction:state?.fraction};
  }
