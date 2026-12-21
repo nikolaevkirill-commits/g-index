@@ -233,6 +233,9 @@ function toggle(){
  }else beginPlayback(s,started);
 }
 function beginPlayback(s,started){
+ // matchMedia may already reflect reduced motion before its change event.
+ // Do not publish a disabled button in playing mode on the deferred first frame.
+ if(!allowed()){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  const from=s.at,length=s.end-s.start-1;
  // A fixed sampling grid lets the worker prepare exact instants ahead of
  // playback. Skip missed samples on slow devices without stretching the day.
