@@ -331,7 +331,7 @@ function isolateClock(){
  .sr-time-controls time,.sr-p0-sky-preview time,.sr-time-stage [data-time-alt] time{
   transform:translateZ(0)}
  @media(prefers-reduced-motion:no-preference){
-  .sr-sky-motion .sr-time-controls{transform:translateZ(0)}
+  .sr-sky-motion :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview svg){transform:translateZ(0)}
   .sr-sky-motion :is(.sr-time-glow,.sr-time-shade,.nr-sl-light){will-change:opacity}
  }
  .sr-time-controls label .sr-time-track{display:none}
@@ -579,6 +579,7 @@ function renderFirstSky(s,orbit,x,y){
     firstSky.parentNode===previewCache.parent&&previewCache.orbit===orbit&&previewCache.loc===placeLabel(s.loc)&&
     previewCache.lang===language()&&previewCache.zone===s.zone&&previewCache.button.isConnected&&largeDuringPlayback!==null){
   const {circle,button,time}=previewCache;
+  if(previewCache.title===undefined)previewCache.title=button.firstElementChild.textContent;
   const iso=new Date(s.at).toISOString(),label=timeText(s.at,s.zone);
   // Offscreen preview keeps its navigation target. Repaint on entry, pause or natural stop.
   if(!s.playbackStop&&!previewVisible&&document.activeElement!==button){button.dataset.at=iso;return;}
@@ -591,7 +592,7 @@ function renderFirstSky(s,orbit,x,y){
   }
   if(!previewMotion)circle.style.transform=shiftSun(x,y);
   button.dataset.at=iso;time.dateTime=iso;clockText(time,label);
-  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+label+' · '+t('open'));
+  writeAttribute(button,'aria-label',previewCache.title+' · '+label+' · '+t('open'));
   return;
  }
  previewCache=null;
@@ -734,6 +735,7 @@ function installHorizon(panel){
  const dusk=[[9,19,42],[42,48,96],[141,97,142],[252,154,105]];
  const blue=[[9,19,42],[28,82,143],[88,163,212],[192,222,235]];
  let lastSky;
+ const limbPath=moon.querySelector('path');
  panel.paintHorizon=(s,loc,alt,x,y)=>{
   const twilight=smooth(-15,0,alt),day=smooth(-1,17,alt);
   if(lastSky!==twilight+day){
@@ -748,7 +750,7 @@ function installHorizon(panel){
   const {moon:body,limb,illum:lit}=skySample(s),ma=body?.alt;
   if(!(ma>0&&lit>0)){writeAttribute(moon,'opacity',0);return;}
   const rx=5*Math.abs(1-2*lit);
-  moon.querySelector('path').setAttribute('d','M0 -5A5 5 0 0 1 0 5A'+rx+' 5 0 0 '+(lit>.5?1:0)+' 0 -5Z');
+  writeAttribute(limbPath,'d','M0 -5A5 5 0 0 1 0 5A'+rx+' 5 0 0 '+(lit>.5?1:0)+' 0 -5Z');
   // Separate coincident glyphs horizontally, preserving exact altitude.
   const mx=Math.abs(Y(ma)-y)<20?x+(x<195?28:-28):x;
   writeAttribute(moon,'transform','translate('+mx+' '+Y(ma)+') rotate('+limb+')');

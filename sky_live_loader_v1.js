@@ -171,7 +171,68 @@ document.addEventListener('toggle',e=>{
  let boxWidth=0,boxHeight=0,worker=null,pending=null,dirty=false,timer=0,failed=false;
  const cardinals=directions.map(n=>n.textContent);
  const names=points.map(n=>n.querySelector('text').textContent);
+ // A single speculative image has its own raster lane. A miss or a drag
+ // must never wait behind a future frame. State is compared again at use.
+ let spare=null,baking=null,ready=null,disabled=false,expiry=0;
+ function drop(){
+  ready?.image.close();ready=null;
+ }
+ function stopAhead(){
+  clearTimeout(expiry);drop();spare?.terminate();spare=null;baking=null;
+ }
+ function noAhead(){disabled=true;stopAhead();}
+ function geometry(state,at,w,h,d){
+  const selected=select.value,positions=state?.time?.toISOString()===at?state.hz:null;
+  const bodies=points.map(({dataset:p},i)=>{
+   const h=positions?.[p.body];
+   return {body:p.body,az:h?.azimuth??+p.az,alt:h?.altitude??+p.alt,label:names[i]};
+  });
+  const target=bodies.find(p=>p.body===selected);
+  return {at,w,h,d,yaw:target?.az??yaw,pitch:target?.alt??pitch,selected,points:bodies,directions:cardinals,fraction:state?.fraction};
+ }
+ function same(a,b){
+  return a.at===b.at&&a.selected===b.selected&&a.yaw===b.yaw&&a.pitch===b.pitch&&
+   a.w===b.w&&a.h===b.h&&a.d===b.d&&a.fraction===b.fraction&&
+   a.points.every((p,i)=>p.az===b.points[i].az&&p.alt===b.points[i].alt);
+ }
+ function prepare(){
+  if(!chart.isConnected){off();return;}
+  if(!worker||disabled||baking||!boxWidth||!boxHeight||drag||!active||!visible||
+     !panel.open||document.hidden||!canvas.isConnected)return;
+  const live=window.NRSkyLive,state=live?.snapshot();
+  if(!state?.loc||state.time.toISOString()!==svg.dataset.at)return;
+  const next=live.nextFrame?.(state.loc,+state.time);
+  if(!next?.hz||+next.time<=+state.time)return;
+  const future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,Math.min(devicePixelRatio||1,2));
+  if(ready&&same(future,ready.frame))return;
+  drop();
+  try{
+   if(!spare){
+    const w=spare=new Worker(source);
+    w.onerror=e=>{if(w===spare){e.preventDefault();noAhead();}};
+    w.onmessageerror=()=>{if(w===spare)noAhead();};
+    w.onmessage=({data})=>{
+     if(w!==spare||!baking){data?.close?.();return;}
+     clearTimeout(expiry);
+     const frame=baking;baking=null;
+     if(!active||!panel.open||!canvas.isConnected||frame.at<=svg.dataset.at){
+      data.close();prepare();return;
+     }
+     ready={frame,image:data};
+    };
+   }
+   baking=future;spare.postMessage(future);expiry=setTimeout(noAhead,2500);
+  }catch{noAhead();}
+ }
+ function present(frame,data){
+  if(canvas.width!==data.width)canvas.width=data.width;
+  if(canvas.height!==data.height)canvas.height=data.height;
+  if(bitmap)bitmap.transferFromImageBitmap(data);
+  else{ctx.resetTransform();ctx.drawImage(data,0,0);}
+  display(frame);
+ }
  function reset(){
+  stopAhead();
   clearTimeout(timer);pending=null;dirty=false;
   worker?.terminate();worker=null;
  }
@@ -191,11 +252,7 @@ document.addEventListener('toggle',e=>{
     const frame=pending;pending=null;
     try{
      if(active&&panel.open&&visible&&canvas.isConnected&&frame.at===svg.dataset.at){
-      if(canvas.width!==data.width)canvas.width=data.width;
-      if(canvas.height!==data.height)canvas.height=data.height;
-      if(bitmap)bitmap.transferFromImageBitmap(data);
-      else{ctx.resetTransform();ctx.drawImage(data,0,0);}
-      display(frame);
+      if(frame.selected===select.value&&frame.yaw===yaw&&frame.pitch===pitch)present(frame,data);
      }
     }catch{fallback();}finally{data.close();}
     if(dirty){dirty=false;request();}
@@ -207,22 +264,18 @@ document.addEventListener('toggle',e=>{
   if(!active||!panel.open||!canvas.isConnected||!visible)return;
   const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
   if(!w||!h)return;
-  // Bounded mailbox: one outstanding raster, only the latest camera state queued.
+  const frame=geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,w,h,d);
+  yaw=frame.yaw;pitch=frame.pitch;
+  if(ready&&same(ready.frame,frame)){
+   try{present(frame,ready.image);drop();prepare();return;}
+   catch{failed=true;reset();}
+  }
+  if(ready&&ready.frame.at<=frame.at)drop();
   if(pending){dirty=true;return;}
-  const selected=select.value;
-  const state=window.NRSkyLive?.snapshot();
-  const positions=state?.time?.toISOString()===svg.dataset.at?state.hz:null;
-  const bodies=points.map(({dataset:p},i)=>{
-   const h=positions?.[p.body];
-   return {body:p.body,az:h?.azimuth??+p.az,alt:h?.altitude??+p.alt,label:names[i]};
-  });
-  const target=bodies.find(p=>p.body===selected);
-  if(target){yaw=target.az;pitch=target.alt;}
-  const frame={at:svg.dataset.at,w,h,d,yaw,pitch,selected,points:bodies,directions:cardinals,fraction:window.NRSkyLive?.snapshot()?.fraction};
   if(worker){
    try{
     pending=frame;worker.postMessage(frame);
-    timer=setTimeout(fallback,2500);return;
+    timer=setTimeout(fallback,2500);prepare();return;
    }catch{failed=true;reset();}
   }
   paint(ctx,frame);
@@ -269,6 +322,7 @@ document.addEventListener('toggle',e=>{
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;request();});
  function off(){
+  window.removeEventListener('sr:sky-buffer',prepare);
   reset();
   observer.disconnect();size.disconnect();boxWidth=boxHeight=0;view.disconnect();cancelAnimationFrame(raf);raf=0;release();
   svg.removeAttribute('data-dome-active');
@@ -289,6 +343,7 @@ document.addEventListener('toggle',e=>{
   if(!active){off();return;}
   mode.textContent='2D';mode.setAttribute('aria-label','2D · '+words[1]);mode.setAttribute('aria-pressed','true');select.hidden=false;
   svg.setAttribute('data-dome-active','');svg.style.display='none';if(copy)copy.style.display='none';
+  window.addEventListener('sr:sky-buffer',prepare);
   openWorker();chart.append(canvas,out,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);

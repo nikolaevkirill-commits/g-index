@@ -53,14 +53,14 @@ function background(job){
        const g=canvas.getContext('2d');
        g.save();g.resetTransform();g.globalCompositeOperation='copy';g.drawImage(image,0,0);g.restore();
       }
-      canvas.hidden=false;
-      if(current.stopped)canvas.dispatchEvent(new CustomEvent('sr:sky-painted',{bubbles:true,detail:{at:current.payload.snap.at}}));
+      if(canvas.hidden)canvas.hidden=false;
+      if(current.stopped&&!current.ambient)canvas.dispatchEvent(new CustomEvent('sr:sky-painted',{bubbles:true,detail:{at:current.payload.snap.at}}));
       // Continue night-time twinkling after the exact terminal bitmap is displayed.
       if(current.stopped&&data.animate&&!queued){
        const advance=t=>{
         if(current.epoch!==epoch||!HERO_SKY.visible||!canvas.isConnected||!heroActive(root)||heroMotionReduced())return;
         if(t-current.payload.t<66){HERO_SKY.raf=requestAnimationFrame(advance);return;}
-        background({...current,payload:{...current.payload,t}});
+        background({...current,ambient:true,payload:{...current.payload,t}});
        };
        HERO_SKY.raf=requestAnimationFrame(advance);
       }
@@ -210,7 +210,11 @@ function syncHeroSky(root,clock){
  watchHero(hero,root);
  if(!HERO_SKY.visible)return;
  let canvas=hero.querySelector(':scope > canvas.sr-hero-sky');
- if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
+ if(!canvas){canvas=document.createElement('canvas');canvas.className='sr-hero-sky';
+ // The sky occupies 300 CSS pixels plus a 60px fade. Keep the transparent
+ // remainder out of bitmap transfers, even on tall or enlarged cards.
+ canvas.style.maxHeight='360px';canvas.style.bottom='auto';
+ canvas.setAttribute('aria-hidden','true');hero.append(canvas);hero.dataset.heroSky='';} // appended: p0_layout keeps the title block first (moving it would drop focus)
  if(canvas.srBitmap===undefined){
   canvas.srBitmap=null;
   try{

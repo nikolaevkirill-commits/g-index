@@ -36,6 +36,7 @@ function warmSky(){
   ephemeris.onmessage=({data})=>{
    if(data.id!==id)return;
    for(const frame of data.frames)frames.set(+frame.time,frame);
+   if(data.frames.length)window.dispatchEvent(new Event('sr:sky-buffer'));
   };
   ephemeris.onerror=ephemeris.onmessageerror=()=>{
    failed=true;ephemeris?.terminate();ephemeris=null;clearFrames();
@@ -46,6 +47,14 @@ function prepare(loc,times,reset){
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
  if(!ephemeris||bufferPlace!==observerKey(loc))return;
  try{ephemeris.postMessage({id,loc,times});}catch{clearFrames();}
+}
+// Read ahead only within the current observer generation. Workers can return
+// irregular batches, so choose by time rather than insertion order.
+function nextFrame(loc,at){
+ if(!Number.isFinite(at)||!frames.size||bufferPlace!==observerKey(loc))return null;
+ let next=Infinity;
+ for(const time of frames.keys())if(time>at&&time<next)next=time;
+ return next===Infinity?null:{...frames.get(next),loc,at:next};
 }
 function frameFor(s){
  const saved=bufferPlace===observerKey(s.loc)&&frames.get(s.at);
@@ -586,7 +595,7 @@ function render(state){
  let nmText='';try{nmText=nearNewMoon(c,zone);}catch(_){}
  const moonLabel=nmText?nmText+' · '+moonPercent(pct===0?'<1':pct):c.fraction>0&&pct===0?plainSky[li()].darkMoon+' · '+moonPercent('<1'):moonLight(pct);
  const summary=moving&&frameNodes?.summary?.isConnected?frameNodes.summary:host.querySelector('.nr-sl-summary');
- const nextSummary=canPaint(summary,moving&&!s.playbackStop)?(c.loc?horizonSummary(c,summary):''):null;
+ const nextSummary=canPaint(summary,moving)?(c.loc?horizonSummary(c,summary):''):null;
  if(nextSummary!==null&&summaryContent.get(summary)!==nextSummary){
   summary.innerHTML=nextSummary;
   const ranks=summary.querySelector('.nr-sl-above');if(ranks)prepareRanks(ranks);
@@ -647,7 +656,9 @@ function render(state){
   const details=frameNodes.details;
   if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
    const {list,chart}=frameNodes;
-   const lazy=moving&&s.mode==='playing'&&!!frameNodes.sky.dataset.at;
+   // A stop still paints the exact Sun and Moon above, but keeps offscreen
+   // positions deferred until the observer reports their return.
+   const lazy=moving&&!!frameNodes.sky.dataset.at;
    if(canPaint(chart,lazy)){
     const air=frameNodes.sky.hasAttribute('data-dome-active')?null:content.querySelector('.nr-sl-air');
     if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
@@ -690,7 +701,7 @@ window.NRSkyLive={restoreFlat(chart){
   chart.querySelector('.nr-sl-air')?.style.setProperty('--sky-light',SRSkyTime.light(last.hz.Sun?.altitude??-18).toFixed(3));
   updateSky(chart,last);
  }
-},prepare,prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+},prepare,nextFrame,prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
 // A NOAA retry may settle after the first scene. Update only the current
