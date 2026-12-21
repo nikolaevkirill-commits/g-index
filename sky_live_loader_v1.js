@@ -138,7 +138,17 @@ document.addEventListener('toggle',e=>{
  const chart=panel.querySelector('.nr-sl-chart'),svg=chart?.querySelector('.nr-sl-sky');
  if(!svg||chart.querySelector('[data-dome]'))return;
  dispose?.();
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ const canvas=document.createElement('canvas');
+ // Let the compositor take ownership of the worker image. Retain a local
+ // raster surface so a worker failure doesn't require replacing the canvas.
+ let local=null,bitmap=null;
+ try{
+  if(window.OffscreenCanvas&&OffscreenCanvas.prototype.transferToImageBitmap){
+   local=new OffscreenCanvas(1,1);
+   if(local.getContext('2d'))bitmap=canvas.getContext('bitmaprenderer');
+  }
+ }catch{}
+ const ctx=(bitmap?local:canvas).getContext('2d');
  if(!ctx||!window.ResizeObserver||!window.IntersectionObserver)return;
  const note=chart.nextElementSibling,bar=document.createElement('div'),mode=document.createElement('button');
  const select=document.createElement('select'),out=document.createElement('div'),help=document.createElement('p');
@@ -183,7 +193,8 @@ document.addEventListener('toggle',e=>{
      if(active&&panel.open&&visible&&canvas.isConnected&&frame.at===svg.dataset.at){
       if(canvas.width!==data.width)canvas.width=data.width;
       if(canvas.height!==data.height)canvas.height=data.height;
-      ctx.resetTransform();ctx.drawImage(data,0,0);
+      if(bitmap)bitmap.transferFromImageBitmap(data);
+      else{ctx.resetTransform();ctx.drawImage(data,0,0);}
       display(frame);
      }
     }catch{fallback();}finally{data.close();}
@@ -199,7 +210,12 @@ document.addEventListener('toggle',e=>{
   // Bounded mailbox: one outstanding raster, only the latest camera state queued.
   if(pending){dirty=true;return;}
   const selected=select.value;
-  const bodies=points.map(({dataset:p},i)=>({body:p.body,az:+p.az,alt:+p.alt,label:names[i]}));
+  const state=window.NRSkyLive?.snapshot();
+  const positions=state?.time?.toISOString()===svg.dataset.at?state.hz:null;
+  const bodies=points.map(({dataset:p},i)=>{
+   const h=positions?.[p.body];
+   return {body:p.body,az:h?.azimuth??+p.az,alt:h?.altitude??+p.alt,label:names[i]};
+  });
   const target=bodies.find(p=>p.body===selected);
   if(target){yaw=target.az;pitch=target.alt;}
   const frame={at:svg.dataset.at,w,h,d,yaw,pitch,selected,points:bodies,directions:cardinals,fraction:window.NRSkyLive?.snapshot()?.fraction};
@@ -209,7 +225,13 @@ document.addEventListener('toggle',e=>{
     timer=setTimeout(fallback,2500);return;
    }catch{failed=true;reset();}
   }
-  paint(ctx,frame);display(frame);
+  paint(ctx,frame);
+  if(bitmap){
+   if(canvas.width!==local.width)canvas.width=local.width;
+   if(canvas.height!==local.height)canvas.height=local.height;
+   bitmap.transferFromImageBitmap(local.transferToImageBitmap());
+  }
+  display(frame);
  }
  function display({at,yaw,pitch}){
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';

@@ -155,6 +155,7 @@ function updateSky(chart,c){
  // The dome reads numeric positions, not the hidden flat map's layout.
  // Restore the full label geometry synchronously on return to the flat view.
  if(chart.hasAttribute('data-dome-active')){
+  if(host.dataset.clockMode==='playing')return;
   for(const dot of chart.querySelectorAll('.nr-sl-body')){
    const h=c.hz[dot.dataset.body];
    if(!h)continue;
