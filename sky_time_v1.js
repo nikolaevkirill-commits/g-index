@@ -176,12 +176,12 @@ function schedulePrime(s){
   const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
   const worker=!live&&today?.closest('.nr-route.active')&&solarWorker;
   if(!live?.prepare&&!worker)return;
-  const batch=[1,2,3].map(i=>Math.min(s.end-1,Math.round(s.at+i*STEP_MS*(s.end-s.start)/PLAY_MS)));
+  const batch=[1,2,3].map(i=>Math.min(s.end-1,Math.round(s.at+i*STEP_MS*(s.end-s.start-1)/PLAY_MS)));
   if(batch.at(-1)!==s.end-1)batch.push(s.end-1);
   const {lat,lon,elevation}=s.loc;
   try{
    if(worker)worker.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});
-   else live.prepare(s.loc,batch,true);
+   else live.prepare(s.loc,batch,true,STEP_MS*(s.end-s.start-1)/PLAY_MS);
    prime={live,worker,generation:solarGeneration,key:primeKey(s),batch};
   }catch{prime=null;}
  },120);
@@ -256,7 +256,7 @@ function beginPlayback(s,started){
   if(solar){
    const {lat,lon,elevation}=s.loc;
    try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
-  }else live.prepare(s.loc,batch,cursor===0);
+  }else live.prepare(s.loc,batch,cursor===0,STEP_MS*length/PLAY_MS);
  }
  fill();
  function step(now){

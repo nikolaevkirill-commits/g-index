@@ -43,7 +43,9 @@ function warmSky(){
   };
  }catch{failed=true;}
 }
-function prepare(loc,times,reset){
+let stepLimit=Infinity;
+function prepare(loc,times,reset,spacing){
+ if(reset)stepLimit=spacing>0?Math.ceil(spacing):Infinity;
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
  if(!ephemeris||bufferPlace!==observerKey(loc))return;
  try{ephemeris.postMessage({id,loc,times});}catch{clearFrames();}
@@ -54,7 +56,9 @@ function nextFrame(loc,at){
  if(!Number.isFinite(at)||!frames.size||bufferPlace!==observerKey(loc))return null;
  let next=Infinity;
  for(const time of frames.keys())if(time>at&&time<next)next=time;
- return next===Infinity?null:{...frames.get(next),loc,at:next};
+ // The terminal frame is primed out of sequence. Do not occupy the
+ // raster worker with midnight while waiting for the adjacent sample.
+ return next===Infinity||next-at>stepLimit?null:{...frames.get(next),loc,at:next};
 }
 function frameFor(s){
  const saved=bufferPlace===observerKey(s.loc)&&frames.get(s.at);

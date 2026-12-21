@@ -173,14 +173,18 @@ document.addEventListener('toggle',e=>{
  const names=points.map(n=>n.querySelector('text').textContent);
  // A single speculative image has its own raster lane. A miss or a drag
  // must never wait behind a future frame. State is compared again at use.
- let spare=null,baking=null,ready=null,disabled=false,expiry=0;
+ let shown=null,spare=null,baking=null,ready=null,disabled=false,expiry=0;
  function drop(){
   ready?.image.close();ready=null;
  }
  function stopAhead(){
   clearTimeout(expiry);drop();spare?.terminate();spare=null;baking=null;
  }
- function noAhead(){disabled=true;stopAhead();}
+ function noAhead(){
+  const waiting=baking?.at===svg.dataset.at;
+  disabled=true;stopAhead();
+  if(waiting)request();
+ }
  function geometry(state,at,w,h,d){
   const selected=select.value,positions=state?.time?.toISOString()===at?state.hz:null;
   const bodies=points.map(({dataset:p},i)=>{
@@ -205,6 +209,7 @@ document.addEventListener('toggle',e=>{
   if(!next?.hz||+next.time<=+state.time)return;
   const future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,Math.min(devicePixelRatio||1,2));
   if(ready&&same(future,ready.frame))return;
+  if(pending&&same(future,pending))return;
   drop();
   try{
    if(!spare){
@@ -215,10 +220,13 @@ document.addEventListener('toggle',e=>{
      if(w!==spare||!baking){data?.close?.();return;}
      clearTimeout(expiry);
      const frame=baking;baking=null;
-     if(!active||!panel.open||!canvas.isConnected||frame.at<=svg.dataset.at){
+     if(!active||!panel.open||!canvas.isConnected||frame.at<svg.dataset.at){
       data.close();prepare();return;
      }
      ready={frame,image:data};
+     // The clock may have advanced while the speculative job was painting.
+     // Revalidate its camera and ephemeris before consuming this exact tick.
+     if(frame.at===svg.dataset.at)flush();
     };
    }
    baking=future;spare.postMessage(future);expiry=setTimeout(noAhead,2500);
@@ -232,7 +240,7 @@ document.addEventListener('toggle',e=>{
   display(frame);
  }
  function reset(){
-  stopAhead();
+  stopAhead();shown=null;
   clearTimeout(timer);pending=null;dirty=false;
   worker?.terminate();worker=null;
  }
@@ -252,26 +260,36 @@ document.addEventListener('toggle',e=>{
     const frame=pending;pending=null;
     try{
      if(active&&panel.open&&visible&&canvas.isConnected&&frame.at===svg.dataset.at){
-      if(frame.selected===select.value&&frame.yaw===yaw&&frame.pitch===pitch)present(frame,data);
+      if((!shown||!same(shown,frame))&&same(frame,geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,
+         boxWidth||frame.w,boxHeight||frame.h,Math.min(devicePixelRatio||1,2))))present(frame,data);
      }
     }catch{fallback();}finally{data.close();}
-    if(dirty){dirty=false;request();}
+    if(dirty)flush();
    };
   }catch{fallback();}
  }
+ function flush(){
+  if(worker&&boxWidth&&boxHeight&&!document.hidden){
+   if(raf)cancelAnimationFrame(raf);
+   draw();
+  }else request();
+ }
  function draw(){
-  raf=0;
+  raf=0;dirty=false;
   if(!active||!panel.open||!canvas.isConnected||!visible)return;
   const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
   if(!w||!h)return;
   const frame=geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,w,h,d);
   yaw=frame.yaw;pitch=frame.pitch;
+  if(shown&&same(shown,frame)){prepare();return;}
+  // Do not duplicate in-flight work. A failed speculative worker wakes the normal path.
+  if(baking&&same(baking,frame))return;
   if(ready&&same(ready.frame,frame)){
    try{present(frame,ready.image);drop();prepare();return;}
    catch{failed=true;reset();}
   }
   if(ready&&ready.frame.at<=frame.at)drop();
-  if(pending){dirty=true;return;}
+  if(pending){dirty=!same(pending,frame);prepare();return;}
   if(worker){
    try{
     pending=frame;worker.postMessage(frame);
@@ -286,7 +304,9 @@ document.addEventListener('toggle',e=>{
   }
   display(frame);
  }
- function display({at,yaw,pitch}){
+ function display(frame){
+  shown=frame;
+  const {at,yaw,pitch}=frame;
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
   if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
   else out.textContent=val;
@@ -313,10 +333,7 @@ document.addEventListener('toggle',e=>{
  select.onchange=request;
  // Once dimensions are known this path only posts coordinates and never reads
  // layout. Start rasterising now instead of waiting for another display cycle.
- const observer=new MutationObserver(()=>{
-  if(worker&&boxWidth&&boxHeight&&!raf&&!document.hidden)draw();
-  else request();
- }),size=new ResizeObserver(entries=>{
+ const observer=new MutationObserver(flush),size=new ResizeObserver(entries=>{
   const rect=entries.at(-1)?.contentRect;
   if(rect){boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
   request();
