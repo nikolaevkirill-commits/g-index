@@ -298,12 +298,7 @@ function beginPlayback(s,started){
   if(!playing||playback!==session)return;
   const now=performance.now();
   const due=Math.min(finishAt,retry?now+8:started+(cursor+1)*STEP_MS);
-  // Commit a moving sample at a frame boundary. Keep the day boundary
-  // on its absolute deadline, even when rendering is throttled.
-  if(due===finishAt)deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
-  else deadlineTimer=setTimeout(()=>{
-   if(playing&&playback===session)frame=requestAnimationFrame(step);
-  },Math.max(0,Math.ceil(due-now)));
+  deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
  }
  function step(){
   if(!playing||playback!==session)return;

@@ -27,6 +27,16 @@ const labels={
 };
  // Static points on a unit sphere. Only the camera basis changes per frame.
  let grid;
+ const labelWidths=new Map();
+ function labelHalf(ctx,name){
+  let half=labelWidths.get(name);
+  if(half===undefined){
+   half=ctx.measureText(name).width/2+4;
+   if(labelWidths.size>=96)labelWidths.clear();
+   labelWidths.set(name,half);
+  }
+  return half;
+ }
  function makeGrid(){
   const rows=[];
   for(let k=-75;k<=75;k+=15){
@@ -36,7 +46,7 @@ const labels={
     const a=j*rad;
     row.push(Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b));
    }
-   rows.push(new Float64Array(row));
+   rows.push({vertices:new Float64Array(row),latitude:k});
   }
   return rows;
  }
@@ -78,7 +88,11 @@ const labels={
    }
   }
   grid??=makeGrid();
-  for(const row of grid){
+  // The corner ray bounds the visible cone. Include a whole grid
+  // segment and the stroke margin so edge-crossing lines survive.
+  const cone=Math.atan2(Math.hypot(w/2+2,h/2+2),f)/rad+3;
+  for(const {vertices:row,latitude} of grid){
+   if(Math.abs(latitude-pitch)>cone)continue;
    let prev=false,pen=false,side=0,px,py;
    for(let j=0;j<row.length;j+=3){
     const east=row[j],north=row[j+1],up=row[j+2];
@@ -129,7 +143,7 @@ const labels={
    if(id==='Saturn'){ctx.beginPath();ctx.ellipse(0,0,9,2,-.4,0,Math.PI*2);ctx.stroke();}
    if(target===body){ctx.beginPath();ctx.arc(0,0,r+6,0,Math.PI*2);ctx.stroke();}
    ctx.restore();
-   const name=body.label,half=ctx.measureText(name).width/2+4;
+   const name=body.label,half=typeof document==='undefined'?labelHalf(ctx,name):ctx.measureText(name).width/2+4;
    const tx=Math.min(w-half,Math.max(half,x));
    const ty=[y-r-10,y+r+22,y-r-28,y+r+40].find(v=>v>=15&&v<h-5&&Math.abs(v-edge-16)>14&&!occupied.some(([l,b,r])=>tx+half>l&&tx-half<r&&Math.abs(v-b)<16));
    if(ty===undefined)continue;
