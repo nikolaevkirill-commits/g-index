@@ -266,27 +266,39 @@ function beginPlayback(s,started){
  prime=null;
  if(!ready)clearSolar();
  let cursor=0,prepared=ready?3:0;
+ // Submit a pair before the buffer drains. Keep a short lead even when the
+ // browser skips a display cycle. Avoid re-queuing missing ticks behind it.
+ const lead=5;
  function fill(){
-  if((!live?.prepare&&!solar)||prepared>=cursor+3||atTick(prepared)===end)return;
+  if((!live?.prepare&&!solar)||prepared>=cursor+lead-1||atTick(prepared)===end)return;
   const batch=[];
   prepared=Math.max(prepared,cursor);
   // Publish the first few instants before the next tick, then refill ahead of the clock.
-  while(prepared<cursor+3&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  while(prepared<cursor+lead&&atTick(prepared)<end)batch.push(atTick(++prepared));
   // The terminal sample is also used on short seeks. Compute it while
   // playing, not on the last refresh, even when scrubbing skipped priming.
-  if(cursor===0&&batch.at(-1)!==end)batch.push(end);
+  if(cursor===0&&!ready&&batch.at(-1)!==end)batch.push(end);
   if(solar){
    const {lat,lon,elevation}=s.loc;
    try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
-  }else live.prepare(s.loc,batch,cursor===0,STEP_MS*length/PLAY_MS);
+  }else live.prepare(s.loc,batch,!ready&&cursor===0,STEP_MS*length/PLAY_MS);
  }
  fill();
+ let yielded=false;
  function step(now){
   const elapsed=now-started, tick=Math.floor(elapsed/STEP_MS);
   const finished=elapsed*length>=(end-from)*PLAY_MS;
   if(tick>cursor||finished){
    if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
-   cursor=tick;selected=finished?end:atTick(tick);
+   const target=finished?end:atTick(tick);
+   // Give a pending worker response one opportunity to arrive rather than
+   // computing the same sample again on the rendering thread. The orbital
+   // animations keep running. Never defer a stop, a seek or the final instant.
+   if(!yielded&&target!==end&&tick<=prepared&&
+      (solar&&!solarFailed&&!solarFrames.has(target)||live?.buffering?.(s.loc,target))){
+    yielded=true;frame=requestAnimationFrame(step);return;
+   }
+   yielded=false;cursor=tick;selected=target;
    if(selected===end){
     // Chromium synchronously checks focusability when disabling a focused
     // button. Do this on the clean layout before cancelling animations and
