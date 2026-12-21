@@ -298,7 +298,12 @@ function beginPlayback(s,started){
   if(!playing||playback!==session)return;
   const now=performance.now();
   const due=Math.min(finishAt,retry?now+8:started+(cursor+1)*STEP_MS);
-  deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
+  // Commit a moving sample at a frame boundary. Keep the day boundary
+  // on its absolute deadline, even when rendering is throttled.
+  if(due===finishAt)deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
+  else deadlineTimer=setTimeout(()=>{
+   if(playing&&playback===session)frame=requestAnimationFrame(step);
+  },Math.max(0,Math.ceil(due-now)));
  }
  function step(){
   if(!playing||playback!==session)return;
@@ -384,9 +389,7 @@ function isolateClock(){
   transform:translateZ(0)}
  @media(prefers-reduced-motion:no-preference){
   .sr-sky-motion :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview svg){transform:translateZ(0)}
-  .sr-sky-motion :is(.sr-time-shade,.nr-sl-light){will-change:opacity}
-  .sr-sky-motion .sr-time-glow{will-change:transform,opacity}
-  .sr-sky-motion .sr-time-controls button{will-change:transform}
+  .sr-sky-motion :is(.sr-time-glow,.sr-time-shade,.nr-sl-light){will-change:opacity}
  }
  .sr-time-controls label .sr-time-track{display:none}
  @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
@@ -907,11 +910,15 @@ function renderToday(s){
   return;
  }
  if((s.mode==='playing'||s.playbackStop)&&renderToday.readyClock===key&&renderToday.owner===panel){
-  if(s.playbackStop)renderToday.readyClock=null;
+  // The live event link must not override a paused or resumed instant.
+  if(renderToday.liveLink){
+   paintNextSky(panel,s,loc);
+   renderToday.liveLink=false;
+  }
   updateControls(s);
   return;
  }
- renderToday.readyClock=key;renderToday.owner=panel;
+ renderToday.readyClock=key;renderToday.owner=panel;renderToday.liveLink=s.mode==='now';
  panel.querySelector('[data-time-sun]').style.visibility='';
  text(panel.querySelector('h2'),t('title'));
  // FP569f (R-08): a saved place without a name is «Ваше місце», not an IANA identifier; the zone stays in the controls line.

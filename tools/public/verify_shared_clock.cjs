@@ -171,6 +171,8 @@ const server=http.createServer(async(req,res)=>{
    }));
    assert.equal(playback.first,+start,'Play starts at the instant shown in Now mode');
    assert.equal(playback.mode,'selected');
+   assert.equal(await today.locator('[data-time-open]').getAttribute('data-at'),null,
+    'After pausing from Now the Sky link must not override the selected time with the next event');
    const moving=new Date(playback.moving).toISOString();
    const paused=await sun.getAttribute('data-at');
    await p.waitForTimeout(160);
