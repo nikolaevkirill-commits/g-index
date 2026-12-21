@@ -253,7 +253,8 @@ document.addEventListener('toggle',e=>{
    const w=animation=new Worker(source);
    overlay=document.createElement('canvas');
    overlay.dataset.domeOverlay='';overlay.setAttribute('aria-hidden','true');
-   overlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px';
+   overlay.style.cssText='position:absolute;top:0;left:0;width:100%;pointer-events:none;border-radius:14px';
+   overlay.style.height=canvas.style.height;
    const layer=overlay.transferControlToOffscreen();
    w.onerror=e=>{if(animation===w){e.preventDefault();unavailable=true;closeMotion();}};
    w.onmessageerror=()=>{if(animation===w){unavailable=true;closeMotion();}};
@@ -499,7 +500,7 @@ document.addEventListener('toggle',e=>{
   document.addEventListener('visibilitychange',stopMotion);
   panel.addEventListener('toggle',stopMotion);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
-  openWorker();warmMotion();chart.append(stage,out,help);size.observe(canvas);view.observe(canvas);
+  openWorker();warmMotion();stage.append(out);chart.append(stage,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);
    if(first)select.value=first.dataset.body;
