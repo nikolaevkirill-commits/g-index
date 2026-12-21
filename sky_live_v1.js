@@ -339,10 +339,11 @@ function listHtml(c){
  return '<ul class="nr-sl-list">'+BODIES.map(b=>'<li data-body="'+b+'"><b>'+esc(name(b))+'</b><span></span></li>').join('')+'</ul>';
 }
 let numberLocale,numberFormat;
-function updateList(list,c){
+function updateList(list,c,lazy=false){
  const locale=window.NRLocale?.locale||'uk-UA';
  if(numberLocale!==locale){numberFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:2});numberLocale=locale;}
  for(const item of list.children){
+  if(!canPaint(item,lazy))continue;
   const h=c.hz[item.dataset.body];
   const visibility=h.altitude>0?'is-up':'is-down';
   if(item.className!==visibility)item.className=visibility;
@@ -386,7 +387,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl .nr-sl-moonbox :is(canvas,svg){width:76px!important;height:76px!important;max-width:100%}
 .nr-sl .nr-sl-moonbox canvas[hidden]{display:none!important}
 .nr-sl .nr-sl-positions-title,.nr-sl .nr-sl-summary h3{margin:0;font-size:1rem;line-height:1.3}
-.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55}
+.nr-sl-list li{contain:layout;font-variant-numeric:tabular-nums}.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55}
 @media(min-width:670px){.nr-sl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}}.nr-sl-list .is-down{opacity:.6}
 .nr-sl-sky{width:100%;max-width:640px;height:auto;margin:10px auto 0;display:block}.nr-sl-air{fill:rgba(60,90,150,.18)}.nr-sl-ground{fill:rgba(0,0,0,.35)}.nr-sl-horizon{stroke:rgba(255,255,255,.4)}
 .nr-sl-tick{fill:currentColor;font-size:11px;opacity:.85}.nr-sl-body{--planet:#cfd8ff}.nr-sl-body .nr-sl-disc{fill:var(--planet);stroke:#edf3ff;stroke-width:.75}
@@ -455,7 +456,7 @@ function watchPositions(content,summary){
   if(refresh&&active())render();
  },{rootMargin:'64px'});
  positionsObserver.observe(summary);
- for(const element of content.querySelectorAll('.nr-sl-top,.nr-sl-chart,.nr-sl-list'))positionsObserver.observe(element);
+ for(const element of content.querySelectorAll('.nr-sl-top,.nr-sl-chart,.nr-sl-list,.nr-sl-list>li'))positionsObserver.observe(element);
 }
 let moonNodes;
 function drawMoon(c,stopping=false,instant=c.time.toISOString()){
@@ -646,13 +647,13 @@ function render(state){
   const details=frameNodes.details;
   if(details.open||!frameNodes.sky?.dataset.at||(!state?.detail?.playbackStop&&s.mode!=='playing')){
    const {list,chart}=frameNodes;
-   const lazy=moving&&!!frameNodes.sky.dataset.at;
+   const lazy=moving&&s.mode==='playing'&&!!frameNodes.sky.dataset.at;
    if(canPaint(chart,lazy)){
-    const air=content.querySelector('.nr-sl-air');
+    const air=frameNodes.sky.hasAttribute('data-dome-active')?null:content.querySelector('.nr-sl-air');
     if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
     updateSky(frameNodes.sky,c);
    }
-   if(canPaint(list,lazy))updateList(list,c);
+   if(canPaint(list,lazy))updateList(list,c,lazy);
   }
  }
  if(paintTop){
@@ -685,7 +686,10 @@ function refreshMoon(){
  if(active()&&last&&host?.isConnected&&host.dataset.state==='ready')drawMoon(last);
 }
 window.NRSkyLive={restoreFlat(chart){
- if(last&&frameNodes?.sky===chart&&chart.isConnected)updateSky(chart,last);
+ if(last&&frameNodes?.sky===chart&&chart.isConnected){
+  chart.querySelector('.nr-sl-air')?.style.setProperty('--sky-light',SRSkyTime.light(last.hz.Sun?.altitude??-18).toFixed(3));
+  updateSky(chart,last);
+ }
 },prepare,prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);

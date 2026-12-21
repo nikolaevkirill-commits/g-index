@@ -369,7 +369,7 @@ function controls(host){
   if(!el.isConnected){watcher.disconnect();return;}
   const was=visible;
   visible=entries[entries.length-1].isIntersecting;
-  if(!was&&visible&&playing)refresh();
+  if(!was&&visible&&playing){lastInstant=null;refresh();}
  },{rootMargin:'48px'});
  watcher?.observe(el);
  el.addEventListener('focusin',()=>{if(!visible&&playing)refresh();});
@@ -426,7 +426,7 @@ function controls(host){
    stamp.dateTime=new Date(s.at).toISOString();
    const value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
    range.value=value;
-   if(!movingTracks.has(el)){
+   if(!movingTracks.has(el)&&(visible||s.mode!=='playing')){
     fill.style.transform='scaleX('+value/1000+')';
     thumb.style.transform='translateX('+value/10+'%)';
    }
