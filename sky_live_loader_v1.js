@@ -29,16 +29,15 @@ const labels={
  let grid;
  function makeGrid(){
   const rows=[];
-  function line(meridian,k){
-   const row=[];
-   for(let j=meridian?-90:0;j<=(meridian?90:360);j+=3){
-    const a=(meridian?k:j)*rad,b=(meridian?j:k)*rad;
+  for(let k=-75;k<=75;k+=15){
+   if(!k)continue;
+   const row=[],b=k*rad;
+   for(let j=0;j<=360;j+=3){
+    const a=j*rad;
     row.push(Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b));
    }
    rows.push(new Float64Array(row));
   }
-  for(let i=0;i<360;i+=30)line(true,i);
-  for(let a=-75;a<=75;a+=15)if(a)line(false,a);
   return rows;
  }
  function paint(ctx,{w,h,d,yaw,pitch,points,directions,selected,fraction}){
@@ -65,17 +64,33 @@ const labels={
   ground.addColorStop(0,'#15243a');ground.addColorStop(1,'#060c1a');ctx.fillStyle=ground;ctx.fillRect(0,edge,w,h-edge);
   ctx.lineWidth=.7;ctx.strokeStyle='#94c9ff42';ctx.beginPath();
   const sinYaw=Math.sin(yaw*rad),cosYaw=Math.cos(yaw*rad);
+  // The two opposite meridians form a great circle. Its plane intersects
+  // the image in one straight line, including when the camera points up.
+  for(let k=0;k<180;k+=30){
+   const angle=(k-yaw)*rad,a=Math.cos(angle),b=-s*Math.sin(angle),offset=f*c*Math.sin(angle);
+   if(Math.abs(offset)>Math.abs(a)*(w/2+1)+Math.abs(b)*(h/2+1))continue;
+   if(Math.abs(a)>=Math.abs(b)){
+    ctx.moveTo(w/2+(offset+b*(h/2+1))/a,-1);
+    ctx.lineTo(w/2+(offset-b*(h/2+1))/a,h+1);
+   }else{
+    ctx.moveTo(-1,h/2+(offset+a*(w/2+1))/b);
+    ctx.lineTo(w+1,h/2+(offset-a*(w/2+1))/b);
+   }
+  }
   grid??=makeGrid();
   for(const row of grid){
-   let pen=false,side=0;
+   let prev=false,pen=false,side=0,px,py;
    for(let j=0;j<row.length;j+=3){
     const east=row[j],north=row[j+1],up=row[j+2];
     const n=north*cosYaw+east*sinYaw,z=c*n+s*up;
-    if(z<.02){pen=false;continue;}
+    if(z<.02){prev=pen=false;continue;}
     const x=w/2+f*(east*cosYaw-north*sinYaw)/z,y=h/2+f*(s*n-c*up)/z;
     const mask=(x<-1?1:x>w+1?2:0)|(y<-1?4:y>h+1?8:0);
-    if(pen&&!(side&mask))ctx.lineTo(x,y);else ctx.moveTo(x,y);
-    side=mask;pen=true;
+    if(prev&&!(side&mask)){
+     if(!pen)ctx.moveTo(px,py);
+     ctx.lineTo(x,y);pen=true;
+    }else pen=false;
+    px=x;py=y;side=mask;prev=true;
    }
   }
   ctx.stroke();
