@@ -2366,9 +2366,17 @@ function createLegacyPlaybackRefresh(refresh) {
       }
     } finally { flushing = false; }
   }
+  // A cold receipt may arrive before the route shell even exists.
+  // Coalesce that legacy pass until the shell mounts. Timer ID 0 is
+  // reserved here so a synchronous flush can still consume it early.
+  let parsing = document.readyState === 'loading';
+  if (parsing) window.addEventListener('DOMContentLoaded', () => {
+    parsing = false;
+    if (timer === 0) timer = setTimeout(run,0);
+  }, {once:true});
   window.addEventListener('gindex:consumer-ready', () => {
     if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(run,50);
+    timer = parsing ? 0 : setTimeout(run,50);
   });
   window.addEventListener('sr:sky-time', ({detail}) => {
     const next = !document.hidden && detail?.mode === 'playing';

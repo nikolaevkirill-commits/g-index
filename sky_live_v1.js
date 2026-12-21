@@ -26,16 +26,30 @@ if(typeof window==='undefined'){
 }
 const sourceURL=document.currentScript?.src;
 let ephemeris,id=0,bufferPlace='',failed=false;
-const frames=new Map();
+const frames=new Map(),frameTimes=[];
+// Sun playback, dome interpolation and exact rasterisation all ask for
+// the next instant. Keep one sorted index per observer generation.
+function afterFrame(at){
+ let lo=0,hi=frameTimes.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>>1;
+  if(frameTimes[mid]<=at)lo=mid+1;else hi=mid;
+ }
+ return lo;
+}
 function observerKey(loc){return [loc?.lat,loc?.lon,loc?.elevation].join('|');}
-function clearFrames(){id++;frames.clear();bufferPlace='';}
+function clearFrames(){id++;frames.clear();frameTimes.length=0;bufferPlace='';}
 function warmSky(){
  if(ephemeris||failed||!window.Worker||!sourceURL)return;
  try{
   ephemeris=new Worker(sourceURL);
   ephemeris.onmessage=({data})=>{
    if(data.id!==id)return;
-   for(const frame of data.frames)frames.set(+frame.time,frame);
+   for(const frame of data.frames){
+    const at=+frame.time;
+    if(Number.isFinite(at)&&!frames.has(at))frameTimes.splice(afterFrame(at),0,at);
+    frames.set(at,frame);
+   }
    if(data.frames.length)window.dispatchEvent(new Event('sr:sky-buffer'));
   };
   ephemeris.onerror=ephemeris.onmessageerror=()=>{
@@ -54,8 +68,7 @@ function prepare(loc,times,reset,spacing){
 // irregular batches, so choose by time rather than insertion order.
 function nextFrame(loc,at){
  if(!Number.isFinite(at)||!frames.size||bufferPlace!==observerKey(loc))return null;
- let next=Infinity;
- for(const time of frames.keys())if(time>at&&time<next)next=time;
+ const next=frameTimes[afterFrame(at)]??Infinity;
  // The terminal frame is primed out of sequence. Do not occupy the
  // raster worker with midnight while waiting for the adjacent sample.
  return next===Infinity||next-at>stepLimit?null:{...frames.get(next),loc,at:next};
@@ -395,13 +408,27 @@ function listHtml(c){
  return '<ul class="nr-sl-list">'+BODIES.map(b=>'<li data-body="'+b+'"><b>'+esc(name(b))+'</b><span></span></li>').join('')+'</ul>';
 }
 let numberLocale,numberFormat;
+const positionFields=new WeakMap();
+function mountPosition(item){
+ const field=klass=>{const node=document.createElement('span');node.className=klass;return node;};
+ const alt=field('nr-sl-angle'),dir=field('nr-sl-dir'),az=field('nr-sl-angle'),slot=field('nr-sl-visibility'),state=field('nr-sl-status');
+ slot.dataset.up=tr('над горизонтом');slot.dataset.down=tr('під горизонтом');
+ slot.append(state);
+ item.lastElementChild.replaceChildren(' ',alt,' · ',dir,' ',az,' — ',slot);
+ const fields={alt,dir,az,state};positionFields.set(item,fields);return fields;
+}
 function updateRow(item,c){
  const locale=window.NRLocale?.locale||'uk-UA';
  if(numberLocale!==locale){numberFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:2});numberLocale=locale;}
  const h=c.hz[item.dataset.body];
  const visibility=h.altitude>0?'is-up':'is-down';
  if(item.className!==visibility)item.className=visibility;
- writeText(item.lastElementChild,' '+numberFormat.format(h.altitude)+'° · '+compass(h.azimuth)+' '+numberFormat.format(h.azimuth)+'° — '+tr(h.altitude>0?'над горизонтом':'під горизонтом'));
+ // Keep the reading order and punctuation intact for assistive technology.
+ const f=positionFields.get(item)||mountPosition(item);
+ writeText(f.alt,numberFormat.format(h.altitude)+'°');
+ writeText(f.dir,compass(h.azimuth));
+ writeText(f.az,numberFormat.format(h.azimuth)+'°');
+ writeText(f.state,tr(h.altitude>0?'над горизонтом':'під горизонтом'));
 }
 function updateList(list,c,lazy=false){
  for(const item of list.children)if(canPaint(item,lazy))updateRow(item,c);
@@ -443,7 +470,13 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl .nr-sl-moonbox :is(canvas,svg){width:76px!important;height:76px!important;max-width:100%}
 .nr-sl .nr-sl-moonbox canvas[hidden]{display:none!important}
 .nr-sl .nr-sl-positions-title,.nr-sl .nr-sl-summary h3{margin:0;font-size:1rem;line-height:1.3}
-.nr-sl-list li{contain:layout;font-variant-numeric:tabular-nums}.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55}
+.nr-sl-list .nr-sl-visibility{display:inline-grid;max-inline-size:100%;grid-template-columns:minmax(0,1fr);vertical-align:top}
+.nr-sl-visibility::before,.nr-sl-visibility::after,.nr-sl-visibility>.nr-sl-status{grid-area:1/1}
+.nr-sl-visibility::before,.nr-sl-visibility::after{visibility:hidden;pointer-events:none}
+.nr-sl-visibility::before{content:attr(data-up)}.nr-sl-visibility::after{content:attr(data-down)}
+.nr-sl-list .nr-sl-angle,.nr-sl-list .nr-sl-dir{display:inline-block;min-inline-size:6.8ch;max-inline-size:100%;text-align:end;contain:layout style;vertical-align:bottom}
+.nr-sl-list .nr-sl-dir{min-inline-size:3.7ch;text-align:center}
+.nr-sl-list li{overflow-wrap:anywhere;contain:layout style;font-variant-numeric:tabular-nums}.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55}
 @media(min-width:670px){.nr-sl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}}.nr-sl-list .is-down{opacity:.6}
 .nr-sl-sky{width:100%;max-width:640px;height:auto;margin:10px auto 0;display:block}.nr-sl-air{fill:rgba(60,90,150,.18)}.nr-sl-ground{fill:rgba(0,0,0,.35)}.nr-sl-horizon{stroke:rgba(255,255,255,.4)}
 .nr-sl-tick{fill:currentColor;font-size:11px;opacity:.85}.nr-sl-body{--planet:#cfd8ff}.nr-sl-body .nr-sl-disc{fill:var(--planet);stroke:#edf3ff;stroke-width:.75}
@@ -769,7 +802,12 @@ window.NRSkyLive={restoreFlat(chart){
 },prepare,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 // Internal navigation uses pushState, which does not emit hashchange.
  // Wait until the shell has activated the route before sizing the scene.
-window.addEventListener('sr:sky-open',()=>queueMicrotask(()=>{if(active())sync();}));
+let skyOpenPending=false;
+window.addEventListener('sr:sky-open',()=>{
+ if(skyOpenPending)return;
+ skyOpenPending=true;
+ queueMicrotask(()=>{skyOpenPending=false;if(active())sync();});
+});
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
 // A NOAA retry may settle after the first scene. Update only the current

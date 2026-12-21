@@ -155,12 +155,19 @@ const labels={
   // Interpolate directions on the unit sphere, then reproject every object
   // and grid through the same camera. Never interpolate a rendered image.
   let layer=null,queue=[],generation=0,raf=0,seq=0,origin=0;
-   const mix=(p,q,t)=>{
-    const a=p.az*rad,b=q.az*rad,u=p.alt*rad,v=q.alt*rad;
-    const l=(1-t)*Math.cos(u),r=t*Math.cos(v);
-    const x=l*Math.sin(a)+r*Math.sin(b),y=l*Math.cos(a)+r*Math.cos(b);
-    return {...p,az:wrap(Math.atan2(x,y)/rad),alt:Math.atan2((1-t)*Math.sin(u)+t*Math.sin(v),Math.hypot(x,y))/rad};
-   };
+  // Cache the trigonometric terms only inside the interpolation worker.
+  // Preserve multiplication order and leave exact raster inputs untouched.
+  function prepareAngles(frame){
+   frame.angles=frame.points.map(p=>{
+    const a=p.az*rad,u=p.alt*rad;
+    return {east:Math.sin(a),north:Math.cos(a),horizontal:Math.cos(u),up:Math.sin(u)};
+   });
+  }
+  function mix(p,a,b,t){
+   const l=(1-t)*a.horizontal,r=t*b.horizontal;
+   const x=l*a.east+r*b.east,y=l*a.north+r*b.north;
+   return {...p,az:wrap(Math.atan2(x,y)/rad),alt:Math.atan2((1-t)*a.up+t*b.up,Math.hypot(x,y))/rad};
+  }
 
   // A dedicated rendering context owns the interpolated layer. Absolute
   // timestamps avoid phase drift even when the main thread misses a tick.
@@ -176,7 +183,7 @@ const labels={
    raf=self.requestAnimationFrame(sample);
    if(i===0)return;
    const from=queue[i-1],to=queue[i],t=(now-from.stamp)/(to.stamp-from.stamp);
-   const points=from.points.map((p,j)=>mix(p,to.points[j],t));
+   const points=from.points.map((p,j)=>mix(p,from.angles[j],to.angles[j],t));
    const target=points.find(p=>p.body===from.selected);
    const yaw=target?.az??from.yaw,pitch=target?.alt??from.pitch;
    paint(layer,{...from,yaw,pitch,points,fraction:from.fraction+t*(to.fraction-from.fraction)});
@@ -191,6 +198,7 @@ const labels={
     return;
    }
    if(data.queue){
+    for(const frame of data.queue)prepareAngles(frame);
     // FIFO updates extend the previous trajectory. Retain the shared
     // endpoint when the next packet contains no current sample.
     if(data.extend&&generation===data.generation){

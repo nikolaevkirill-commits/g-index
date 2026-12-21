@@ -11,6 +11,24 @@ for(const file of ['core_runtime_v1.js','preview-v4/core_runtime_v1.js']){
  const loc={hash:'#panch'};let next=0,receipt=0,shared=0;
  const context={window:events,document:doc,location:loc,setTimeout:fn=>(timers.set(++next,fn),next),clearTimeout:id=>timers.delete(id)};
  vm.runInNewContext(src.slice(start,end),context);
+ // Loading must not block a forced pre-shell flush or duplicate a receipt.
+ for(const early of [false,true]){
+  doc.readyState='loading';
+  let calls=0;
+  context.createLegacyPlaybackRefresh(()=>calls++);
+  handlers.get('gindex:consumer-ready')();
+  handlers.get('gindex:consumer-ready')();
+  assert.equal(timers.size,0);
+  if(early)handlers.get('beforeprint')();
+  assert.equal(calls,early?1:0);
+  doc.readyState='interactive';
+  handlers.get('DOMContentLoaded')();
+  assert.equal(timers.size,early?0:1);
+  for(const fn of timers.values())fn();
+  timers.clear();
+  assert.equal(calls,1);
+  handlers.clear();
+ }
  const paint=id=>{if(!queue.defer(id,()=>paint(id)))paints.push(id+':'+shared);};
  const queue=context.createLegacyPlaybackRefresh(()=>{shared=receipt;paint('older');paint('visible');});
  const emit=(name,detail)=>handlers.get(name)({detail});
