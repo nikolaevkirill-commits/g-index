@@ -246,11 +246,11 @@ document.addEventListener('toggle',e=>{
  function stopMotion(){
   if(!running)return;
   running=false;queuedUntil=-Infinity;canvas.srDomeMotion=null;
-  overlay?.remove();
+  if(overlay)overlay.style.opacity='0';
   try{animation?.postMessage({generation:++generation,queue:[]});}catch{unavailable=true;}
  }
  function closeMotion(){
-  stopMotion();animation?.terminate();animation=null;overlay=null;
+  stopMotion();animation?.terminate();animation=null;overlay?.remove();overlay=null;
  }
  function warmMotion(){
   if(unavailable||animation||!source||!window.Worker||!canvas.transferControlToOffscreen)return;
@@ -258,14 +258,16 @@ document.addEventListener('toggle',e=>{
    const w=animation=new Worker(source);
    overlay=document.createElement('canvas');
    overlay.dataset.domeOverlay='';overlay.setAttribute('aria-hidden','true');
-   overlay.style.cssText='position:absolute;top:0;left:0;width:100%;pointer-events:none;border-radius:14px;will-change:transform';
+   overlay.style.cssText='position:absolute;top:0;left:0;width:100%;pointer-events:none;border-radius:14px;opacity:0;will-change:opacity';
    overlay.style.height=canvas.style.height;
    const layer=overlay.transferControlToOffscreen();
    w.onerror=e=>{if(animation===w){e.preventDefault();unavailable=true;closeMotion();}};
    w.onmessageerror=()=>{if(animation===w){unavailable=true;closeMotion();}};
    w.onmessage=({data})=>{
     if(w!==animation||generation!==data.generation||!running)return;
-    if(data.empty){canvas.srDomeMotion=null;return;}
+    if(data.empty){overlay.style.opacity='0';canvas.srDomeMotion=null;return;}
+    // Reveal only frames from the current worker generation.
+    if(!canvas.srDomeMotion)overlay.style.opacity='1';
     canvas.srDomeMotion=data.frame;
     const history=canvas.srDomeFrames;
     history.push(data.frame);
@@ -300,7 +302,7 @@ document.addEventListener('toggle',e=>{
   tailMs=Date.parse(frames.at(-1).at);tailLocation=state.loc;tailDpr=d;
   if(!running){
    running=true;generation++;canvas.srDomeFrames=[];
-   stage.append(overlay);
+
   }
   queuedUntil=frames.at(-1).stamp;
   try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
@@ -541,7 +543,7 @@ document.addEventListener('toggle',e=>{
   document.addEventListener('visibilitychange',stopMotion);
   panel.addEventListener('toggle',stopMotion);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
-  openWorker();warmMotion();stage.append(out);chart.append(stage,help);size.observe(canvas);view.observe(canvas);
+  openWorker();warmMotion();stage.append(out);if(overlay)stage.append(overlay);chart.append(stage,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);
    if(first)select.value=first.dataset.body;

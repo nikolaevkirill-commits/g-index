@@ -384,7 +384,9 @@ function isolateClock(){
   transform:translateZ(0)}
  @media(prefers-reduced-motion:no-preference){
   .sr-sky-motion :is(.sr-time-controls,.sr-time-stage,.sr-p0-sky-preview svg){transform:translateZ(0)}
-  .sr-sky-motion :is(.sr-time-glow,.sr-time-shade,.nr-sl-light){will-change:opacity}
+  .sr-sky-motion :is(.sr-time-shade,.nr-sl-light){will-change:opacity}
+  .sr-sky-motion .sr-time-glow{will-change:transform,opacity}
+  .sr-sky-motion .sr-time-controls button{will-change:transform}
  }
  .sr-time-controls label .sr-time-track{display:none}
  @media (forced-colors:none) and (prefers-reduced-motion:no-preference){
