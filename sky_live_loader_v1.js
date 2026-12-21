@@ -203,7 +203,9 @@ document.addEventListener('toggle',e=>{
  let serial=0,tween=null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  function animate(){
-  const to=ready?.frame,from=shown;
+  // The spare worker processes messages in order. Queue the motion as soon
+  // as the endpoints are known, without a round trip via the main thread.
+  const to=ready?.frame||baking,from=shown;
   if(!from||!to||!spare||drag||!active||!visible||!panel.open||document.hidden||reduced.matches||
      from.at!==svg.dataset.at||from.selected!==select.value||from.selected!==to.selected||
      from.w!==to.w||from.h!==to.h||from.d!==to.d||
@@ -221,7 +223,8 @@ document.addEventListener('toggle',e=>{
   try{
    if(w!==spare||id!==tween?.id||!active||!visible||!panel.open||drag||reduced.matches||
       !canvas.isConnected||document.hidden||shown!==tween.from||svg.dataset.at!==shown.at||
-      shown.selected!==select.value||performance.now()>=tween.end||
+      shown.selected!==select.value||(!shown.selected&&(yaw!==shown.yaw||pitch!==shown.pitch))||
+      boxWidth!==shown.w||boxHeight!==shown.h||performance.now()>=tween.end||
       window.SRSkyTime?.playbackTime?.(Date.parse(shown.at))!==tween.start)return;
    blit(image);
    canvas.srDomeMotion={from:shown.at,to:tween.to.at,t,yaw,pitch,az,alt,painted:performance.now()};
@@ -298,7 +301,7 @@ document.addEventListener('toggle',e=>{
      if(frame.at===svg.dataset.at)flush();else animate();
     };
    }
-   baking=future;spare.postMessage(future);expiry=setTimeout(noAhead,2500);
+   baking=future;spare.postMessage(future);animate();expiry=setTimeout(noAhead,2500);
   }catch{noAhead();}
  }
  function blit(data){
