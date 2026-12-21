@@ -283,6 +283,12 @@ function beginPlayback(s,started){
   // The terminal sample is also used on short seeks. Compute it while
   // playing, not on the last refresh, even when scrubbing skipped priming.
   if(cursor===0&&!ready&&batch.at(-1)!==end)batch.push(end);
+  // The terminal instant is normally already in the observer's exact
+  // frame cache. Do not recalculate it or wake the dome worker a second
+  // time. If a sample is absent, keep the original recovery request.
+  else if(cursor>0&&batch.at(-1)===end&&
+          (solar?solarFrames.has(end):live?.prepared?.(s.loc,end)))batch.pop();
+  if(!batch.length)return;
   if(solar){
    const {lat,lon,elevation}=s.loc;
    try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
@@ -324,7 +330,11 @@ function beginPlayback(s,started){
     const focused=document.activeElement;
     if(focused?.matches('.nr-route.active .sr-time-controls button[data-time-play]')){
      // Preserve the keyboard position instead of letting Chromium drop it to body.
-     focused.closest('.sr-time-controls').querySelector('[data-time-now]')?.focus({preventScroll:true});
+     const nowButton=focused.closest('.sr-time-controls').querySelector('[data-time-now]');
+     if(nowButton){
+      if(window.srFocusClockNoScroll)window.srFocusClockNoScroll(nowButton);
+      else nowButton.focus({preventScroll:true});
+     }
      if(!playing||selected!==end)return;
      focused.disabled=true;
      if(!playing||selected!==end)return; // a blur handler changed the clock
