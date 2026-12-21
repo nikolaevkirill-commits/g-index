@@ -182,6 +182,11 @@ const server=http.createServer(async(req,res)=>{
    assert.ok(mode.length>0);
    assert(!(await today.locator('[data-time-alt]').textContent()).includes(mode),'the picture must not duplicate the selected mode label');
    assert.notEqual(moving,start.toISOString());
+   await today.locator('[data-time-open]').click({noWaitAfter:true});
+   await p.waitForFunction(iso=>document.querySelector('#nrRoute-panch.active [data-sky-live]')?.dataset.time===iso,paused);
+   assert.equal(await p.evaluate(()=>NRSkyLive.snapshot().time.toISOString()),paused);
+   await p.evaluate(()=>fp434Go('today',false));
+   assert.equal(await sun.getAttribute('data-at'),paused);
    // A transient ephemeris failure must not hide the marker for the rest of playback.
    // Isolate recovery from the time already consumed by the preceding playback.
    await input(today,0);

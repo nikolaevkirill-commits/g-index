@@ -767,6 +767,9 @@ window.NRSkyLive={restoreFlat(chart){
   updateSky(chart,last);
  }
 },prepare,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+// Internal navigation uses pushState, which does not emit hashchange.
+ // Wait until the shell has activated the route before sizing the scene.
+window.addEventListener('sr:sky-open',()=>queueMicrotask(()=>{if(active())sync();}));
 window.addEventListener('sr:sky-time',render);window.addEventListener('nr:locale',sync);document.addEventListener('nr:location',sync);
 document.addEventListener('nr:overview-rendered',render);
 // A NOAA retry may settle after the first scene. Update only the current
