@@ -934,7 +934,7 @@ function renderToday(s){
       plot.minute=minute;plot.labelKey=key;
      }
     }}
-   progress.setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
+   writeAttribute(progress,'stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
   }
   writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
@@ -1396,7 +1396,7 @@ const T={uk:{title:'Місяць',lit:'освітлено',waxing:'росте',w
  es:{title:'La Luna',lit:'iluminada',waxing:'creciente',waning:'menguante',next:'Después',q:['luna nueva','cuarto creciente','luna llena','cuarto menguante'],note:'Vista del hemisferio norte: la Luna creciente se ilumina a la derecha.',noteS:'Vista del hemisferio sur: la Luna creciente se ilumina a la izquierda.'},
  fr:{title:'La Lune',lit:'éclairée',waxing:'croissante',waning:'décroissante',next:'Ensuite',q:['nouvelle lune','premier quartier','pleine lune','dernier quartier'],note:'Vue de l’hémisphère nord : la Lune croissante est éclairée à droite.',noteS:'Vue de l’hémisphère sud : la Lune croissante est éclairée à gauche.'}};
 const words=()=>T[window.NRLocale?.language]||T.uk;
-let intro=false,raf=0;
+let intro=false,raf=0,quarterCache=null,whenFormat=null,whenKey='';
 function mount(){
  const route=document.getElementById('nrRoute-panch'),A=window.Astronomy;if(!route?.classList.contains('active')||!A||!window.NRMoonGL)return;
  const anchor=route.querySelector(':scope > section.sr-mm');if(!anchor)return;
@@ -1406,14 +1406,20 @@ function mount(){
  if(!host.isConnected)anchor.before(host);
  const w=words(),snap=window.SRSkyTime?.snapshot?.(),at=new Date(snap&&snap.mode!=='now'?snap.at:Date.now());
  const ill=A.Illumination('Moon',at),phase=A.MoonPhase(at),waxing=phase<180,pct=Math.round(ill.phase_fraction*100);
- const q=A.SearchMoonQuarter(at),zone=snap?.loc?.zone||'Europe/Kyiv',locale=window.NRLocale?.locale||'uk-UA';
- const when=new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(q.time.date);
- host.querySelector('h3').textContent=w.title;
- host.querySelector('.sr-mh-big').textContent=pct+' % '+w.lit+' · '+(waxing?w.waxing:w.waning);
- host.querySelector('.sr-mh-next').textContent=w.next+': '+w.q[q.quarter]+' · '+when;
+ // The next quarter is identical for every instant before it. Search again after it or on a seek back.
+ const ms=+at;
+ if(!(quarterCache&&quarterCache.engine===A&&ms>=quarterCache.from&&ms<quarterCache.until)){const found=A.SearchMoonQuarter(at);quarterCache={engine:A,from:ms,until:+found.time.date,q:found};}
+ const q=quarterCache.q,zone=snap?.loc?.zone||'Europe/Kyiv',locale=window.NRLocale?.locale||'uk-UA';
+ if(whenKey!==locale+'|'+zone){whenFormat=new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});whenKey=locale+'|'+zone;}
+ const when=whenFormat.format(q.time.date);
+ const put=(selector,value)=>{const el=host.querySelector(selector);if(el.textContent!==value)el.textContent=value;};
+ put('h3',w.title);
+ put('.sr-mh-big',pct+' % '+w.lit+' · '+(waxing?w.waxing:w.waning));
+ put('.sr-mh-next',w.next+': '+w.q[q.quarter]+' · '+when);
  const south=Number(snap?.loc?.lat)<0;
- host.querySelector('.sr-mh-note').textContent=south?w.noteS:w.note;
- const canvas=host.querySelector('canvas');canvas.setAttribute('aria-label',w.title+': '+pct+' % '+w.lit+', '+(waxing?w.waxing:w.waning));
+ put('.sr-mh-note',south?w.noteS:w.note);
+ const canvas=host.querySelector('canvas'),label=w.title+': '+pct+' % '+w.lit+', '+(waxing?w.waxing:w.waning);
+ if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
  // limb = position angle of the bright limb (north through east, as in sky_live): 270° lit on the right, 90° on the left
  const limb=waxing!==south?270:90,target=ill.phase_angle;
  const still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
@@ -1558,7 +1564,7 @@ function mount(){
  raf=requestAnimationFrame(frame);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(e){console.warn('Kp pulse:',e);}});};
-window.SRSkyTime.watchPanelClock('[data-kp-pulse]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();document.addEventListener('visibilitychange',soon);
+document.addEventListener('nr:location',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();document.addEventListener('visibilitychange',soon);
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();

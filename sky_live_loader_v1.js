@@ -264,7 +264,7 @@ document.addEventListener('toggle',e=>{
  for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
  select.hidden=true;bar.append(mode,select);chart.prepend(bar);
  canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
- canvas.style.cssText='display:block;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;will-change:transform;cursor:grab';
+ canvas.style.cssText='display:block;position:relative;z-index:1;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;will-change:transform;cursor:grab';
  out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
  let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
  const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
@@ -279,8 +279,12 @@ document.addEventListener('toggle',e=>{
  stage.append(canvas);
  let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
  let held=null;
+ // The worker layer sits under the base canvas. An exact base raster covers it
+ // in the same commit, so releasing a frozen layer needs no DOM or layer change.
  function releaseHeld(){
-  held?.remove();held=null;
+  // Fallback stacking keeps the worker layer above the base: detach it as before.
+  if(onTop)held?.remove();
+  held=null;
  }
  function coversBase(){
   const sample=canvas.srDomeMotion;
@@ -297,8 +301,16 @@ document.addEventListener('toggle',e=>{
   if(active&&visible&&panel.open&&!document.hidden){if(held&&presenting!==true)request();}
   else releaseHeld();
  }
+ // A page returning to the foreground repaints a cleared base at the held instant.
+ function wake(){
+  if(!document.hidden&&!running&&!baseOpaque&&!onTop){shown=null;request();}
+ }
  function closeMotion(){
-  stopMotion();animation?.terminate();animation=null;overlay=null;
+  stopMotion();animation?.terminate();animation=null;
+  // Keep a frozen layer under a cleared base until an exact raster covers it.
+  const layer=overlay;overlay=null;
+  if(layer&&!onTop){
+   if(baseOpaque)layer.remove();else{retired?.remove();retired=layer;shown=null;request();}}
  }
  function warmMotion(){
   if(unavailable||animation||!source||!window.Worker||!canvas.transferControlToOffscreen)return;
@@ -306,7 +318,8 @@ document.addEventListener('toggle',e=>{
    const w=animation=new Worker(source);
    overlay=document.createElement('canvas');
    overlay.dataset.domeOverlay='';overlay.setAttribute('aria-hidden','true');
-   overlay.style.cssText='position:absolute;top:0;left:0;width:100%;pointer-events:none;border-radius:14px;will-change:transform';
+   overlay.style.cssText='position:absolute;z-index:0;top:0;left:0;width:100%;pointer-events:none;border-radius:14px;will-change:transform';
+   if(onTop)overlay.style.zIndex='2';
    overlay.style.height=canvas.style.height;
    const layer=overlay.transferControlToOffscreen();
    w.onerror=e=>{if(animation===w){e.preventDefault();unavailable=true;closeMotion();}};
@@ -321,6 +334,8 @@ document.addEventListener('toggle',e=>{
      return;
     }
     if(!overlay.isConnected)stage.append(overlay);
+    // Reveal the worker layer by clearing an opaque base above it.
+    if(baseOpaque)clearBase();
     if(held===overlay)held=null;
     canvas.srDomeMotion=data.frame;
     const history=canvas.srDomeFrames;
@@ -400,7 +415,7 @@ document.addEventListener('toggle',e=>{
    if(detail?.at!==endMs){endMs=null;dropTerminal();}
   }
  }
- let shown=null,spare=null,baking=null,ready=null,disabled=false,expiry=0;
+ let shown=null,spare=null,baking=null,ready=null,disabled=false,expiry=0,baseOpaque=false,onTop=false,retired=null;
  function drop(){
   ready?.image.close();ready=null;
  }
@@ -502,6 +517,26 @@ document.addEventListener('toggle',e=>{
   if(canvas.height!==data.height)canvas.height=data.height;
   if(bitmap)bitmap.transferFromImageBitmap(data);
   else{ctx.resetTransform();ctx.drawImage(data,0,0);}
+  baseOpaque=true;
+ }
+ // Expose the worker layer under the base without changing the DOM.
+ function clearBase(){
+  if(onTop)return;
+  let cleared=false;
+  if(bitmap){
+   // A null bitmap resets the output to transparent black at the canvas size.
+   try{bitmap.transferFromImageBitmap(null);cleared=true;}catch{}
+   if(!cleared){
+    try{
+     const blank=new OffscreenCanvas(canvas.width||1,canvas.height||1);
+     blank.getContext('2d');
+     bitmap.transferFromImageBitmap(blank.transferToImageBitmap());cleared=true;
+    }catch{}
+   }
+  }else{ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);cleared=true;}
+  if(cleared){baseOpaque=false;shown=null;return;}
+  // No transparent base on this engine: keep the worker layer above it, as before.
+  onTop=true;if(overlay)overlay.style.zIndex='2';
  }
  function present(frame,data){
   blit(data);display(frame);
@@ -602,13 +637,14 @@ document.addEventListener('toggle',e=>{
    if(canvas.height!==local.height)canvas.height=local.height;
    bitmap.transferFromImageBitmap(local.transferToImageBitmap());
   }
+  baseOpaque=true;
   display(frame);
  }
  function display(frame){
   if(settleTimer){clearTimeout(settleTimer);settleTimer=0;}
   shown=frame;
   if(canvas.dataset.at!==frame.at)canvas.dataset.at=frame.at;
-  releaseHeld();updateLabel(frame);
+  releaseHeld();if(retired&&baseOpaque){retired.remove();retired=null;}updateLabel(frame);
  }
  let labelYaw,labelPitch,labelValue;
  function updateLabel({yaw,pitch}){
@@ -649,9 +685,9 @@ document.addEventListener('toggle',e=>{
   window.removeEventListener('resize',dropTerminal);
   window.removeEventListener('sr:sky-buffer',scheduleAhead);
   ahead?.port1.close();ahead?.port2.close();ahead=null;scheduled=false;
-  document.removeEventListener('visibilitychange',stopMotion);
+  document.removeEventListener('visibilitychange',stopMotion);document.removeEventListener('visibilitychange',wake);
   panel.removeEventListener('toggle',stopMotion);
-  closeMotion();releaseHeld();
+  closeMotion();releaseHeld();retired?.remove();retired=null;
   window.removeEventListener('sr:sky-motion-sample',scheduleAhead);
   window.removeEventListener('sr:sky-time',onClock);reduced.removeEventListener('change',stopMotion);
   reset();
@@ -676,7 +712,7 @@ document.addEventListener('toggle',e=>{
   window.addEventListener('sr:sky-buffer',scheduleAhead);
   window.SRPresentTerminal=presentTerminal;
   window.addEventListener('resize',dropTerminal);
-  document.addEventListener('visibilitychange',stopMotion);
+  document.addEventListener('visibilitychange',stopMotion);document.addEventListener('visibilitychange',wake);
   panel.addEventListener('toggle',stopMotion);
   window.addEventListener('sr:sky-motion-sample',scheduleAhead);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
