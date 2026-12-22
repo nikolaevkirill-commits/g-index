@@ -789,27 +789,7 @@ function render(state){
 }
 // Intermediate worker samples drive the visible motion only. Keep last and
 // the dome's data-at pair on the published clock until the next full render.
-// Paint at most once per display frame, with the newest sample. All guards
-// run at paint time, so a full render, pause or seek in between wins.
-let motionPending=null,motionRaf=0;
-// Seeking backwards can make an old sample newer than last.time.
-// Invalidate it before publishing any authoritative clock state.
-function cancelPendingMotion(){
- if(motionRaf)cancelAnimationFrame(motionRaf);
- motionRaf=0;motionPending=null;
-}
-window.addEventListener('sr:sky-time',cancelPendingMotion);
-document.addEventListener('nr:location',cancelPendingMotion);
-document.addEventListener('visibilitychange',cancelPendingMotion);
-function renderMotion({detail}){
- motionPending=detail;
- if(motionRaf)return;
- motionRaf=requestAnimationFrame(()=>{
-  motionRaf=0;const s=motionPending;motionPending=null;
-  if(s)paintMotion(s);
- });
-}
-function paintMotion(s){
+function renderMotion({detail:s}){
  if(!active()||s?.mode!=='playing'||host?.dataset.clockMode!=='playing'||
     !last||!frameNodes?.overlay?.isConnected||bufferPlace!==observerKey(s.loc)||
     observerKey(last?.loc)!==bufferPlace||s.at<=+last.time)return;
