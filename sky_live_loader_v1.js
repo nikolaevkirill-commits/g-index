@@ -258,8 +258,8 @@ document.addEventListener('toggle',e=>{
  let boxWidth=0,boxHeight=0,worker=null,pending=null,dirty=false,timer=0,failed=false;
  const cardinals=directions.map(n=>n.textContent);
  const names=points.map(n=>n.querySelector('text').textContent);
- // A single speculative image has its own raster lane. A miss or a drag
- // must never wait behind a future frame. State is compared again at use.
+ // The speculative raster lane normally holds one image. The last interval
+ // can be shorter than a display cycle, so retain its endpoint separately.
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const stage=document.createElement('div');
  stage.style.cssText='position:relative;isolation:isolate;contain:layout style';
@@ -328,8 +328,21 @@ document.addEventListener('toggle',e=>{
   try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
   catch{unavailable=true;closeMotion();}
  }
+ let endMs=null,terminal=null;
+ function nearEnd(){
+  const clock=window.SRSkyTime,deadline=clock?.playbackTime?.(endMs);
+  return Number.isFinite(deadline)&&deadline-performance.now()<=4*clock.stepMs;
+ }
+ function dropTerminal(){
+  terminal?.image.close();terminal=null;
+ }
  function onClock({detail}){
-  if(detail?.mode==='playing'&&detail.allowed!==false)scheduleAhead();else stopMotion();
+  if(detail?.mode==='playing'&&detail.allowed!==false){
+   endMs=detail.end-1;scheduleAhead();
+  }else{
+   stopMotion();
+   if(detail?.at!==endMs){endMs=null;dropTerminal();}
+  }
  }
  let shown=null,spare=null,baking=null,ready=null,disabled=false,expiry=0;
  function drop(){
@@ -352,7 +365,7 @@ document.addEventListener('toggle',e=>{
   ahead.port2.postMessage(null);
  }
  function stopAhead(){
-  clearTimeout(expiry);drop();spare?.terminate();spare=null;baking=null;
+  clearTimeout(expiry);drop();dropTerminal();endMs=null;spare?.terminate();spare=null;baking=null;
  }
  function noAhead(){
   const waiting=baking?.at===svg.dataset.at;
@@ -394,10 +407,22 @@ document.addEventListener('toggle',e=>{
   if(!state?.loc||state.time.toISOString()!==svg.dataset.at)return;
   const next=live.nextFrame?.(state.loc,+state.time);
   if(!next?.hz||+next.time<=+state.time)return;
-  const future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,Math.min(devicePixelRatio||1,2));
-  if(ready&&same(future,ready.frame))return;
+  const d=Math.min(devicePixelRatio||1,2);
+  let future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,d);
+  let finalFrame=+next.time===endMs;
+  // Once the next exact image is ready, use the same idle worker for
+  // the end of day. Read the primed ephemeris only within the final
+  // few ticks. Do not replace the immediately due image.
+  if(ready&&same(future,ready.frame)){
+   if(finalFrame||!nearEnd())return;
+   const last=live.nextFrame(state.loc,endMs-1);
+   if(!last?.hz||+last.time!==endMs)return;
+   future=geometry(last,last.time.toISOString(),boxWidth,boxHeight,d);
+   finalFrame=true;
+  }
+  if(finalFrame&&terminal&&same(future,terminal.frame))return;
   if(pending&&same(future,pending))return;
-  drop();
+  if(finalFrame)dropTerminal();else drop();
   try{
    if(!spare){
     const w=spare=new Worker(source);
@@ -407,13 +432,15 @@ document.addEventListener('toggle',e=>{
      if(w!==spare||!baking){data?.close?.();return;}
      clearTimeout(expiry);
      const frame=baking;baking=null;
-     if(!active||!panel.open||!canvas.isConnected||frame.at<svg.dataset.at){
+     if(!active||!panel.open||!canvas.isConnected||frame.at<svg.dataset.at||shown&&same(shown,frame)){
       data.close();scheduleAhead();return;
      }
-     ready={frame,image:data};
+     if(endMs!==null&&Date.parse(frame.at)===endMs)terminal={frame,image:data};
+     else{drop();ready={frame,image:data};}
      // The clock may have advanced while the speculative job was painting.
      // Revalidate its camera and ephemeris before consuming this exact tick.
      if(frame.at===svg.dataset.at)flush();
+     else if(ready?.frame===frame&&!terminal&&nearEnd())scheduleAhead();
     };
    }
    baking=future;spare.postMessage(future);expiry=setTimeout(noAhead,2500);
@@ -473,7 +500,11 @@ document.addEventListener('toggle',e=>{
   yaw=frame.yaw;pitch=frame.pitch;
   if(shown&&same(shown,frame))return;
   // Do not duplicate in-flight work. A failed speculative worker wakes the normal path.
-  if(baking&&same(baking,frame))return;
+  if(terminal&&same(terminal.frame,frame)){
+   try{present(frame,terminal.image);dropTerminal();drop();return;}
+   catch{failed=true;reset();}
+  }
+  if(baking&&same(baking,frame)&&Date.parse(frame.at)!==endMs)return;
   if(ready&&same(ready.frame,frame)){
    try{present(frame,ready.image);drop();scheduleAhead();return;}
    catch{failed=true;reset();}
@@ -516,7 +547,7 @@ document.addEventListener('toggle',e=>{
  };
  canvas.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.pointerId)return;
-  const k=80/Math.max(1,canvas.clientWidth);
+  const k=80/Math.max(1,boxWidth||canvas.clientWidth);
   turn((drag.clientX-e.clientX)*k,(e.clientY-drag.clientY)*k);drag=e;
  };
  canvas.onpointercancel=canvas.onpointerup=canvas.onlostpointercapture=release;

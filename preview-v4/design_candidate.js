@@ -7,13 +7,61 @@ function mount(){
 document.querySelectorAll('.nr-o-weather-top,.nr-o-panch-preview').forEach(e=>{if(e.querySelector('.nr-design-decoration'))return;const art=document.createElement('div');art.className='nr-design-decoration '+(e.matches('.nr-o-weather-top')?'nr-design-field':'nr-design-wheel');art.setAttribute('aria-hidden','true');e.prepend(art)});
 const host=document.querySelector('#nrRoute-more');if(host&&!host.querySelector('[data-design-motion]')){const box=document.createElement('div');box.className='nr-design-settings';box.setAttribute('translate','no');const button=document.createElement('button');button.type='button';button.className='nr-btn secondary';button.dataset.designMotion='';button.onclick=()=>{off=!off;try{localStorage.setItem(key,off?'off':'on');saveFailed=false}catch{saveFailed=true}sync()};const status=document.createElement('p');status.dataset.designMotionStatus='';status.setAttribute('role','status');box.append(button,status);/* Claude 13.11: not the first thing on «Ще»; sits with the other motion settings. */const ms=host.querySelector('[data-motion-settings]');if(ms)ms.after(box);else host.append(box)}sync()}
 const nav=document.getElementById('mobileNav');if(nav){
- // Sampling scrollY after :focus changes may force a second layout.
- // Snapshot on clean geometry only for the synchronous preventScroll transfer.
- const focusStart=new WeakMap();
+ const measure=()=>document.documentElement.style.setProperty('--nr-nav-height',nav.getBoundingClientRect().height+'px');
+ new ResizeObserver(measure).observe(nav);measure();
+ function reveal(r,n,viewportBottom,header,headerRect){
+  const bottom=n.height>0&&n.top>0?n.top:viewportBottom;
+  if(r.bottom>bottom-16)window.scrollBy({top:r.bottom-bottom+24,behavior:'instant'});
+  else{
+   const top=headerRect&&r.top<headerRect.bottom+8&&['sticky','fixed'].includes(getComputedStyle(header).position)?Math.max(0,headerRect.bottom):0;
+   if(r.top<top+8)window.scrollBy({top:r.top-top-16,behavior:'instant'});
+  }
+ }
+ // The final clock tick changes both the controls and the surrounding panels.
+ // Observe their layout together after rendering, without reading scrollY or
+ // measuring dirty geometry in the focus event or the following animation frame.
+ let transferring=null;
  window.srFocusClockNoScroll=button=>{
-  focusStart.set(button,window.scrollY);
-  try{button.focus({preventScroll:true});}finally{focusStart.delete(button);}
+  transferring=button;
+  try{button.focus({preventScroll:true});}finally{transferring=null;}
  };
- const measure=()=>document.documentElement.style.setProperty('--nr-nav-height',nav.getBoundingClientRect().height+'px');new ResizeObserver(measure).observe(nav);measure();document.addEventListener('focusin',e=>{if(nav.contains(e.target))return;const y0=focusStart.get(e.target)??window.scrollY;const ensure=()=>{if(document.activeElement!==e.target||!e.target.isConnected||Math.abs(window.scrollY-y0)>2)return;const r=e.target.getBoundingClientRect(),n=nav.getBoundingClientRect();const bottom=n.height>0&&n.top>0?n.top:window.innerHeight;if(r.bottom>bottom-16)window.scrollBy({top:r.bottom-bottom+24,behavior:'instant'});else {const h=document.querySelector('body>header'),hr=h?.getBoundingClientRect(),top=hr&&['sticky','fixed'].includes(getComputedStyle(h).position)?Math.max(0,hr.bottom):0;if(r.top<top+8)window.scrollBy({top:r.top-top-16,behavior:'instant'})}};requestAnimationFrame(ensure);setTimeout(ensure,200)})}
+ function watchClock(button){
+  const header=document.querySelector('body>header');
+  let observer,timer,cancelled=false;
+  function cancel(){
+   cancelled=true;observer?.disconnect();clearTimeout(timer);
+   window.removeEventListener('scroll',cancel);
+   button.removeEventListener('blur',cancel);
+  }
+  function sample(){
+   observer=new IntersectionObserver(entries=>{
+    observer.disconnect();
+    if(cancelled||document.activeElement!==button||!button.isConnected)return cancel();
+    const rect=node=>entries.find(entry=>entry.target===node)?.boundingClientRect;
+    const r=rect(button),n=rect(nav);
+    if(r?.height&&n)reveal(r,n,entries[0].rootBounds?.bottom??window.innerHeight,header,rect(header));
+    if(!timer)timer=setTimeout(sample,200);
+    else cancel();
+   });
+   observer.observe(button);observer.observe(nav);
+   if(header)observer.observe(header);
+  }
+  window.addEventListener('scroll',cancel,{passive:true});
+  button.addEventListener('blur',cancel);
+  sample();
+ }
+ document.addEventListener('focusin',e=>{
+  const target=e.target;
+  if(nav.contains(target))return;
+  if(target===transferring&&window.IntersectionObserver)return watchClock(target);
+  const y0=window.scrollY;
+  const ensure=()=>{
+   if(document.activeElement!==target||!target.isConnected||Math.abs(window.scrollY-y0)>2)return;
+   const h=document.querySelector('body>header');
+   reveal(target.getBoundingClientRect(),nav.getBoundingClientRect(),window.innerHeight,h,h?.getBoundingClientRect());
+  };
+  requestAnimationFrame(ensure);setTimeout(ensure,200);
+ });
+}
 let queued=false;const observer=new MutationObserver(records=>{if(!records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.nr-o-weather-top,.nr-o-panch-preview,#nrRoute-more,[data-motion-settings]')||n.querySelector('.nr-o-weather-top,.nr-o-panch-preview,#nrRoute-more,[data-motion-settings]')||r.target.matches?.('.nr-o-weather-top,.nr-o-panch-preview,#nrRoute-more')&&!n.matches('.nr-design-decoration,.nr-design-settings')))))return;if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mount()})}});observer.observe(document.body,{childList:true,subtree:true});mount();reduce.addEventListener('change',sync);window.addEventListener('nr:locale',sync);document.addEventListener('visibilitychange',()=>document.documentElement.classList.toggle('nr-design-background',document.hidden));window.addEventListener('pagehide',()=>observer.disconnect());window.addEventListener('pageshow',()=>{observer.observe(document.body,{childList:true,subtree:true});mount();document.documentElement.classList.toggle('nr-design-background',document.hidden)});
 })();

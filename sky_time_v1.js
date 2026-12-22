@@ -336,8 +336,11 @@ function beginPlayback(s,started){
       else nowButton.focus({preventScroll:true});
      }
      if(!playing||selected!==end)return;
-     focused.disabled=true;
-     if(!playing||selected!==end)return; // a blur handler changed the clock
+     // update() disables Play with the other terminal writes once focus has moved.
+     if(document.activeElement===focused){
+      focused.disabled=true;
+      if(!playing||selected!==end)return; // a blur handler changed the clock
+     }
     }
     stop();
    }else fill();
