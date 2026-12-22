@@ -301,15 +301,12 @@ document.addEventListener('toggle',e=>{
    w.onmessage=({data})=>{
     if(w!==animation||generation!==data.generation||!running)return;
     if(data.empty){
-     // The worker may reach midnight just before the clock task. Keep
-     // the overlay until that task commits the exact frame. Never queue
-     // a redraw of the previous clock instant during this handoff.
+     // Keep the final layer until exact handoff.
      if(data.until===queuedUntil&&tailMs===endMs&&
         window.SRSkyTime?.playbackTime?.(endMs)===queuedUntil)return;
      if(data.until===queuedUntil)stopMotion();
      return;
     }
-    // A reused offscreen surface may still contain the previous run.
     if(!overlay.isConnected)stage.append(overlay);
     if(held===overlay)held=null;
     canvas.srDomeMotion=data.frame;
@@ -330,8 +327,6 @@ document.addEventListener('toggle',e=>{
   const extend=running&&tailMs>=current&&tailDpr===d&&
     clock.playbackTime(tailMs)===queuedUntil&&state.loc.lat===tailLocation.lat&&
     state.loc.lon===tailLocation.lon&&state.loc.elevation===tailLocation.elevation;
-  // Only serialize newly received ephemerides. A clock tick without a
-  // worker response normally leaves the end of the trajectory unchanged.
   let item=extend?live.nextFrame(state.loc,tailMs):state;
   if(!item)return;
   const frames=[];
@@ -365,7 +360,6 @@ document.addEventListener('toggle',e=>{
     stopMotion(true);
     try{
      display(expected);
-     // Only data-at is watched. The base already carries this exact raster.
      if(canvas.dataset.at===expected.at&&!held&&svg.dataset.at===expected.at){
       observer.takeRecords();
       if(raf){cancelAnimationFrame(raf);raf=0;}
@@ -380,8 +374,6 @@ document.addEventListener('toggle',e=>{
   }else{
    stopMotion();
    if(held&&!expected)flush();
-   // A lost Worker reply must not freeze the selected time for the full
-   // 2.5 s health timeout. Recheck the current geometry before local paint.
    if(worker&&detail?.mode==='selected'&&visible&&panel.open&&!document.hidden){
     const at=detail.at;
     settleTimer=setTimeout(()=>{
@@ -399,8 +391,6 @@ document.addEventListener('toggle',e=>{
  function drop(){
   ready?.image.close();ready=null;
  }
- // Coalesce buffer arrivals and clock/DOM notifications in a separate task.
- // Always re-read the current time and camera there. Exact drawing never waits.
  let ahead=null,scheduled=false;
  function scheduleAhead(){
   if(scheduled||!active||!visible||document.hidden||!panel.open||drag||(!animation&&!worker))return;
@@ -456,17 +446,13 @@ document.addEventListener('toggle',e=>{
      !panel.open||document.hidden||!canvas.isConnected)return;
   const live=window.NRSkyLive,state=live?.snapshot();
   if(!state?.loc||state.time.toISOString()!==svg.dataset.at)return;
-  // An opaque, advancing worker layer needs only the exact endpoint in reserve.
   const covered=coversBase()&&Number.isFinite(endMs);
-  // A primed endpoint is revalidated against the current ephemeris
-  // and the camera in presentTerminal. Avoid looking it up every tick.
   if(covered&&terminal&&terminal.ms===endMs)return;
   const next=live.nextFrame?.(state.loc,covered?endMs-1:+state.time);
   if(!next?.hz||+next.time<=+state.time||(covered&&+next.time!==endMs))return;
   const d=Math.min(devicePixelRatio||1,2);
   let future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,d);
   let finalFrame=+next.time===endMs;
-  // Prime the endpoint early. Recheck the view before display.
   if(ready&&same(future,ready.frame)){
    if(finalFrame||!Number.isFinite(endMs)||!Number.isFinite(window.SRSkyTime?.playbackTime?.(endMs)))return;
    const last=live.nextFrame(state.loc,endMs-1);
@@ -491,7 +477,6 @@ document.addEventListener('toggle',e=>{
      }
      if(endMs!==null&&Date.parse(frame.at)===endMs)terminal={frame,image:data,ms:endMs};
      else{drop();ready={frame,image:data};}
-     // Discard stale positions.
      if(frame.at===svg.dataset.at)flush();
      else if(ready?.frame===frame&&!terminal&&endMs!==null)scheduleAhead();
     };
@@ -508,8 +493,6 @@ document.addEventListener('toggle',e=>{
  function present(frame,data){
   blit(data);display(frame);
  }
- // Commit only validated pixels. Leave label and timestamp writes
- // to the clock event, and keep the regular draw path for any missed frame.
  function presentTerminal(loc,at){
   if(!terminal||at!==endMs||!active||!visible||drag||document.hidden||
      !panel.open||!canvas.isConnected||!boxWidth||!boxHeight)return false;
@@ -519,7 +502,6 @@ document.addEventListener('toggle',e=>{
    const frame=geometry(last,last.time.toISOString(),boxWidth,boxHeight,Math.min(devicePixelRatio||1,2));
    if(!same(frame,terminal.frame))return false;
    blit(terminal.image);shown=null;early=frame;
-   // An interrupted clock publication must not leak into a later seek.
    queueMicrotask(()=>{if(early===frame){early=null;request();}});
    dropTerminal();drop();return true;
   }catch{fallback();return false;}
@@ -566,8 +548,6 @@ document.addEventListener('toggle',e=>{
   const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
   if(!w||!h)return;
   const state=window.NRSkyLive?.snapshot(),at=svg.dataset.at;
-  // For the opaque worker layer the DOM only needs the camera readout.
-  // Keep the exact geometry path for incomplete or mismatched snapshots.
   if(running&&state?.hz&&+state.time!==endMs&&state.time.toISOString()===at&&coversBase()){
    const selected=select.value,target=state.hz[selected];
    if(!selected||Number.isFinite(target?.azimuth)&&Number.isFinite(target.altitude)){
@@ -582,7 +562,6 @@ document.addEventListener('toggle',e=>{
   }
   if(running&&canvas.srDomeMotion)stopMotion();
   if(shown&&same(shown,frame)){if(held)display(frame);return;}
-  // Do not duplicate in-flight work. A failed speculative worker wakes the normal path.
   if(terminal&&same(terminal.frame,frame)){
    try{present(frame,terminal.image);dropTerminal();drop();return;}
    catch{failed=true;reset();}
@@ -646,7 +625,6 @@ document.addEventListener('toggle',e=>{
   if(v){e.preventDefault();turn(...v);}
  };
  select.onchange=()=>{stopMotion();dropTerminal();request();};
- // Known size avoids a layout read.
  const observer=new MutationObserver(flush),size=new ResizeObserver(entries=>{
   const rect=entries.at(-1)?.contentRect;
   if(rect){stopMotion();dropTerminal();boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
