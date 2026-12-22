@@ -37,7 +37,14 @@ function afterFrame(at){
  }
  return lo;
 }
-function observerKey(loc){return [loc?.lat,loc?.lon,loc?.elevation].join('|');}
+// Reuse the key while the same observer object keeps the same coordinates.
+let keyLoc=null,keyLat,keyLon,keyElevation,keyValue='';
+function observerKey(loc){
+ if(!loc)return '||';
+ if(loc===keyLoc&&loc.lat===keyLat&&loc.lon===keyLon&&loc.elevation===keyElevation)return keyValue;
+ keyLoc=loc;keyLat=loc.lat;keyLon=loc.lon;keyElevation=loc.elevation;
+ return keyValue=[keyLat,keyLon,keyElevation].join('|');
+}
 function clearFrames(){id++;frames.clear();frameTimes.length=0;bufferPlace='';}
 function warmSky(){
  if(ephemeris||failed||!window.Worker||!sourceURL)return;
@@ -503,7 +510,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-visibility::before{content:attr(data-up)}.nr-sl-visibility::after{content:attr(data-down)}
 .nr-sl-list .nr-sl-angle,.nr-sl-list .nr-sl-dir{display:inline-block;min-inline-size:6.8ch;max-inline-size:100%;text-align:end;contain:layout style;vertical-align:bottom}
 .nr-sl-list .nr-sl-dir{min-inline-size:3.7ch;text-align:center}
-.nr-sl-list li{overflow-wrap:anywhere;contain:layout style;font-variant-numeric:tabular-nums}.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55}
+.nr-sl-list li{overflow-wrap:anywhere;contain:layout style;font-variant-numeric:tabular-nums}.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55;contain:layout style}
 @media(min-width:670px){.nr-sl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}}.nr-sl-list .is-down{opacity:.6}
 .nr-sl-sky{width:100%;max-width:640px;height:auto;margin:10px auto 0;display:block}.nr-sl-air{fill:rgba(60,90,150,.18)}.nr-sl-ground{fill:rgba(0,0,0,.35)}.nr-sl-horizon{stroke:rgba(255,255,255,.4)}
 .nr-sl-tick{fill:currentColor;font-size:11px;opacity:.85}.nr-sl-body{--planet:#cfd8ff}.nr-sl-body .nr-sl-disc{fill:var(--planet);stroke:#edf3ff;stroke-width:.75}
