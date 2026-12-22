@@ -328,17 +328,40 @@ document.addEventListener('submit',e=>{
  try{if(typeof setSlotData==='function'&&typeof _activeSlot!=='undefined')setSlotData(_activeSlot,d);else window.NRStorage?.set('personalData_0',JSON.stringify(d))}catch{}
  window.dispatchEvent(new Event('nr:natal'));
 });
-function withBirthChart(ds,sky){
+function chartTarget(){
  const query=new URLSearchParams({lang:L()});
  if(new URLSearchParams(location.search).get('channel')==='play')query.set('channel','play');
  const profile=typeof _activeSlot==='number' && [1,2].includes(_activeSlot)?'#profile-'+_activeSlot:'';
  const label=['Натальна карта','Birth chart','Carta natal','Thème natal'][ix()];
+ return {label,href:'natal.html?'+query.toString()+profile};
+}
+function syncChartNav(){
+ const nav=document.getElementById('nrTopNav');
+ if(!nav)return;
+ let link=nav.querySelector('a[data-chart-shortcut]');
+ if(!window.matchMedia?.('(min-width: 1100px)').matches){link?.remove();return}
+ const {href,label}=chartTarget();
+ if(!link){
+  link=document.createElement('a');
+  link.setAttribute('data-chart-shortcut','');
+  link.setAttribute('translate','no');
+  link.style.cssText='display:inline-flex;align-items:center;flex:none;min-height:44px;padding-inline:10px;font-weight:600;color:inherit;text-decoration:underline;text-underline-offset:4px;white-space:nowrap';
+  nav.insertBefore(link,nav.querySelector('button[data-route="more"]'));
+ }
+ if(link.getAttribute('href')!==href)link.setAttribute('href',href);
+ if(link.textContent!==label)link.textContent=label;
+}
+window.matchMedia?.('(min-width: 1100px)')?.addEventListener?.('change',syncChartNav);
+for(const e of ['nr:locale','nr:natal','pageshow'])window.addEventListener(e,syncChartNav);
+function withBirthChart(ds,sky){
+ syncChartNav();
+ const {href,label}=chartTarget();
  const heading=['Персональний гороскоп','Personal horoscope','Horóscopo personal','Horoscope personnel'][ix()];
  const intro=['Традиційне тлумачення джйотіш за положенням Місяця в момент народження. Для особистих періодів потрібен час народження.',
   'A traditional Jyotish reading based on your natal Moon. Birth time is needed for personal periods.',
   'Interpretación tradicional de Jyotish basada en tu Luna natal. La hora de nacimiento es necesaria para los períodos personales.',
   'Lecture traditionnelle du jyotish à partir de votre Lune natale. Les périodes personnelles nécessitent votre heure de naissance.'][ix()];
- return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="natal.html?'+esc(query.toString())+profile+'">'+esc(label)+'</a></p>'+html(ds,sky)+daylightCard(ds)+'</section>';
+ return '<section data-personal-horoscope><h2>'+esc(heading)+'</h2><p>'+esc(intro)+'</p><p><a href="'+esc(href)+'">'+esc(label)+'</a></p>'+html(ds,sky)+daylightCard(ds)+'</section>';
 }
 window.NRNatalSky={lines,html:withBirthChart,timelineTara};
 for(const e of ['nr:location','sr:place-changed'])window.addEventListener(e,()=>window.dispatchEvent(new Event('nr:natal-tick')));

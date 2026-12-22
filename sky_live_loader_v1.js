@@ -275,13 +275,13 @@ document.addEventListener('toggle',e=>{
   const now=performance.now();
   return now<queuedUntil&&now-sample.painted<=2*(window.SRSkyTime?.stepMs||72);
  }
- function stopMotion(){
+ function stopMotion(presenting=false){
   if(!running)return;
   running=false;queuedUntil=-Infinity;canvas.srDomeMotion=null;
   // Freeze the overlay. Removing it now could expose a base from seconds ago.
   if(overlay.isConnected)held=overlay;
   try{animation?.postMessage({generation:++generation,queue:[]});}catch{unavailable=true;animation?.terminate();}
-  if(active&&visible&&panel.open&&!document.hidden){if(held)request();}
+  if(active&&visible&&panel.open&&!document.hidden){if(held&&presenting!==true)request();}
   else releaseHeld();
  }
  function closeMotion(){
@@ -357,7 +357,15 @@ document.addEventListener('toggle',e=>{
    if(detail?.playbackStop&&detail.at===endMs&&expected.at===svg.dataset.at&&
       active&&visible&&!document.hidden&&panel.open&&canvas.isConnected&&
       same(expected,geometry(window.NRSkyLive?.snapshot(),expected.at,boxWidth,boxHeight,Math.min(devicePixelRatio||1,2)))){
-    stopMotion();display(expected);
+    stopMotion(true);
+    try{
+     display(expected);
+     // Only data-at is watched. The base already carries this exact raster.
+     if(canvas.dataset.at===expected.at&&!held&&svg.dataset.at===expected.at){
+      observer.takeRecords();return;
+     }
+    }catch{shown=null;}
+    request();
    }else request();
   }
   if(detail?.mode==='playing'&&detail.allowed!==false){
@@ -448,10 +456,7 @@ document.addEventListener('toggle',e=>{
   const d=Math.min(devicePixelRatio||1,2);
   let future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,d);
   let finalFrame=+next.time===endMs;
-  // Use the first idle slot after preparing the adjacent image. A slow
-  // device can miss every tick of the final few hundred milliseconds.
-  // nextFrame checks the observer. Revalidate the image against the exact
-  // positions, viewport and camera both here and at presentation.
+  // Prime the endpoint early. Recheck the view before display.
   if(ready&&same(future,ready.frame)){
    if(finalFrame||!Number.isFinite(endMs)||!Number.isFinite(window.SRSkyTime?.playbackTime?.(endMs)))return;
    const last=live.nextFrame(state.loc,endMs-1);
@@ -476,8 +481,7 @@ document.addEventListener('toggle',e=>{
      }
      if(endMs!==null&&Date.parse(frame.at)===endMs)terminal={frame,image:data};
      else{drop();ready={frame,image:data};}
-     // The clock may have advanced while the speculative job was painting.
-     // Revalidate its camera and ephemeris before consuming this exact tick.
+     // Discard stale positions.
      if(frame.at===svg.dataset.at)flush();
      else if(ready?.frame===frame&&!terminal&&endMs!==null)scheduleAhead();
     };
@@ -594,8 +598,11 @@ document.addEventListener('toggle',e=>{
   if(canvas.dataset.at!==frame.at)canvas.dataset.at=frame.at;
   releaseHeld();updateLabel(frame);
  }
+ let labelYaw,labelPitch,labelValue;
  function updateLabel({yaw,pitch}){
+  if(yaw===labelYaw&&pitch===labelPitch&&out.firstChild?.data===labelValue)return;
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
+  labelYaw=yaw;labelPitch=pitch;labelValue=val;
   if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
   else out.textContent=val;
  }
@@ -619,8 +626,7 @@ document.addEventListener('toggle',e=>{
   if(v){e.preventDefault();turn(...v);}
  };
  select.onchange=()=>{stopMotion();dropTerminal();request();};
- // Once dimensions are known this path only posts coordinates and never reads
- // layout. Start rasterising now instead of waiting for another display cycle.
+ // Known size avoids a layout read.
  const observer=new MutationObserver(flush),size=new ResizeObserver(entries=>{
   const rect=entries.at(-1)?.contentRect;
   if(rect){stopMotion();dropTerminal();boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
@@ -645,8 +651,7 @@ document.addEventListener('toggle',e=>{
   select.hidden=true;mode.textContent='3D';mode.setAttribute('aria-label','3D · '+words[0]);mode.setAttribute('aria-pressed','false');
  }
  mode.setAttribute('aria-pressed','false');
- // On WebKit a pointer press can focus the containing <main tabindex=-1>
- // and scroll the target away before mouseup. Keep native click and keys.
+ // Prevent WebKit scrolling main before mouseup.
  mode.addEventListener('mousedown',e=>{
   if(e.button!==0||e.defaultPrevented)return;
   mode.focus({preventScroll:true});

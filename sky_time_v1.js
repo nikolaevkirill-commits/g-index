@@ -267,7 +267,12 @@ function beginPlayback(s,started){
  const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
  const solar=!live&&today?.closest('.nr-route.active')&&solarWorker;
  const ready=prime&&prime.live===live&&prime.worker===solar&&prime.generation===solarGeneration&&
-   prime.key===primeKey(s)&&prime.batch.every(at=>solar?solarFrames.has(at):live?.prepared?.(s.loc,at));
+   prime.key===primeKey(s)&&(
+    // The solar worker sends the first instant separately. Keep it when
+    // the rest of the same batch is still in flight. Every render checks
+    // its own timestamp and computes a missing sample synchronously.
+    solar?!solarFailed&&solarFrames.has(prime.batch[0]):prime.batch.every(at=>live?.prepared?.(s.loc,at))
+   );
  prime=null;
  if(!ready)clearSolar();
  let cursor=0,prepared=ready?LEAD:0;
