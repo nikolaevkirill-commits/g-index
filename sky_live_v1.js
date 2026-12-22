@@ -596,9 +596,15 @@ function drawMoon(c,stopping=false,instant=c.time.toISOString()){
  const {box,svg}=moonNodes;
  if(svg.dataset.at!==instant)svg.dataset.at=instant;
  const size=152,r=size/2-4,k=c.fraction,rx=Math.abs(1-2*k)*r,sweep=k>0.5?1:0,th=rad(c.limb);
- const label=moonLight(Math.round(k*100));
+ // The label changes only with the rounded percentage or the language.
+ const pct=Math.round(k*100),labelKey=lang()+'|'+pct;
+ if(moonNodes.labelKey!==labelKey){moonNodes.label=moonLight(pct);moonNodes.labelKey=labelKey;}
+ const label=moonNodes.label;
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- svg.dataset.fraction=k.toFixed(6);svg.dataset.limb=c.limb.toFixed(3);svg.dataset.rx=rx.toFixed(3);
+ const fraction=k.toFixed(6),limb=c.limb.toFixed(3),radius=rx.toFixed(3);
+ if(svg.dataset.fraction!==fraction)svg.dataset.fraction=fraction;
+ if(svg.dataset.limb!==limb)svg.dataset.limb=limb;
+ if(svg.dataset.rx!==radius)svg.dataset.rx=radius;
  const showSvg=()=>{
  setSvg(moonNodes.group,'transform','rotate('+deg(Math.atan2(-Math.cos(th),-Math.sin(th))).toFixed(2)+')');
  setSvg(moonNodes.path,'d',`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`);

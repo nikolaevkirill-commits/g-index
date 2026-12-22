@@ -28,6 +28,20 @@ const labels={
  // Static points on a unit sphere. Only the camera basis changes per frame.
  let grid;
  const labelWidths=new Map();
+ // Gradients are defined in body-local coordinates, so one object per
+ // context, colour and radius paints identical pixels at every position.
+ const glows=new WeakMap();
+ function glowFor(ctx,color,r){
+  let cache=glows.get(ctx);
+  if(!cache)glows.set(ctx,cache=new Map());
+  let glow=cache.get(color+r);
+  if(!glow){
+   glow=ctx.createRadialGradient(0,0,0,0,0,4*r);
+   glow.addColorStop(0,color+'a0');glow.addColorStop(1,color+'00');
+   cache.set(color+r,glow);
+  }
+  return glow;
+ }
  function labelHalf(ctx,name){
   let half=labelWidths.get(name);
   if(half===undefined){
@@ -124,8 +138,7 @@ const labels={
    if(x<0||x>w||y<0||y>h)continue;
    const color=colors[id]||'#c4d9ff',r=id==='Sun'?9:id==='Moon'?7:4;
    ctx.save();ctx.translate(x,y);ctx.globalAlpha=+body.alt>0?1:.68;
-   const glow=ctx.createRadialGradient(0,0,0,0,0,4*r);
-   glow.addColorStop(0,color+'a0');glow.addColorStop(1,color+'00');ctx.fillStyle=glow;ctx.fillRect(-4*r,-4*r,8*r,8*r);
+   ctx.fillStyle=glowFor(ctx,color,r);ctx.fillRect(-4*r,-4*r,8*r,8*r);
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fill();
    if(id==='Moon'){
     const sun=points.find(p=>p.body==='Sun'),k=fraction;
