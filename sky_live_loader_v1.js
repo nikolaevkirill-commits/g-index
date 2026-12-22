@@ -335,6 +335,7 @@ document.addEventListener('toggle',e=>{
     }
     if(!overlay.isConnected)stage.append(overlay);
     // Reveal the worker layer by clearing an opaque base above it.
+    if(overlay.style.opacity)overlay.style.opacity='';
     if(baseOpaque)clearBase();
     if(held===overlay)held=null;
     canvas.srDomeMotion=data.frame;
@@ -645,6 +646,9 @@ document.addEventListener('toggle',e=>{
   shown=frame;
   if(canvas.dataset.at!==frame.at)canvas.dataset.at=frame.at;
   releaseHeld();if(retired&&baseOpaque){retired.remove();retired=null;}updateLabel(frame);
+  // Hide the worker layer in the same commit as the exact opaque base, so no
+  // motion pixel shows under the base's antialiased rounded edge.
+  if(overlay&&baseOpaque&&!running&&!onTop&&overlay.style.opacity!=='0')overlay.style.opacity='0';
  }
  let labelYaw,labelPitch,labelValue;
  function updateLabel({yaw,pitch}){

@@ -314,7 +314,7 @@ const SHELL_ASSETS = [
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
   './sky_time_v1.js': '6c5bb6dea238116410da32699da27b8640787240bcbbc377e3f8ac6fb81ada3e',
-  './sky_live_loader_v1.js': '8902398a52d3dcef90237238d1ac363fc591cd338df820854b068736cbe884e6',
+  './sky_live_loader_v1.js': 'be09aa5e8f47b2606f42b9dfa066c8897624903fd501cdd79a39ab11310a7079',
   './sky_live_v1.js': '42949af0050b656307c818978879de80241e6c91fe48182eec89bef26c622ed6',
   './preview-v4/product_shell_v1.js': '36c3656d4fa0b1932f8b51dafbcada47f4ca51bfce36c0eb38b2d21db9bf4444',
   './product_shell_v1.js': '2c89c61cfee788e83e520b1f66877be4562ca8bd626c495fdee654f001b23eef',
