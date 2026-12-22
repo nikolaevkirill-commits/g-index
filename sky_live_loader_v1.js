@@ -301,6 +301,11 @@ document.addEventListener('toggle',e=>{
    w.onmessage=({data})=>{
     if(w!==animation||generation!==data.generation||!running)return;
     if(data.empty){
+     // The worker may reach midnight just before the clock task. Keep
+     // the overlay until that task commits the exact frame. Never queue
+     // a redraw of the previous clock instant during this handoff.
+     if(data.until===queuedUntil&&tailMs===endMs&&
+        window.SRSkyTime?.playbackTime?.(endMs)===queuedUntil)return;
      if(data.until===queuedUntil)stopMotion();
      return;
     }
@@ -362,7 +367,9 @@ document.addEventListener('toggle',e=>{
      display(expected);
      // Only data-at is watched. The base already carries this exact raster.
      if(canvas.dataset.at===expected.at&&!held&&svg.dataset.at===expected.at){
-      observer.takeRecords();return;
+      observer.takeRecords();
+      if(raf){cancelAnimationFrame(raf);raf=0;}
+      return;
      }
     }catch{shown=null;}
     request();
@@ -451,6 +458,9 @@ document.addEventListener('toggle',e=>{
   if(!state?.loc||state.time.toISOString()!==svg.dataset.at)return;
   // An opaque, advancing worker layer needs only the exact endpoint in reserve.
   const covered=coversBase()&&Number.isFinite(endMs);
+  // A primed endpoint is revalidated against the current ephemeris
+  // and the camera in presentTerminal. Avoid looking it up every tick.
+  if(covered&&terminal&&terminal.ms===endMs)return;
   const next=live.nextFrame?.(state.loc,covered?endMs-1:+state.time);
   if(!next?.hz||+next.time<=+state.time||(covered&&+next.time!==endMs))return;
   const d=Math.min(devicePixelRatio||1,2);
@@ -479,7 +489,7 @@ document.addEventListener('toggle',e=>{
      if(!active||!panel.open||!canvas.isConnected||frame.at<svg.dataset.at||shown&&same(shown,frame)){
       data.close();scheduleAhead();return;
      }
-     if(endMs!==null&&Date.parse(frame.at)===endMs)terminal={frame,image:data};
+     if(endMs!==null&&Date.parse(frame.at)===endMs)terminal={frame,image:data,ms:endMs};
      else{drop();ready={frame,image:data};}
      // Discard stale positions.
      if(frame.at===svg.dataset.at)flush();
@@ -555,7 +565,17 @@ document.addEventListener('toggle',e=>{
   if(!active||!panel.open||!canvas.isConnected||!visible)return;
   const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
   if(!w||!h)return;
-  const frame=geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,w,h,d);
+  const state=window.NRSkyLive?.snapshot(),at=svg.dataset.at;
+  // For the opaque worker layer the DOM only needs the camera readout.
+  // Keep the exact geometry path for incomplete or mismatched snapshots.
+  if(running&&state?.hz&&+state.time!==endMs&&state.time.toISOString()===at&&coversBase()){
+   const selected=select.value,target=state.hz[selected];
+   if(!selected||Number.isFinite(target?.azimuth)&&Number.isFinite(target.altitude)){
+    if(selected){yaw=target.azimuth;pitch=target.altitude;}
+    updateLabel({yaw,pitch});scheduleAhead();return;
+   }
+  }
+  const frame=geometry(state,at,w,h,d);
   yaw=frame.yaw;pitch=frame.pitch;
   if(coversBase()&&Date.parse(frame.at)!==endMs){
    updateLabel(frame);scheduleAhead();return;

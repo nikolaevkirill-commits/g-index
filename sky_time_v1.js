@@ -918,14 +918,16 @@ function renderToday(s){
    const alpha=Math.max(0,1-daylight-.75*twilight);
    if(plot.alpha!==alpha){shade.style.opacity=String(alpha);plot.alpha=alpha;}
    if(plot.twilight!==twilight){glow.style.opacity=String(twilight);plot.twilight=twilight;}
-   if(twilight>0||s.mode!=='playing')glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
+   if(twilight>0)glow.style.transform='translateX('+((100*x/390-50)/2).toFixed(3)+'%)';
 
    // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
    if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;
     const display=s.mode==='now'||!inDay?'none':'';
     if(nowG.style.display!==display)nowG.style.display=display;
     if(inDay){
-     const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');
+     // The real-time tick moves by 0.01 SVG units only every few seconds.
+     const nx=X((n-s.start)/(s.end-s.start)).toFixed(2);
+     if(plot.nowX!==nx){writeAttribute(nowG,'transform','translate('+nx+' 0)');plot.nowX=nx;}
      const minute=Math.floor(n/60000);
      if(plot.minute!==minute||plot.labelKey!==key){
       text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));

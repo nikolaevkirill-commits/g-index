@@ -175,7 +175,28 @@ function skySvg(){
  for(const b of BODIES)s+=`<g class="nr-sl-body is-${b.toLowerCase()}" data-body="${b}"><line x1="0" y1="0" stroke="currentColor" stroke-opacity=".4"/>${bodySymbol(b)}<text>${esc(name(b))}</text></g>`;
  return s+'</svg>';
 }
-const wrapFrames=new WeakMap();
+const wrapFrames=new WeakMap(),flatMaps=new WeakMap();
+function flatNodes(chart){
+ let nodes=flatMaps.get(chart);
+ if(!nodes){
+  const bodies=new Map();
+  for(const dot of chart.querySelectorAll('.nr-sl-body')){
+   bodies.set(dot.dataset.body,{dot,line:dot.querySelector('line'),text:dot.querySelector('text')});
+  }
+  nodes={bodies,air:chart.querySelector('.nr-sl-air')};
+  flatMaps.set(chart,nodes);
+ }
+ return nodes;
+}
+function lightFlat(chart,light){
+ const air=flatNodes(chart).air;
+ // Both palettes read this variable on the leaf rectangle only.
+ if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
+}
+function setSvg(node,key,value){
+ const v=String(value);
+ if(node.getAttribute(key)!==v)node.setAttribute(key,v);
+}
 function updateSky(chart,c,motionOnly=false){
  if(!motionOnly)chart.dataset.at=c.time.toISOString();
  // The dome reads numeric positions, not the hidden flat map's layout.
@@ -200,18 +221,20 @@ function updateSky(chart,c,motionOnly=false){
   const preferredY=Math.max(9,Math.min(H-3,py+3));
   const fits=y=>y>=9&&y<=H-3&&!placed.some(p=>left<p.right&&left+width>p.left&&Math.abs(p.y-y)<16);
   const offsets=[0,-16,16,-32,32,-48,48,-64,64,-80,80,-96,96,-112,112];
-  const labelY=offsets.map(offset=>preferredY+offset).find(fits)??preferredY;
+  const labelY=preferredY+(offsets.find(offset=>fits(preferredY+offset))??0);
   const dy=labelY-py;
   placed.push({left,right:left+width,y:labelY});
-  const dot=chart.querySelector('[data-body="'+b+'"]'),line=dot.querySelector('line'),text=dot.querySelector('text');
+  const {dot,line,text}=flatNodes(chart).bodies.get(b);
   const wrap=dot.hasAttribute('data-az')&&Math.abs(Number(dot.dataset.az)-h.azimuth)>180;
   if(wrap)dot.style.transition='none';
   dot.style.transform='translate('+px.toFixed(1)+'px,'+py.toFixed(1)+'px)';
   dot.dataset.alt=h.altitude.toFixed(3);dot.dataset.az=h.azimuth.toFixed(3);
   dot.classList.toggle('is-below',h.altitude<=0);
   const dx=right?-gap:gap;
-  line.setAttribute('x2',dx);line.setAttribute('y2',dy-3);
-  text.setAttribute('x',dx);text.setAttribute('y',dy);text.setAttribute('text-anchor',right?'end':'start');
+  // Stable local coordinates avoid invalidating SVG text layout as the group moves.
+  const localY=dy;
+  setSvg(line,'x2',dx);setSvg(line,'y2',localY-3);
+  setSvg(text,'x',dx);setSvg(text,'y',localY);setSvg(text,'text-anchor',right?'end':'start');
   if(wrap){
    // Paint the north crossing without interpolating across the entire map.
    // Avoid a synchronous layout for each planet. The latest crossing owns cleanup.
@@ -354,6 +377,9 @@ function solarShift(alt){
 }
 function cancelRun(){
  if(!solarRun)return;
+ // Restore the latest exact base values before releasing compositor ownership.
+ if(solarRun.baseSun!=null)solarRun.target.style.transform=solarRun.baseSun;
+ if(solarRun.baseLight!=null)solarRun.overlay.style.opacity=solarRun.baseLight;
  solarRun.sun.cancel();solarRun.light?.cancel();solarRun=null;
 }
 // Interpolate only visual transforms between exact worker samples. The
@@ -381,7 +407,7 @@ function extendRun(sample=last){
  const timing={duration:ms,fill:'both',easing:'linear'};
  const sun=symbol.animate(points.map(([t,h])=>({offset:t/ms,transform:solarShift(h)})),timing);
  sun.startTime=begin;
- solarRun={sun,until,target:symbol};
+ solarRun={sun,until,target:symbol,overlay:frameNodes.overlay};
  const tones=points.map(([t,h])=>({offset:t/ms,opacity:clock.light(h).toFixed(3)}));
  if(tones.some(v=>v.opacity!==tones[0].opacity)){
   solarRun.light=frameNodes.overlay.animate(tones,timing);
@@ -400,7 +426,8 @@ function updateSun(card,c,instant){
  if(card.dataset.at!==instant)card.dataset.at=instant;
 
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
- symbol.style.transform=solarShift(altitude);
+ if(solarRun?.target===symbol)solarRun.baseSun=solarShift(altitude);
+ else symbol.style.transform=solarShift(altitude);
  writeText(labelNode,label);
 }
 function listHtml(c){
@@ -452,7 +479,7 @@ const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:in
 .nr-sl .nr-sl-lights small{color:#dbe6f3}
 @media(prefers-contrast:more){.nr-sl-top::before{background:#091527bb}}
 @media(forced-colors:active){.nr-sl-top{background:Canvas}.nr-sl-top::before,.nr-sl-light{display:none}.nr-sl .nr-sl-lights :is(.nr-sl-suncard,.nr-sl-moonbox),.nr-sl .nr-sl-lights small{color:CanvasText}}
-@media(prefers-reduced-motion:no-preference){.nr-sl-motion[data-clock-mode=playing] .nr-sl-light{will-change:opacity}}
+@media(prefers-reduced-motion:no-preference){.nr-sl-motion:is([data-clock-mode=playing],[data-clock-mode=selected]) .nr-sl-light{will-change:opacity}}
 .nr-sl-map{min-width:0}.nr-sl-map .nr-sl-chart-note{margin:4px 0 0}
 body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-lights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
@@ -501,7 +528,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl .nr-sl-positions>summary:focus-visible{outline:2px solid #86d9ff;outline-offset:2px}
 .nr-sl-summary{margin:0 0 10px;padding:9px 10px;border:1px solid #526c95;border-radius:14px;background:#172540}
 .nr-sl-summary .nr-sl-chart-note,.nr-sl-summary .nr-sl-none{margin:5px 0 0;color:#e1e9fa;opacity:1;line-height:1.35}
-.nr-sl[data-clock-mode=playing] .nr-sl-summary{will-change:transform}
+.nr-sl:is([data-clock-mode=playing],[data-clock-mode=selected]) .nr-sl-summary{will-change:transform}
 .nr-sl-above{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px;margin:5px 0 0;padding:0}
 .nr-sl-above li[hidden]{display:none!important}
 .nr-sl-above li{contain:layout paint;overflow-wrap:anywhere;min-width:0;padding:3px 5px;background:#101d35;border-radius:6px;line-height:1.25}
@@ -564,7 +591,7 @@ let moonNodes;
 function drawMoon(c,stopping=false,instant=c.time.toISOString()){
  if(!moonNodes?.svg.isConnected){
   const box=host?.querySelector('.nr-sl-moonbox'),svg=box?.querySelector('.nr-sl-moon');if(!svg)return;
-  moonNodes={box,svg};
+  moonNodes={box,svg,group:svg.querySelector('g'),path:svg.querySelector('path')};
  }
  const {box,svg}=moonNodes;
  if(svg.dataset.at!==instant)svg.dataset.at=instant;
@@ -573,8 +600,8 @@ function drawMoon(c,stopping=false,instant=c.time.toISOString()){
  if(svg.getAttribute('aria-label')!==label)svg.setAttribute('aria-label',label);
  svg.dataset.fraction=k.toFixed(6);svg.dataset.limb=c.limb.toFixed(3);svg.dataset.rx=rx.toFixed(3);
  const showSvg=()=>{
- svg.querySelector('g').setAttribute('transform','rotate('+deg(Math.atan2(-Math.cos(th),-Math.sin(th))).toFixed(2)+')');
- svg.querySelector('path').setAttribute('d',`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`);
+ setSvg(moonNodes.group,'transform','rotate('+deg(Math.atan2(-Math.cos(th),-Math.sin(th))).toFixed(2)+')');
+ setSvg(moonNodes.path,'d',`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweep} 0 ${-r}Z`);
  if(svg.style.display)svg.style.display='';if(moonCanvas&&!moonCanvas.hidden)moonCanvas.hidden=true;};
  if(!window.NRMoonGL||navigator.connection?.saveData||dataReduced.matches){showSvg();return;}
  if(!moonCanvas){moonCanvas=document.createElement('canvas');moonCanvas.className='nr-sl-moon-gl';moonCanvas.setAttribute('role','img');}
@@ -743,7 +770,10 @@ function render(state){
  }
  // Keep the animated opacity on its own layer, outside the inherited style tree.
  const paintTop=canPaint(frameNodes.top,partial&&!s.playbackStop),overlay=frameNodes.overlay;
- if(paintTop&&+overlay.style.opacity!==+light)overlay.style.opacity=light;
+ if(paintTop){
+  if(solarRun?.light&&solarRun.overlay===overlay)solarRun.baseLight=light;
+  else if(+overlay.style.opacity!==+light)overlay.style.opacity=light;
+ }
  if(c.loc){
   if(paintTop)updateSun(frameNodes.sun,c,instant);
   const details=frameNodes.details;
@@ -753,8 +783,7 @@ function render(state){
    // positions deferred until the observer reports their return.
    const lazy=partial&&!!frameNodes.sky.dataset.at;
    if(canPaint(chart,lazy)){
-    const air=frameNodes.sky.hasAttribute('data-dome-active')?null:content.querySelector('.nr-sl-air');
-    if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
+    if(!frameNodes.sky.hasAttribute('data-dome-active'))lightFlat(frameNodes.sky,light);
     updateSky(frameNodes.sky,c);
    }
    // At rest even rows outside the viewport are reachable by the
@@ -808,8 +837,7 @@ function renderMotion({detail:s}){
   drawMoon(c);
  }
  if(flat){
-  const air=sky.querySelector('.nr-sl-air');
-  if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
+  lightFlat(sky,light);
   updateSky(sky,c,true);
  }
 }
@@ -825,7 +853,7 @@ function refreshMoon(){
 }
 window.NRSkyLive={restoreFlat(chart){
  if(last&&frameNodes?.sky===chart&&chart.isConnected){
-  chart.querySelector('.nr-sl-air')?.style.setProperty('--sky-light',SRSkyTime.light(last.hz.Sun?.altitude??-18).toFixed(3));
+  lightFlat(chart,SRSkyTime.light(last.hz.Sun?.altitude??-18).toFixed(3));
   updateSky(chart,last);
  }
 },prepare,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};

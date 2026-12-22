@@ -121,8 +121,8 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 .sr-time-shade,.sr-time-glow{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .sr-time-shade{background:linear-gradient(180deg,#060e27a8,#091534e6 73%,#071021a8)}
 .sr-time-glow{inset-inline:-50%;background:radial-gradient(ellipse 35.355% 73.54% at 50% 52%,#ff9942cc,transparent 65%);opacity:0}
-.sr-time-sun[data-clock-mode=playing] .sr-time-glow{will-change:transform,opacity}
-.sr-time-sun[data-clock-mode=playing] .sr-time-shade{will-change:opacity}
+.sr-time-sun:is([data-clock-mode=playing],[data-clock-mode=selected]) .sr-time-glow{will-change:transform,opacity}
+.sr-time-sun:is([data-clock-mode=playing],[data-clock-mode=selected]) .sr-time-shade{will-change:opacity}
 .sr-time-stage [data-time-alt]{font-variant-numeric:tabular-nums}
 
 @media(max-width:600px){
