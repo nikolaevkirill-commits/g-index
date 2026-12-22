@@ -361,7 +361,7 @@ function beginPlayback(s,started){
      // Preserve the keyboard position instead of letting Chromium drop it to body.
      const nowButton=focused.closest('.sr-time-controls').querySelector('[data-time-now]');
      if(nowButton){
-      if(window.srFocusClockNoScroll)window.srFocusClockNoScroll(nowButton);
+      if(window.srFocusClockNoScroll)window.srFocusClockNoScroll(nowButton,focused);
       else nowButton.focus({preventScroll:true});
      }
      if(!playing||selected!==end)return;

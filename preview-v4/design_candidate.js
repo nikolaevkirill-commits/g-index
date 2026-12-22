@@ -20,12 +20,12 @@ const nav=document.getElementById('mobileNav');if(nav){
  // The final clock tick changes both the controls and the surrounding panels.
  // Observe their layout together after rendering, without reading scrollY or
  // measuring dirty geometry in the focus event or the following animation frame.
- let transferring=null;
- window.srFocusClockNoScroll=button=>{
-  transferring=button;
-  try{button.focus({preventScroll:true});}finally{transferring=null;}
+ let transferring=null,transferSource=null;
+ window.srFocusClockNoScroll=(button,source=null)=>{
+  transferring=button;transferSource=source;
+  try{button.focus({preventScroll:true});}finally{transferring=null;transferSource=null;}
  };
- function watchClock(button){
+ function watchClock(button,source){
   const header=document.querySelector('body>header');
   let observer,timer,cancelled=false;
   function cancel(){
@@ -37,13 +37,16 @@ const nav=document.getElementById('mobileNav');if(nav){
    observer=new IntersectionObserver(entries=>{
     observer.disconnect();
     if(cancelled||document.activeElement!==button||!button.isConnected)return cancel();
+    // An automatic Play → Now handoff from an entirely offscreen Play keeps the view.
+    const from=source&&entries.find(entry=>entry.target===source),b=from?.boundingClientRect,v=from?.rootBounds;
+    if(b&&v&&b.width>0&&b.height>0&&(b.bottom<=v.top||b.top>=v.bottom))return cancel();
     const rect=node=>entries.find(entry=>entry.target===node)?.boundingClientRect;
     const r=rect(button),n=rect(nav);
     if(r?.height&&n)reveal(r,n,entries[0].rootBounds?.bottom??window.innerHeight,header,rect(header));
     if(!timer)timer=setTimeout(sample,200);
     else cancel();
    });
-   observer.observe(button);observer.observe(nav);
+   observer.observe(button);observer.observe(nav);if(source?.isConnected)observer.observe(source);
    if(header)observer.observe(header);
   }
   window.addEventListener('scroll',cancel,{passive:true});
@@ -53,7 +56,7 @@ const nav=document.getElementById('mobileNav');if(nav){
  document.addEventListener('focusin',e=>{
   const target=e.target;
   if(nav.contains(target))return;
-  if(target===transferring&&window.IntersectionObserver)return watchClock(target);
+  if(target===transferring&&window.IntersectionObserver)return watchClock(target,transferSource);
   const y0=window.scrollY;
   const ensure=()=>{
    if(document.activeElement!==target||!target.isConnected||Math.abs(window.scrollY-y0)>2)return;
