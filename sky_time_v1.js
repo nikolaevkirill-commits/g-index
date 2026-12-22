@@ -439,6 +439,9 @@ function controls(host){
  watcher?.observe(el);
  el.addEventListener('focusin',e=>{if(!visible&&playing&&e.target.matches('input'))refresh();});
  const stamp=el.querySelector('time'),mode=el.querySelector('[data-time-mode]');
+ // These three leaves have their own locale-aware renderers. The general
+ // translator must not reprocess them on each clock tick.
+ stamp.translate=false;mode.translate=false;el.querySelector('[data-time-play] span').translate=false;
  let key='';
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
  const track=range.nextElementSibling,fill=track.firstElementChild,thumb=track.lastElementChild;

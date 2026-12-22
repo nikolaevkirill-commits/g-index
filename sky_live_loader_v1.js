@@ -329,10 +329,6 @@ document.addEventListener('toggle',e=>{
   catch{unavailable=true;closeMotion();}
  }
  let endMs=null,terminal=null;
- function nearEnd(){
-  const clock=window.SRSkyTime,deadline=clock?.playbackTime?.(endMs);
-  return Number.isFinite(deadline)&&deadline-performance.now()<=4*clock.stepMs;
- }
  function dropTerminal(){
   terminal?.image.close();terminal=null;
  }
@@ -410,11 +406,12 @@ document.addEventListener('toggle',e=>{
   const d=Math.min(devicePixelRatio||1,2);
   let future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,d);
   let finalFrame=+next.time===endMs;
-  // Once the next exact image is ready, use the same idle worker for
-  // the end of day. Read the primed ephemeris only within the final
-  // few ticks. Do not replace the immediately due image.
+  // Use the first idle slot after preparing the adjacent image. A slow
+  // device can miss every tick of the final few hundred milliseconds.
+  // nextFrame checks the observer. Revalidate the image against the exact
+  // positions, viewport and camera both here and at presentation.
   if(ready&&same(future,ready.frame)){
-   if(finalFrame||!nearEnd())return;
+   if(finalFrame||!Number.isFinite(endMs)||!Number.isFinite(window.SRSkyTime?.playbackTime?.(endMs)))return;
    const last=live.nextFrame(state.loc,endMs-1);
    if(!last?.hz||+last.time!==endMs)return;
    future=geometry(last,last.time.toISOString(),boxWidth,boxHeight,d);
@@ -440,7 +437,7 @@ document.addEventListener('toggle',e=>{
      // The clock may have advanced while the speculative job was painting.
      // Revalidate its camera and ephemeris before consuming this exact tick.
      if(frame.at===svg.dataset.at)flush();
-     else if(ready?.frame===frame&&!terminal&&nearEnd())scheduleAhead();
+     else if(ready?.frame===frame&&!terminal&&endMs!==null)scheduleAhead();
     };
    }
    baking=future;spare.postMessage(future);expiry=setTimeout(noAhead,2500);
@@ -537,7 +534,7 @@ document.addEventListener('toggle',e=>{
   if(canvas.dataset.at!==at)canvas.dataset.at=at;
  }
  function turn(x,y){
-  stopMotion();
+  stopMotion();dropTerminal();
   select.value='';yaw=wrap(yaw+x);pitch=limit(pitch+y);request();
  }
  function release(){drag=null;canvas.style.cursor='grab';}
@@ -555,12 +552,12 @@ document.addEventListener('toggle',e=>{
   const v={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];
   if(v){e.preventDefault();turn(...v);}
  };
- select.onchange=()=>{stopMotion();request();};
+ select.onchange=()=>{stopMotion();dropTerminal();request();};
  // Once dimensions are known this path only posts coordinates and never reads
  // layout. Start rasterising now instead of waiting for another display cycle.
  const observer=new MutationObserver(flush),size=new ResizeObserver(entries=>{
   const rect=entries.at(-1)?.contentRect;
-  if(rect){stopMotion();boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
+  if(rect){stopMotion();dropTerminal();boxWidth=Math.round(rect.width);boxHeight=Math.round(rect.height);}
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;if(!visible)stopMotion();request();});
  function off(){
