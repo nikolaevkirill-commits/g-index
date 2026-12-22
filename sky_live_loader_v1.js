@@ -346,11 +346,12 @@ document.addEventListener('toggle',e=>{
   try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
   catch{unavailable=true;closeMotion();}
  }
- let endMs=null,terminal=null,early=null;
+ let endMs=null,terminal=null,early=null,settleTimer=0;
  function dropTerminal(){
   terminal?.image.close();terminal=null;
  }
  function onClock({detail}){
+  if(settleTimer){clearTimeout(settleTimer);settleTimer=0;}
   const expected=early;early=null;
   if(expected){
    if(detail?.playbackStop&&detail.at===endMs&&expected.at===svg.dataset.at&&
@@ -364,6 +365,18 @@ document.addEventListener('toggle',e=>{
   }else{
    stopMotion();
    if(held&&!expected)flush();
+   // A lost Worker reply must not freeze the selected time for the full
+   // 2.5 s health timeout. Recheck the current geometry before local paint.
+   if(worker&&detail?.mode==='selected'&&visible&&panel.open&&!document.hidden){
+    const at=detail.at;
+    settleTimer=setTimeout(()=>{
+     settleTimer=0;
+     if(running||document.hidden||Date.parse(svg.dataset.at)!==at||
+        +window.NRSkyLive?.snapshot()?.time!==at)return;
+     if(raf)cancelAnimationFrame(raf);
+     draw(true);
+    },16);
+   }
    if(detail?.at!==endMs){endMs=null;dropTerminal();}
   }
  }
@@ -533,7 +546,7 @@ document.addEventListener('toggle',e=>{
    draw();
   }else request();
  }
- function draw(){
+ function draw(forceLocal=false){
   raf=0;dirty=false;
   if(!active||!panel.open||!canvas.isConnected||!visible)return;
   const w=boxWidth||canvas.clientWidth,h=boxHeight||canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
@@ -550,12 +563,13 @@ document.addEventListener('toggle',e=>{
    try{present(frame,terminal.image);dropTerminal();drop();return;}
    catch{failed=true;reset();}
   }
-  if(baking&&same(baking,frame)&&Date.parse(frame.at)!==endMs)return;
+  if(forceLocal!==true&&baking&&same(baking,frame)&&Date.parse(frame.at)!==endMs)return;
   if(ready&&same(ready.frame,frame)){
    try{present(frame,ready.image);drop();scheduleAhead();return;}
    catch{failed=true;reset();}
   }
   if(ready&&ready.frame.at<=frame.at)drop();
+  if(forceLocal===true){localPaint(frame);return;}
   if(pending){dirty=!same(pending,frame);scheduleAhead();return;}
   if(worker){
    try{
@@ -575,6 +589,7 @@ document.addEventListener('toggle',e=>{
   display(frame);
  }
  function display(frame){
+  if(settleTimer){clearTimeout(settleTimer);settleTimer=0;}
   shown=frame;
   if(canvas.dataset.at!==frame.at)canvas.dataset.at=frame.at;
   releaseHeld();updateLabel(frame);
@@ -612,6 +627,7 @@ document.addEventListener('toggle',e=>{
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;if(!visible)stopMotion();request();});
  function off(){
+  clearTimeout(settleTimer);settleTimer=0;
   if(window.SRPresentTerminal===presentTerminal)delete window.SRPresentTerminal;
   window.removeEventListener('resize',dropTerminal);
   window.removeEventListener('sr:sky-buffer',scheduleAhead);
