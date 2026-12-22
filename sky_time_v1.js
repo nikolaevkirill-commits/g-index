@@ -3,8 +3,10 @@
 'use strict';
 // Worker and synchronous fallback share the identical ephemeris function.
 if(typeof window==='undefined'){
- importScripts('./astronomy-engine-2.1.19.min.js');
- self.onmessage=({data:{generation,loc,batch}})=>{
+ importScripts('./astronomy-engine-2.1.19.min.js','./playback.js');
+ self.onmessage=({data:{generation,loc,batch,plan}})=>{
+  self.playbackQueue(plan,chunk=>self.postMessage({generation,values:chunk.map(at=>computeSkySample({at,loc}))}));
+  if(!batch)return;
   // A long last-instant calculation must not hold the first sample.
   if(batch.length>1)self.postMessage({generation,values:[computeSkySample({at:batch.shift(),loc})]});
   self.postMessage({generation,values:batch.map(at=>computeSkySample({at,loc}))});
@@ -222,6 +224,7 @@ function notify(playbackStop=false,resuming=false,day=null){
 function stop(){
  if(!playing)return;
  clearTimeout(deadlineTimer);deadlineTimer=0;
+ try{playback?.cancelStream?.();}catch{/* the worker may already be closed */}
  cancelAnimationFrame(frame);playing=false;playback=null;sunMotion?.cancel();sunMotion=null;previewMotion?.cancel();previewMotion=null;
  for(const pair of movingTracks.values())for(const motion of pair)motion.cancel();
  movingTracks.clear();
@@ -300,6 +303,22 @@ function beginPlayback(s,started){
   }else live.prepare(s.loc,batch,!ready&&cursor===0,STEP_MS*length/PLAY_MS);
  }
  fill();
+ // Prime first, then give the ephemeris worker the rest of this session.
+ // No per-tick request from the DOM is needed to keep the queue supplied.
+ if(s.loc&&atTick(prepared)<end){
+  const plan={from,end,length,step:STEP_MS,period:PLAY_MS,origin:performance.timeOrigin,started,after:prepared};
+  try{
+   if(solar&&!solarFailed){
+    const {lat,lon,elevation}=s.loc,generation=solarGeneration;
+    solar.postMessage({generation,loc:{lat,lon,elevation},plan});
+    session.cancelStream=()=>{
+     if(solar!==solarWorker||generation!==solarGeneration)return;
+     solarGeneration++;
+     solar.postMessage({cancel:true});
+    };
+   }else if(live)session.cancelStream=live.stream?.(s.loc,plan);
+  }catch{/* keep the original incremental producer */}
+ }
  let yielded=false, publishedTick=-Infinity;
  // Motion uses every buffered point on the original time grid. Text, native
  // controls and accessible labels share one published instant across panels.
@@ -348,7 +367,7 @@ function beginPlayback(s,started){
    }
    yielded=false;cursor=tick;
    if(target!==end){
-    fill();
+    if(!session.cancelStream)fill();
     if(motionOnly(target)){arm();return;}
    }
    publishedTick=tick;selected=target;session.motionAt=target;

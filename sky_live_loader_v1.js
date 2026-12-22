@@ -359,7 +359,9 @@ document.addEventListener('toggle',e=>{
   let item=extend?live.nextFrame(state.loc,tailMs):state;
   if(!item)return;
   const frames=[];
-  while(item?.hz&&frames.length<6){
+  // Cover a main-thread stall with every exact sample already buffered, up to
+  // 12 per extension. The first packet stays at 6 to bound work before frame one.
+  while(item?.hz&&frames.length<(extend?12:6)){
    const ms=+item.time,stamp=clock.playbackTime(ms);
    if(!Number.isFinite(stamp)||(frames.length&&stamp<=frames.at(-1).stamp))break;
    const frame=geometry(item,item.time.toISOString(),boxWidth,boxHeight,d);

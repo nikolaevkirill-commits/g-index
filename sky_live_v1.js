@@ -16,8 +16,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 // Use exactly the same ephemeris for buffered frames and direct selection.
 if(typeof window==='undefined'){
- importScripts('./astronomy-engine-2.1.19.min.js');
- self.onmessage=({data:{id,loc,times,urgent}})=>{
+ importScripts('./astronomy-engine-2.1.19.min.js','./playback.js');
+ self.onmessage=({data:{id,loc,times,urgent,plan}})=>{
+  self.playbackQueue(plan,chunk=>self.postMessage({id,frames:chunk.map(at=>compute(new Date(at),loc))}));
+  if(!times)return;
   // A later sample must not hold up the first one on a slow CPU.
   if(urgent&&times.length)self.postMessage({id,frames:[compute(new Date(times.shift()),loc)]});
   if(times.length)self.postMessage({id,frames:times.map(at=>compute(new Date(at),loc))});
@@ -58,6 +60,16 @@ function warmSky(){
  }catch{failed=true;}
 }
 let stepLimit=Infinity;
+function stream(loc,plan){
+ if(!ephemeris||bufferPlace!==observerKey(loc))return null;
+ const worker=ephemeris,token=id;
+ worker.postMessage({id:token,loc,plan});
+ return ()=>{
+  if(worker!==ephemeris||token!==id)return;
+  id++; // Invalidate replies in flight without dropping the exact terminal sample.
+  worker.postMessage({cancel:true});
+ };
+}
 function prepare(loc,times,reset,spacing){
  if(reset)stepLimit=spacing>0?Math.ceil(spacing):Infinity;
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
@@ -862,7 +874,7 @@ window.NRSkyLive={restoreFlat(chart){
   lightFlat(chart,SRSkyTime.light(last.hz.Sun?.altitude??-18).toFixed(3));
   updateSky(chart,last);
  }
-},prepare,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+},prepare,stream,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 // Internal navigation uses pushState, which does not emit hashchange.
  // Wait until the shell has activated the route before sizing the scene.
 let skyOpenPending=false;
