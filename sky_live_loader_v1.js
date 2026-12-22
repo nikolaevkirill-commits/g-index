@@ -276,7 +276,11 @@ document.addEventListener('toggle',e=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const stage=document.createElement('div');
  stage.style.cssText='position:relative;isolation:isolate;contain:layout style';
- stage.append(canvas);
+ // Both canvases share one surface of fixed geometry, so layout inside it stops here.
+ // No paint containment: the canvas focus outline is not clipped.
+ const surface=document.createElement('div');
+ surface.style.cssText='position:relative;contain:size layout style;height:clamp(240px,40vh,390px)';
+ surface.append(canvas);stage.append(surface);
  let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
  let held=null;
  // The worker layer sits under the base canvas. An exact base raster covers it
@@ -333,7 +337,7 @@ document.addEventListener('toggle',e=>{
      if(data.until===queuedUntil)stopMotion();
      return;
     }
-    if(!overlay.isConnected)stage.append(overlay);
+    if(!overlay.isConnected)surface.append(overlay);
     // Reveal the worker layer by clearing an opaque base above it.
     if(overlay.style.opacity)overlay.style.opacity='';
     if(baseOpaque)clearBase();
