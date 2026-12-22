@@ -176,8 +176,8 @@ function skySvg(){
  return s+'</svg>';
 }
 const wrapFrames=new WeakMap();
-function updateSky(chart,c){
- chart.dataset.at=c.time.toISOString();
+function updateSky(chart,c,motionOnly=false){
+ if(!motionOnly)chart.dataset.at=c.time.toISOString();
  // The dome reads numeric positions, not the hidden flat map's layout.
  // Restore the full label geometry synchronously on return to the flat view.
  if(chart.hasAttribute('data-dome-active')){
@@ -357,21 +357,21 @@ function cancelRun(){
  solarRun.sun.cancel();solarRun.light?.cancel();solarRun=null;
 }
 // Interpolate only visual transforms between exact worker samples. The
-// underlying DOM, Moon phase and accessible values stay on the shared clock.
-function extendRun(){
+// overview and position list stay on the shared clock.
+function extendRun(sample=last){
  const symbol=sunElements?.symbol,clock=window.SRSkyTime;
- if(!last?.loc||!active()||!symbol?.isConnected||!symbol.animate||!clock?.playbackTime||
+ if(!sample?.loc||!active()||!symbol?.isConnected||!symbol.animate||!clock?.playbackTime||
     host.dataset.clockMode!=='playing'||!host.classList.contains('nr-sl-motion')||
     inView.get(frameNodes.top)===false){cancelRun();return;}
- const at=+last.time;
+ const at=+sample.time;
  if(solarRun&&solarRun.until>at&&solarRun.target===symbol)return;
  cancelRun();
  const begin=clock.playbackTime(at);
  if(!Number.isFinite(begin))return;
- const points=[[0,last.hz.Sun.altitude]];
+ const points=[[0,sample.hz.Sun.altitude]];
  let until=at,ms=0;
  for(let i=0;i<8;i++){
-  const f=nextFrame(last.loc,until);
+  const f=nextFrame(sample.loc,until);
   if(!f)break;
   const t=clock.playbackTime(f.at);
   if(!Number.isFinite(t)||t<=begin+ms)break;
@@ -787,6 +787,33 @@ function render(state){
  if(paintTop)drawMoon(c,s.playbackStop,instant);
  if(s.mode==='playing'&&paintTop)extendRun();
 }
+// Intermediate worker samples drive the visible motion only. Keep last and
+// the dome's data-at pair on the published clock until the next full render.
+function renderMotion({detail:s}){
+ if(!active()||s?.mode!=='playing'||host?.dataset.clockMode!=='playing'||
+    !last||!frameNodes?.overlay?.isConnected||bufferPlace!==observerKey(s.loc)||
+    observerKey(last?.loc)!==bufferPlace||s.at<=+last.time)return;
+ const {top,details,chart,sky,overlay}=frameNodes;
+ const paintTop=inView.get(top)!==false;
+ const flat=details?.open&&sky?.isConnected&&!sky.hasAttribute('data-dome-active')&&inView.get(chart)!==false;
+ if(!paintTop&&!flat)return;
+ const c=frames.get(s.at);
+ if(!c)return;
+ const light=SRSkyTime.light(c.hz.Sun?.altitude??-18).toFixed(3);
+ if(paintTop){
+  // Roll the trajectory forward even if it ends between two full renders.
+  extendRun(c);
+  if(!solarRun&&c.loc&&sunElements?.symbol?.isConnected) sunElements.symbol.style.transform=solarShift(c.hz.Sun.altitude);
+  if(!solarRun?.light&&+overlay.style.opacity!==+light)overlay.style.opacity=light;
+  drawMoon(c);
+ }
+ if(flat){
+  const air=sky.querySelector('.nr-sl-air');
+  if(air&&air.style.getPropertyValue('--sky-light')!==light)air.style.setProperty('--sky-light',light);
+  updateSky(sky,c,true);
+ }
+}
+window.addEventListener('sr:sky-motion-sample',renderMotion);
 function sync(){
  clearTimeout(retry);
  // Mount initializes motion for new scenes. Existing scenes still need route changes.

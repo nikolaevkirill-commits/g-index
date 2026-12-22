@@ -239,7 +239,7 @@ function selectMoment(instant){
  return true;
 }
 function toggle(){
- if(playing){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
+ if(playing){selected=playback?.motionAt??selected;stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  if(!allowed())return;
  const s=snapshot();
  const from=s.at;
@@ -295,7 +295,22 @@ function beginPlayback(s,started){
   }else live.prepare(s.loc,batch,!ready&&cursor===0,STEP_MS*length/PLAY_MS);
  }
  fill();
- let yielded=false;
+ let yielded=false, publishedTick=-Infinity;
+ // Motion uses every buffered point on the original time grid. Text, native
+ // controls and accessible labels share one published instant across panels.
+ // A changed engine, an unprimed worker or a non-animated scene always
+ // follows the full path. Never defer a seek, first advance or stop.
+ function motionOnly(at){
+  if(cursor-publishedTick>=3||!window.KeyframeEffect||!window.Animation)return false;
+  const sample=solar&&!solarFailed&&solarEngine.equator===Astronomy.Equator&&
+   solarEngine.horizon===Astronomy.Horizon&&solarEngine.observer===Astronomy.Observer&&solarFrames.get(at);
+  if(!sample&&!live?.prepared?.(s.loc,at))return false;
+  const detail={...s,mode:'playing',at,allowed:true};
+  if(sample)skySamples.set(detail,sample);
+  session.motionAt=at;
+  window.dispatchEvent(new CustomEvent('sr:sky-motion-sample',{detail}));
+  return true;
+ }
  // Keep exact time independent of display refresh. WAAPI and the dome
  // worker render between samples. Wake only at a sample or the civil
  // boundary, and never replay a backlog after a slow frame or a sleep.
@@ -326,11 +341,13 @@ function beginPlayback(s,started){
       (solar&&!solarFailed&&!solarFrames.has(target)||live?.buffering?.(s.loc,target))){
     yielded=true;arm(true);return;
    }
-   yielded=false;cursor=tick;selected=target;
+   yielded=false;cursor=tick;
+   if(target!==end){
+    fill();
+    if(motionOnly(target)){arm();return;}
+   }
+   publishedTick=tick;selected=target;session.motionAt=target;
    if(selected===end){
-    // Hand off the already validated raster before native focus handling.
-    // The normal clock publication remains authoritative on every path.
-    if(live)window.SRPresentTerminal?.(s.loc,end);
     // Chromium synchronously checks focusability when disabling a focused
     // button. Do this on the clean layout before cancelling animations and
     // writing the last frame. Unfocused controls still use normal update().
@@ -349,8 +366,12 @@ function beginPlayback(s,started){
       if(!playing||selected!==end)return; // a blur handler changed the clock
      }
     }
+    // Blur can seek, switch location or start a different session. Only
+    // transfer the exact raster after validating the original clock again.
+    if(!playing||playback!==session||selected!==end)return;
+    if(live)window.SRPresentTerminal?.(s.loc,end);
     stop();
-   }else fill();
+   }
    notify(!playing,false,s);
    if(!playing)live?.clearFrames?.();
   }

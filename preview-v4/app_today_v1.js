@@ -24,8 +24,8 @@ if(typeof document==='undefined'){
  return;
 }
 const scriptURL=document.currentScript?.src;
-let warmPainter,painter,painting,queued,failed=false,epoch=0,stopAt=null;
-function stopPainting(){epoch++;queued=null;}
+let warmPainter,painter,painting,queued,lastMotion,motionClock,failed=false,epoch=0,stopAt=null;
+function stopPainting(){epoch++;queued=null;lastMotion=null;}
 function background(job){
  if(failed||!scriptURL||!window.Worker||!window.OffscreenCanvas)return false;
  if(painting){queued=job;return true;}
@@ -85,9 +85,11 @@ function heroMotionReduced(){
 }
 let heroSkyPending=0;
 function heroActive(root){return !document.hidden&&!!root.closest('.nr-route.active');}
-function syncHeroSkySoon(root){
- if(!heroActive(root)){stopPainting();cancelAnimationFrame(heroSkyPending);heroSkyPending=0;cancelAnimationFrame(HERO_SKY.raf);return;}
- if(heroSkyPending)return;heroSkyPending=requestAnimationFrame(()=>{heroSkyPending=0;try{syncHeroSky(root);}catch(_){}});}
+function syncHeroSkySoon(root,clock){
+ if(!heroActive(root)){motionClock=null;stopPainting();cancelAnimationFrame(heroSkyPending);heroSkyPending=0;cancelAnimationFrame(HERO_SKY.raf);return;}
+ if(heroSkyPending)return;
+ const scheduled=epoch;
+ heroSkyPending=requestAnimationFrame(()=>{heroSkyPending=0;try{syncHeroSky(root,scheduled===epoch?clock:undefined);}catch(_){}});}
 function syncAlert(root){
  const hero=root.querySelector(':scope > .nr-o-hero'),scene=root.querySelector(':scope > [data-space-scene=today]');
  let alert=hero?.querySelector(':scope > [data-space-alert]');
@@ -231,7 +233,8 @@ function syncHeroSky(root,clock){
    }
   }catch{}
  }
- const snap=clock||window.SRSkyTime?.snapshot?.();
+ // The controls' snapshot can lag the latest motion-only tick during a layout refresh.
+ const snap=clock||motionClock||window.SRSkyTime?.snapshot?.();
  const level=Number(root.querySelector('[data-space-scene=today]')?.dataset.level)||0;
  const stopped=snap?.mode==='selected'&&snap.at===stopAt;
  if(snap?.mode==='selected'&&!stopped&&!painter&&!warmPainter&&scriptURL&&!failed&&!heroMotionReduced()&&window.Worker&&window.OffscreenCanvas){
@@ -241,19 +244,29 @@ function syncHeroSky(root,clock){
   }catch{failed=true;}
  }
  stopAt=null;
- if((snap?.mode==='playing'||stopped)&&snap.loc&&!heroMotionReduced()&&!failed){
+ const moving=snap?.mode==='playing';
+ const sample=moving||stopped?window.SRSkyTime?.preparedSky?.(snap):undefined;
+ if((moving||stopped)&&snap.loc&&!heroMotionReduced()&&!failed){
   const {width,height}=window.SRSkyTime.canvasSize?.(canvas)||canvas.getBoundingClientRect();
   const size={width,height,dpr:Math.min(2,window.devicePixelRatio||1)};
   const {at,mode,loc}=snap;
-  if(width&&height&&background({epoch,root,canvas,stopped,payload:{snap:{at,mode,loc},sample:clock&&SRSkyTime.preparedSky?.(clock),level,size,t:performance.now()}}))return;
+  // A layout refresh can follow a clock tick in the same frame.
+  if(moving&&!clock&&lastMotion?.canvas===canvas&&lastMotion.at===at&&lastMotion.level===level&&
+     lastMotion.width===width&&lastMotion.height===height&&lastMotion.dpr===size.dpr&&
+     lastMotion.lat===loc.lat&&lastMotion.lon===loc.lon&&lastMotion.elevation===loc.elevation)return;
+  if(width&&height&&background({epoch,root,canvas,stopped,payload:{snap:{at,mode,loc},sample,level,size,t:performance.now()}})){
+   if(moving)lastMotion={canvas,at,level,width,height,dpr:size.dpr,lat:loc.lat,lon:loc.lon,elevation:loc.elevation};
+   return;
+  }
  }
  // A seek, stop or end must win over every outstanding worker frame.
  stopPainting();
- const state=heroSkyState(snap,level,window.Astronomy);if(!state){canvas.hidden=true;return;}
+ const state=heroSkyState(snap,level,window.Astronomy,sample);if(!state){canvas.hidden=true;return;}
  if(canvas.hidden)canvas.hidden=false;
  const reduce=heroMotionReduced();
  const animate=!reduce&&(state.sun.alt<-6||state.level>0);
- let last=0;
+ // During playback the clock also drives twinkling and aurora in the fallback.
+ let last=-Infinity;
  const frame=t=>{if(!canvas.isConnected||!heroActive(root))return;if(!animate||t-last>=66){last=t;
    if(canvas.srBitmap){
     const rect=window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect();
@@ -262,7 +275,7 @@ function syncHeroSky(root,clock){
     if(canvas.width!==surface.width)canvas.width=surface.width;
     if(canvas.height!==surface.height)canvas.height=surface.height;
     canvas.srBitmap.transferFromImageBitmap(surface.transferToImageBitmap());
-   }else drawHeroSky(canvas,state,animate?t:0);}if(animate)HERO_SKY.raf=requestAnimationFrame(frame);};
+   }else drawHeroSky(canvas,state,animate?t:0);}if(animate&&!moving)HERO_SKY.raf=requestAnimationFrame(frame);};
  frame(animate?performance.now():0);
 }
 // FP573: Today keeps the day card, Sun, space weather, day line, week and signals open. NOAA warnings, the planet
@@ -324,25 +337,31 @@ function watch(){
  clearInterval(HERO_SKY.timer);HERO_SKY.timer=setInterval(()=>syncHeroSkySoon(root),60000);
  const refresh=event=>{
   // Route changes already release the painter. Ignore ticks from the other screen.
-  if(event?.type==='sr:sky-time'&&!heroActive(root))return;
+  const clock=event?.type==='sr:sky-time'||event?.type==='sr:sky-motion-sample';
+  if(clock&&!heroActive(root)){motionClock=null;return;}
+  if(clock)motionClock=event.detail?.mode==='playing'?event.detail:null;
   // Worker messages can arrive before the next rAF. Invalidate synchronously.
   if(event?.detail?.resuming){
    // Already painted for this exact selected instant. Discard queued older bitmaps.
    stopPainting();cancelAnimationFrame(HERO_SKY.raf);return;
   }
   stopAt=event?.detail?.playbackStop?event.detail.at:null;
-  if(event?.type!=='sr:sky-time'||event.detail?.mode!=='playing'||event.detail.resuming)stopPainting();
+  if(!clock||event.detail?.mode!=='playing')stopPainting();
   // Send the selected instant before the browser paints the stop controls.
   // The worker and the canvas size cache are already warm during playback.
-  if((stopAt!==null||event?.detail?.mode==='playing')&&(painter||warmPainter)&&!failed&&HERO_SKY.visible&&heroActive(root)){
+  if((stopAt!==null||event?.detail?.mode==='playing')&&HERO_SKY.visible&&heroActive(root)){
    cancelAnimationFrame(heroSkyPending);heroSkyPending=0;
+   if(failed||(!painter&&!warmPainter)){
+    cancelAnimationFrame(HERO_SKY.raf);
+    syncHeroSkySoon(root,event.detail);return;
+   }
    try{syncHeroSky(root,event.detail);return;}catch(_){stopAt=event.detail.playbackStop?event.detail.at:null;}
   }
   syncHeroSkySoon(root);
  };
  routeObserver=new MutationObserver(refresh);
  routeObserver.observe(root.closest('.nr-route'),{attributes:true,attributeFilter:['class']});
- for(const ev of ['sr:sky-time','resize','hashchange'])window.addEventListener(ev,refresh,{signal:clockEvents.signal});
+ for(const ev of ['sr:sky-time','sr:sky-motion-sample','resize','hashchange'])window.addEventListener(ev,refresh,{signal:clockEvents.signal});
  document.addEventListener('visibilitychange',refresh,{signal:clockEvents.signal});
  // The space card updates its tone in place or by replacement; the hero may re-render its children.
  alertObserver=new MutationObserver(records=>{

@@ -177,8 +177,8 @@ const labels={
    const i=queue.findIndex(frame=>frame.stamp>now);
    if(i<0){
     // Stop at the final available ephemeris, never extrapolate.
-    if(layer)layer.clearRect(0,0,layer.canvas.width,layer.canvas.height);
-    self.postMessage({generation,empty:true});return;
+    // Hold the last visible sample until its exact replacement is ready.
+    self.postMessage({generation,empty:true,until:queue.at(-1)?.stamp});return;
    }
    raf=self.requestAnimationFrame(sample);
    if(i===0)return;
@@ -207,7 +207,7 @@ const labels={
     generation=data.generation;origin=data.origin;
     if(!queue.length){
      if(raf)self.cancelAnimationFrame(raf);
-     raf=0;layer.clearRect(0,0,layer.canvas.width,layer.canvas.height);
+     raf=0;
     }else if(!raf)raf=self.requestAnimationFrame(sample);
     return;
    }
@@ -265,11 +265,24 @@ document.addEventListener('toggle',e=>{
  stage.style.cssText='position:relative;isolation:isolate;contain:layout style';
  stage.append(canvas);
  let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
+ let held=null;
+ function releaseHeld(){
+  held?.remove();held=null;
+ }
+ function coversBase(){
+  const sample=canvas.srDomeMotion;
+  if(!running||!sample||!overlay?.isConnected||tailDpr!==Math.min(devicePixelRatio||1,2))return false;
+  const now=performance.now();
+  return now<queuedUntil&&now-sample.painted<=2*(window.SRSkyTime?.stepMs||72);
+ }
  function stopMotion(){
   if(!running)return;
   running=false;queuedUntil=-Infinity;canvas.srDomeMotion=null;
-  overlay?.remove();
-  try{animation?.postMessage({generation:++generation,queue:[]});}catch{unavailable=true;}
+  // Freeze the overlay. Removing it now could expose a base from seconds ago.
+  if(overlay.isConnected)held=overlay;
+  try{animation?.postMessage({generation:++generation,queue:[]});}catch{unavailable=true;animation?.terminate();}
+  if(active&&visible&&panel.open&&!document.hidden){if(held)request();}
+  else releaseHeld();
  }
  function closeMotion(){
   stopMotion();animation?.terminate();animation=null;overlay=null;
@@ -287,7 +300,13 @@ document.addEventListener('toggle',e=>{
    w.onmessageerror=()=>{if(animation===w){unavailable=true;closeMotion();}};
    w.onmessage=({data})=>{
     if(w!==animation||generation!==data.generation||!running)return;
-    if(data.empty){canvas.srDomeMotion=null;return;}
+    if(data.empty){
+     if(data.until===queuedUntil)stopMotion();
+     return;
+    }
+    // A reused offscreen surface may still contain the previous run.
+    if(!overlay.isConnected)stage.append(overlay);
+    if(held===overlay)held=null;
     canvas.srDomeMotion=data.frame;
     const history=canvas.srDomeFrames;
     history.push(data.frame);
@@ -297,7 +316,7 @@ document.addEventListener('toggle',e=>{
   }catch{unavailable=true;closeMotion();}
  }
  function animate(){
-  if(!animation||!active||!visible||drag||document.hidden||!panel.open||!canvas.isConnected||
+  if(unavailable||!animation||!active||!visible||drag||document.hidden||!panel.open||!canvas.isConnected||
      !boxWidth||!boxHeight||reduced.matches){stopMotion();return;}
   const live=window.NRSkyLive,clock=window.SRSkyTime,state=live?.snapshot();
   if(!state?.loc||!state.hz||!Number.isFinite(clock?.playbackTime?.(+state.time))){stopMotion();return;}
@@ -322,7 +341,6 @@ document.addEventListener('toggle',e=>{
   tailMs=Date.parse(frames.at(-1).at);tailLocation=state.loc;tailDpr=d;
   if(!running){
    running=true;generation++;canvas.srDomeFrames=[];
-   stage.append(overlay);
   }
   queuedUntil=frames.at(-1).stamp;
   try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
@@ -333,16 +351,19 @@ document.addEventListener('toggle',e=>{
   terminal?.image.close();terminal=null;
  }
  function onClock({detail}){
-  if(early){
-   // A focus handler can seek or stop playback before the final notification.
-   if(detail?.at===endMs)display(early);
-   else request();
-   early=null;
+  const expected=early;early=null;
+  if(expected){
+   if(detail?.playbackStop&&detail.at===endMs&&expected.at===svg.dataset.at&&
+      active&&visible&&!document.hidden&&panel.open&&canvas.isConnected&&
+      same(expected,geometry(window.NRSkyLive?.snapshot(),expected.at,boxWidth,boxHeight,Math.min(devicePixelRatio||1,2)))){
+    stopMotion();display(expected);
+   }else request();
   }
   if(detail?.mode==='playing'&&detail.allowed!==false){
    endMs=detail.end-1;scheduleAhead();
   }else{
    stopMotion();
+   if(held&&!expected)flush();
    if(detail?.at!==endMs){endMs=null;dropTerminal();}
   }
  }
@@ -407,8 +428,10 @@ document.addEventListener('toggle',e=>{
      !panel.open||document.hidden||!canvas.isConnected)return;
   const live=window.NRSkyLive,state=live?.snapshot();
   if(!state?.loc||state.time.toISOString()!==svg.dataset.at)return;
-  const next=live.nextFrame?.(state.loc,+state.time);
-  if(!next?.hz||+next.time<=+state.time)return;
+  // An opaque, advancing worker layer needs only the exact endpoint in reserve.
+  const covered=coversBase()&&Number.isFinite(endMs);
+  const next=live.nextFrame?.(state.loc,covered?endMs-1:+state.time);
+  if(!next?.hz||+next.time<=+state.time||(covered&&+next.time!==endMs))return;
   const d=Math.min(devicePixelRatio||1,2);
   let future=geometry(next,next.time.toISOString(),boxWidth,boxHeight,d);
   let finalFrame=+next.time===endMs;
@@ -458,7 +481,7 @@ document.addEventListener('toggle',e=>{
  function present(frame,data){
   blit(data);display(frame);
  }
- // Commit only pixels before focus moves. Leave label and timestamp writes
+ // Commit only validated pixels. Leave label and timestamp writes
  // to the clock event, and keep the regular draw path for any missed frame.
  function presentTerminal(loc,at){
   if(!terminal||at!==endMs||!active||!visible||drag||document.hidden||
@@ -469,6 +492,8 @@ document.addEventListener('toggle',e=>{
    const frame=geometry(last,last.time.toISOString(),boxWidth,boxHeight,Math.min(devicePixelRatio||1,2));
    if(!same(frame,terminal.frame))return false;
    blit(terminal.image);shown=null;early=frame;
+   // An interrupted clock publication must not leak into a later seek.
+   queueMicrotask(()=>{if(early===frame){early=null;request();}});
    dropTerminal();drop();return true;
   }catch{fallback();return false;}
  }
@@ -493,7 +518,7 @@ document.addEventListener('toggle',e=>{
     clearTimeout(timer);
     const frame=pending;pending=null;
     try{
-     if(active&&panel.open&&visible&&canvas.isConnected&&frame.at===svg.dataset.at){
+     if(active&&panel.open&&visible&&canvas.isConnected&&frame.at===svg.dataset.at&&!coversBase()){
       if((!shown||!same(shown,frame))&&same(frame,geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,
          boxWidth||frame.w,boxHeight||frame.h,Math.min(devicePixelRatio||1,2))))present(frame,data);
      }
@@ -515,7 +540,11 @@ document.addEventListener('toggle',e=>{
   if(!w||!h)return;
   const frame=geometry(window.NRSkyLive?.snapshot(),svg.dataset.at,w,h,d);
   yaw=frame.yaw;pitch=frame.pitch;
-  if(shown&&same(shown,frame))return;
+  if(coversBase()&&Date.parse(frame.at)!==endMs){
+   updateLabel(frame);scheduleAhead();return;
+  }
+  if(running&&canvas.srDomeMotion)stopMotion();
+  if(shown&&same(shown,frame)){if(held)display(frame);return;}
   // Do not duplicate in-flight work. A failed speculative worker wakes the normal path.
   if(terminal&&same(terminal.frame,frame)){
    try{present(frame,terminal.image);dropTerminal();drop();return;}
@@ -547,11 +576,13 @@ document.addEventListener('toggle',e=>{
  }
  function display(frame){
   shown=frame;
-  const {at,yaw,pitch}=frame;
+  if(canvas.dataset.at!==frame.at)canvas.dataset.at=frame.at;
+  releaseHeld();updateLabel(frame);
+ }
+ function updateLabel({yaw,pitch}){
   const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
   if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
   else out.textContent=val;
-  if(canvas.dataset.at!==at)canvas.dataset.at=at;
  }
  function turn(x,y){
   stopMotion();dropTerminal();
@@ -587,7 +618,8 @@ document.addEventListener('toggle',e=>{
   ahead?.port1.close();ahead?.port2.close();ahead=null;scheduled=false;
   document.removeEventListener('visibilitychange',stopMotion);
   panel.removeEventListener('toggle',stopMotion);
-  closeMotion();
+  closeMotion();releaseHeld();
+  window.removeEventListener('sr:sky-motion-sample',scheduleAhead);
   window.removeEventListener('sr:sky-time',onClock);reduced.removeEventListener('change',stopMotion);
   reset();
   observer.disconnect();size.disconnect();boxWidth=boxHeight=0;view.disconnect();cancelAnimationFrame(raf);raf=0;release();
@@ -614,6 +646,7 @@ document.addEventListener('toggle',e=>{
   window.addEventListener('resize',dropTerminal);
   document.addEventListener('visibilitychange',stopMotion);
   panel.addEventListener('toggle',stopMotion);
+  window.addEventListener('sr:sky-motion-sample',scheduleAhead);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
   openWorker();warmMotion();stage.append(out);chart.append(stage,help);size.observe(canvas);view.observe(canvas);
   if(!select.value){
