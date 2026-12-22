@@ -136,7 +136,7 @@
         const group=[...event.target.parentElement.querySelectorAll('button')].filter(b=>b.offsetParent!==null),i=group.indexOf(event.target),step=event.key==='ArrowRight'?1:-1;if(i>=0){event.preventDefault();group[(i+step+group.length)%group.length].focus()}
       }
     });
-    document.addEventListener('focusin',event=>{if(innerWidth<=700&&event.target.matches('.nr-field input,.nr-field select,.nr-field textarea'))setTimeout(()=>event.target.scrollIntoView({block:'center',behavior:'smooth'}),80)});
+    document.addEventListener('focusin',event=>{if(event.target.matches('.nr-field input,.nr-field select,.nr-field textarea')&&innerWidth<=700)setTimeout(()=>event.target.scrollIntoView({block:'center',behavior:'smooth'}),80)});
   }
   function init(){
     promoteRouteHeadings();addLocalControls();enhanceCharts();applyFixture();wireKeyboard();

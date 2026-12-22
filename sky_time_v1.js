@@ -303,7 +303,11 @@ function beginPlayback(s,started){
  function arm(retry=false){
   if(!playing||playback!==session)return;
   const now=performance.now();
-  const due=Math.min(finishAt,retry?now+8:started+(cursor+1)*STEP_MS);
+  // At 16 s the last 72 ms grid point is just 16 ms before midnight.
+  // Reserve that display cycle for the exact endpoint; compositor motion
+  // continues, without an extra full DOM update colliding with the stop.
+  const next=retry?now+8:started+(cursor+1)*STEP_MS;
+  const due=finishAt-Math.max(now,next)<1000/60?finishAt:next;
   deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
  }
  function step(){
@@ -324,6 +328,9 @@ function beginPlayback(s,started){
    }
    yielded=false;cursor=tick;selected=target;
    if(selected===end){
+    // Hand off the already validated raster before native focus handling.
+    // The normal clock publication remains authoritative on every path.
+    if(live)window.SRPresentTerminal?.(s.loc,end);
     // Chromium synchronously checks focusability when disabling a focused
     // button. Do this on the clean layout before cancelling animations and
     // writing the last frame. Unfocused controls still use normal update().

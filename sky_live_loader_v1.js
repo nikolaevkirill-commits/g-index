@@ -328,11 +328,17 @@ document.addEventListener('toggle',e=>{
   try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
   catch{unavailable=true;closeMotion();}
  }
- let endMs=null,terminal=null;
+ let endMs=null,terminal=null,early=null;
  function dropTerminal(){
   terminal?.image.close();terminal=null;
  }
  function onClock({detail}){
+  if(early){
+   // A focus handler can seek or stop playback before the final notification.
+   if(detail?.at===endMs)display(early);
+   else request();
+   early=null;
+  }
   if(detail?.mode==='playing'&&detail.allowed!==false){
    endMs=detail.end-1;scheduleAhead();
   }else{
@@ -452,9 +458,23 @@ document.addEventListener('toggle',e=>{
  function present(frame,data){
   blit(data);display(frame);
  }
+ // Commit only pixels before focus moves. Leave label and timestamp writes
+ // to the clock event, and keep the regular draw path for any missed frame.
+ function presentTerminal(loc,at){
+  if(!terminal||at!==endMs||!active||!visible||drag||document.hidden||
+     !panel.open||!canvas.isConnected||!boxWidth||!boxHeight)return false;
+  try{
+   const last=window.NRSkyLive?.nextFrame?.(loc,at-1);
+   if(!last?.hz||+last.time!==at||!bodyIds.every(id=>last.hz[id]))return false;
+   const frame=geometry(last,last.time.toISOString(),boxWidth,boxHeight,Math.min(devicePixelRatio||1,2));
+   if(!same(frame,terminal.frame))return false;
+   blit(terminal.image);shown=null;early=frame;
+   dropTerminal();drop();return true;
+  }catch{fallback();return false;}
+ }
  function reset(){
   canvas.srDomeMotion=null;
-  stopAhead();shown=null;
+  stopAhead();shown=null;early=null;
   clearTimeout(timer);pending=null;dirty=false;
   worker?.terminate();worker=null;
  }
@@ -561,6 +581,8 @@ document.addEventListener('toggle',e=>{
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;if(!visible)stopMotion();request();});
  function off(){
+  if(window.SRPresentTerminal===presentTerminal)delete window.SRPresentTerminal;
+  window.removeEventListener('resize',dropTerminal);
   window.removeEventListener('sr:sky-buffer',scheduleAhead);
   ahead?.port1.close();ahead?.port2.close();ahead=null;scheduled=false;
   document.removeEventListener('visibilitychange',stopMotion);
@@ -588,6 +610,8 @@ document.addEventListener('toggle',e=>{
   mode.textContent='2D';mode.setAttribute('aria-label','2D · '+words[1]);mode.setAttribute('aria-pressed','true');select.hidden=false;
   svg.setAttribute('data-dome-active','');svg.style.display='none';if(copy)copy.style.display='none';
   window.addEventListener('sr:sky-buffer',scheduleAhead);
+  window.SRPresentTerminal=presentTerminal;
+  window.addEventListener('resize',dropTerminal);
   document.addEventListener('visibilitychange',stopMotion);
   panel.addEventListener('toggle',stopMotion);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
