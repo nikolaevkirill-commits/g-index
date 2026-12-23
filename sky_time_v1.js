@@ -214,18 +214,24 @@ function schedulePrime(s){
 }
 function primeKey(s){return [s.at,s.start,s.end,s.zone,s.loc.lat,s.loc.lon,s.loc.elevation].join('|');}
 // Opt-in comparison: a separate layout tree, still driven by one civil clock.
-function sceneDocument(panel,route){
+function sceneDocument(panel,route,slot){
  if(new URLSearchParams(location.search).get('sceneDocument')!=='1'||!window.ResizeObserver)return;
  const parent=document.getElementById('nrRoute-'+route);
  const frame=document.createElement('iframe');
  frame.dataset.sceneDocument=route;
  frame.style.cssText='display:block;width:100%;min-width:0;height:1px;border:0;grid-column:1/-1';
  frame.title=panel.getAttribute('aria-label')||t('title');
- panel.before(frame);
+ if(!slot){
+  slot=document.createElement('div');
+  if(route==='today'){slot.className='sr-time-sun';slot.dataset.skyClock='';slot.dataset.placement='after-hero';}
+  slot.style.cssText='min-width:0;padding:0;border:none;background:none;overflow:visible';
+  panel.before(slot);
+ }
+ slot.append(frame);
  // Moving an iframe in a reordered overview can replace its blank document.
  // Reattach the same panel and handlers, preserving its active clock.
  const doc=frame.contentDocument;
- if(!doc?.body){frame.remove();return;}
+ if(!doc?.body){slot.replaceWith(panel);return;}
  const root=doc.createElement('main');
  root.id=parent.id;
  doc.body.append(root);
@@ -269,8 +275,8 @@ function sceneDocument(panel,route){
   watch.disconnect();size.disconnect();window.removeEventListener('nr:locale',sync);
   frame.removeEventListener('load',restore);
   if(!frame.isConnected)return;
-  frame.replaceWith(panel);
-  sceneDocument(panel,route);
+  frame.remove();
+  sceneDocument(panel,route,slot);
  }
  frame.addEventListener('load',restore);
  doc.defaultView.addEventListener('pagehide',e=>{if(!e.persisted)queueMicrotask(restore);});
