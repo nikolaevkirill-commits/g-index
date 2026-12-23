@@ -278,7 +278,7 @@ document.addEventListener('toggle',e=>{
  stage.style.cssText='position:relative;isolation:isolate;contain:layout style';
  stage.append(canvas);
  let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
- let held=null;
+ let held=null,probe=0,silent=null;
  // The worker layer sits under the base canvas. An exact base raster covers it
  // in the same commit, so releasing a frozen layer needs no DOM or layer change.
  function releaseHeld(){
@@ -290,7 +290,16 @@ document.addEventListener('toggle',e=>{
   const sample=canvas.srDomeMotion;
   if(!running||!sample||!overlay?.isConnected||tailDpr!==Math.min(devicePixelRatio||1,2))return false;
   const now=performance.now();
-  return now<queuedUntil&&now-sample.painted<=2*(window.SRSkyTime?.stepMs||72);
+  if(now>=queuedUntil)return false;
+  if(now-sample.painted<=2*(window.SRSkyTime?.stepMs||72))return true;
+  // After a long main-thread task the newer samples are still queued behind it.
+  // Let them arrive once before treating the worker as silent.
+  if(silent===sample)return false;
+  if(!probe)probe=setTimeout(()=>{
+   probe=0;
+   if(running&&canvas.srDomeMotion===sample){silent=sample;flush();}
+  },0);
+  return true;
  }
  function stopMotion(presenting=false){
   if(!running)return;
@@ -686,7 +695,7 @@ document.addEventListener('toggle',e=>{
   request();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;if(!visible)stopMotion();request();});
  function off(){
-  clearTimeout(settleTimer);settleTimer=0;
+  clearTimeout(settleTimer);settleTimer=0;clearTimeout(probe);probe=0;
   if(window.SRPresentTerminal===presentTerminal)delete window.SRPresentTerminal;
   window.removeEventListener('resize',dropTerminal);
   window.removeEventListener('sr:sky-buffer',scheduleAhead);
