@@ -16,9 +16,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
 // Use exactly the same ephemeris for buffered frames and direct selection.
 if(typeof window==='undefined'){
- importScripts('./astronomy-engine-2.1.19.min.js','./playback.js');
- self.onmessage=({data:{id,loc,times,urgent,plan}})=>{
-  self.playbackQueue(plan,chunk=>self.postMessage({id,frames:chunk.map(at=>compute(new Date(at),loc))}));
+ importScripts('./astronomy-engine-2.1.19.min.js');
+ // Without the helper, ordinary batches still work and the page refills directly.
+ try{importScripts('./playback.js');}catch{}
+ self.onmessage=({data:{id,loc,times,urgent,plan,cancel}})=>{
+  if(plan||cancel)self.playbackQueue?.(plan,chunk=>self.postMessage({id,frames:chunk.map(at=>compute(new Date(at),loc))}));
   if(!times)return;
   // A later sample must not hold up the first one on a slow CPU.
   if(urgent&&times.length)self.postMessage({id,frames:[compute(new Date(times.shift()),loc)]});
@@ -65,9 +67,9 @@ function stream(loc,plan){
  const worker=ephemeris,token=id;
  worker.postMessage({id:token,loc,plan});
  return ()=>{
-  if(worker!==ephemeris||token!==id)return;
-  id++; // Invalidate replies in flight without dropping the exact terminal sample.
-  worker.postMessage({cancel:true});
+  // Invalidate replies in flight once. Always stop this worker's producer.
+  if(worker===ephemeris&&token===id)id++;
+  try{worker.postMessage({cancel:true});}catch{}
  };
 }
 function prepare(loc,times,reset,spacing){

@@ -3,9 +3,11 @@
 'use strict';
 // Worker and synchronous fallback share the identical ephemeris function.
 if(typeof window==='undefined'){
- importScripts('./astronomy-engine-2.1.19.min.js','./playback.js');
- self.onmessage=({data:{generation,loc,batch,plan}})=>{
-  self.playbackQueue(plan,chunk=>self.postMessage({generation,values:chunk.map(at=>computeSkySample({at,loc}))}));
+ importScripts('./astronomy-engine-2.1.19.min.js');
+ // Without the helper, ordinary batches still work and the page refills directly.
+ try{importScripts('./playback.js');}catch{}
+ self.onmessage=({data:{generation,loc,batch,plan,cancel}})=>{
+  if(plan||cancel)self.playbackQueue?.(plan,chunk=>self.postMessage({generation,values:chunk.map(at=>computeSkySample({at,loc}))}));
   if(!batch)return;
   // A long last-instant calculation must not hold the first sample.
   if(batch.length>1)self.postMessage({generation,values:[computeSkySample({at:batch.shift(),loc})]});
@@ -312,13 +314,23 @@ function beginPlayback(s,started){
     const {lat,lon,elevation}=s.loc,generation=solarGeneration;
     solar.postMessage({generation,loc:{lat,lon,elevation},plan});
     session.cancelStream=()=>{
-     if(solar!==solarWorker||generation!==solarGeneration)return;
-     solarGeneration++;
-     solar.postMessage({cancel:true});
+     // Invalidate replies in flight once. Always stop this worker's producer.
+     if(solar===solarWorker&&generation===solarGeneration)solarGeneration++;
+     try{solar.postMessage({cancel:true});}catch{}
     };
    }else if(live)session.cancelStream=live.stream?.(s.loc,plan);
   }catch{/* keep the original incremental producer */}
  }
+ // The stream is primary. If either of the next two exact samples is missing
+ // (worker error, helper absent, late producer), refill directly as before.
+ const covered=tick=>{
+  for(let i=tick+1;i<=tick+2;i++){
+   const at=atTick(i);
+   if(at>=end)return true;
+   if(solar?!solarFrames.has(at):!live?.prepared?.(s.loc,at))return false;
+  }
+  return true;
+ };
  let yielded=false, publishedTick=-Infinity;
  // Motion uses every buffered point on the original time grid. Text, native
  // controls and accessible labels share one published instant across panels.
@@ -361,13 +373,13 @@ function beginPlayback(s,started){
    // Give a pending worker response one opportunity to arrive rather than
    // computing the same sample again on the rendering thread. The orbital
    // animations keep running. Never defer a stop, a seek or the final instant.
-   if(!yielded&&target!==end&&tick<=prepared&&
+   if(!yielded&&target!==end&&(tick<=prepared||session.cancelStream)&&
       (solar&&!solarFailed&&!solarFrames.has(target)||live?.buffering?.(s.loc,target))){
     yielded=true;arm(true);return;
    }
    yielded=false;cursor=tick;
    if(target!==end){
-    if(!session.cancelStream)fill();
+    if(!session.cancelStream||!covered(tick))fill();
     if(motionOnly(target)){arm();return;}
    }
    publishedTick=tick;selected=target;session.motionAt=target;

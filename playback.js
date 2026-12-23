@@ -11,6 +11,8 @@
   const elapsed=()=>performance.timeOrigin-origin+performance.now()-started;
   let cursor=after;
   function produce(){
+   // After a late timer or a resumed tab, skip passed instants but keep the current one.
+   cursor=Math.max(cursor,Math.floor(elapsed()/step)-1);
    const times=[];
    // The exact endpoint is already part of the urgent priming batch.
    while(times.length<6){
