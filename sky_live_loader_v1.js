@@ -266,7 +266,7 @@ function onSceneToggle(e){
  for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
  select.hidden=true;bar.append(mode,select);chart.prepend(bar);
  canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
- canvas.style.cssText='display:block;position:relative;z-index:1;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;will-change:transform;cursor:grab';
+ canvas.style.cssText='display:block;position:relative;z-index:1;width:100%;height:clamp(240px,var(--scene-viewport,40vh),390px);touch-action:none;border-radius:14px;will-change:transform;cursor:grab';
  out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
  let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
  const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};

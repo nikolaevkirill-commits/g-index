@@ -232,17 +232,19 @@ function sceneDocument(panel,route,slot){
  // Reattach the same panel and handlers, preserving its active clock.
  const doc=frame.contentDocument;
  if(!doc?.body){slot.replaceWith(panel);return;}
- const root=doc.createElement('main');
+ const shell=doc.createElement('main');
+ shell.id='fp434Shell';
+ const root=doc.createElement('div');
  root.id=parent.id;
- doc.body.append(root);
+ shell.append(root);doc.body.append(shell);
  const styles=new WeakMap();
  function sync(){
   doc.documentElement.className=document.documentElement.className;
   doc.documentElement.lang=document.documentElement.lang;
-  doc.documentElement.style.cssText=document.documentElement.style.cssText;
+  doc.documentElement.style.cssText=document.documentElement.style.cssText;viewport();
   doc.body.className=document.body.className;
   root.className=parent.className;
-  for(const el of document.head.querySelectorAll('style,link[rel=stylesheet]')){
+  for(const el of document.querySelectorAll('style,link[rel=stylesheet]')){
    if(styles.has(el))continue;
    const copy=el.cloneNode(true);
    if(el.href)copy.href=el.href;
@@ -252,8 +254,12 @@ function sceneDocument(panel,route,slot){
   if(heading)frame.title=doc.title=heading;
  }
  const reset=doc.createElement('style');
- reset.textContent='html,body,main.nr-route{height:auto!important;min-height:0!important;padding:0!important;margin:0!important;width:100%!important;max-width:none!important;background:transparent!important}html,body{overflow:hidden!important}main.nr-route.active{display:flow-root!important}main.nr-route>section{margin:0!important;width:100%!important;box-sizing:border-box}';
- doc.head.append(reset);sync();
+ reset.textContent='html,body,body #fp434Shell,#fp434Shell .nr-route{height:auto!important;min-height:0!important;padding:0!important;margin:0!important;width:100%!important;max-width:none!important;background:transparent!important}html,body{overflow:hidden!important}#fp434Shell .nr-route.active{display:flow-root!important}#fp434Shell .nr-route>section{margin:0!important;width:100%!important;box-sizing:border-box}';
+ function viewport(){
+  doc.documentElement.style.setProperty('--scene-viewport',innerHeight*.4+'px');
+ }
+ doc.head.append(reset);sync();viewport();
+ window.addEventListener('resize',viewport);
  root.append(panel);
  const watch=new MutationObserver(sync);
  watch.observe(parent,{attributes:true,attributeFilter:['class']});
@@ -271,7 +277,7 @@ function sceneDocument(panel,route,slot){
  let retired=false;
  function restore(){
   if(retired||frame.contentDocument===doc)return;
-  retired=true;
+  retired=true;window.removeEventListener('resize',viewport);
   watch.disconnect();size.disconnect();window.removeEventListener('nr:locale',sync);
   frame.removeEventListener('load',restore);
   if(!frame.isConnected)return;
