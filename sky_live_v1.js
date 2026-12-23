@@ -14,17 +14,64 @@ const lang=()=>{const l=window.NRLocale?.language||'uk';return ['uk','en','es','
 const tr=s=>STR.find(r=>r[0]===s)?.[li()]||window.NRLocale?.text(s)||s;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
+const BODY_RADIUS={Sun:8,Moon:6,Mercury:3.5,Venus:4.5,Mars:4.5,Jupiter:6,Saturn:5};
+// Build a display list in the ephemeris worker. Keep the original coordinates
+// for the dome and use the same placement function for manual selection.
+function placeBodies(c,labels){
+ const layout=[];
+ const W=360,H=180;
+ // Labels only: shift a label down/up when it would overlap another one; the dot stays at the computed point.
+ const placed=[];
+ for(const b of [...BODIES].sort((p,q)=>(c.hz[p]?.azimuth||0)-(c.hz[q]?.azimuth||0))){const h=c.hz[b];if(!h)continue;
+  const px=h.azimuth,py=90-h.altitude,label=labels[b],width=label.length*7.6+10;/* Claude 13.11: 6.5px/char underestimated Cyrillic labels → right-edge clipping (verify_all_routes_reflow) */
+  const gap=BODY_RADIUS[b]+6,right=px+gap+width>W,left=right?px-gap-width:px+gap;
+  const preferredY=Math.max(9,Math.min(H-3,py+3));
+  const fits=y=>y>=9&&y<=H-3&&!placed.some(p=>left<p.right&&left+width>p.left&&Math.abs(p.y-y)<16);
+  const offsets=[0,-16,16,-32,32,-48,48,-64,64,-80,80,-96,96,-112,112];
+  const labelY=preferredY+(offsets.find(offset=>fits(preferredY+offset))??0);
+  const dy=labelY-py;
+  placed.push({left,right:left+width,y:labelY});
+  layout.push({b,px,py,dy,right,gap});
+ }
+ return layout;
+}
+const packets=new WeakMap();
+function sceneLabels(){return Object.fromEntries(BODIES.map(b=>[b,name(b)]));}
+function sceneConfig(){return {labels:sceneLabels(),language:lang(),locale:window.NRLocale?.locale||'uk-UA'};}
+function scenePacket(c){
+ const packet=packets.get(c.hz);
+ return packet&&packet.language===lang()&&packet.locale===(window.NRLocale?.locale||'uk-UA')?packet:null;
+}
+let workerNumbers,workerLocale;
+function compileFrame(at,loc,config){
+ const c=compute(new Date(at),loc);
+ if(!loc||!config)return c;
+ try{
+  const {labels,language,locale}=config;
+  if(workerLocale!==locale){
+   workerNumbers=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+   workerLocale=locale;
+  }
+  const angles={};
+  for(const b of BODIES){
+   const h=c.hz[b];
+   angles[b]=[workerNumbers.format(h.altitude)+'°',workerNumbers.format(h.azimuth)+'°'];
+  }
+  c.packet={language,locale,layout:placeBodies(c,labels),angles};
+ }catch{} // Optional presentation data must never suppress the astronomical sample.
+ return c;
+}
 // Use exactly the same ephemeris for buffered frames and direct selection.
 if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
  // Without the helper, ordinary batches still work and the page refills directly.
  try{importScripts('./playback.js');}catch{}
- self.onmessage=({data:{id,loc,times,urgent,plan,cancel}})=>{
-  if(plan||cancel)self.playbackQueue?.(plan,chunk=>self.postMessage({id,frames:chunk.map(at=>compute(new Date(at),loc))}));
+ self.onmessage=({data:{id,loc,times,urgent,plan,cancel,config}})=>{
+  if(plan||cancel)self.playbackQueue?.(plan,chunk=>self.postMessage({id,frames:chunk.map(at=>compileFrame(at,loc,config))}));
   if(!times)return;
   // A later sample must not hold up the first one on a slow CPU.
-  if(urgent&&times.length)self.postMessage({id,frames:[compute(new Date(times.shift()),loc)]});
-  if(times.length)self.postMessage({id,frames:times.map(at=>compute(new Date(at),loc))});
+  if(urgent&&times.length)self.postMessage({id,frames:[compileFrame(times.shift(),loc,config)]});
+  if(times.length)self.postMessage({id,frames:times.map(at=>compileFrame(at,loc,config))});
  };
  return;
 }
@@ -52,6 +99,7 @@ function warmSky(){
    for(const frame of data.frames){
     const at=+frame.time;
     if(Number.isFinite(at)&&!frames.has(at))frameTimes.splice(afterFrame(at),0,at);
+    if(frame.packet){packets.set(frame.hz,frame.packet);delete frame.packet;}
     frames.set(at,frame);
    }
    if(data.frames.length)window.dispatchEvent(new Event('sr:sky-buffer'));
@@ -65,7 +113,7 @@ let stepLimit=Infinity;
 function stream(loc,plan){
  if(!ephemeris||bufferPlace!==observerKey(loc))return null;
  const worker=ephemeris,token=id;
- worker.postMessage({id:token,loc,plan});
+ worker.postMessage({id:token,loc,plan,config:sceneConfig()});
  return ()=>{
   // Invalidate replies in flight once. Always stop this worker's producer.
   if(worker===ephemeris&&token===id)id++;
@@ -76,7 +124,7 @@ function prepare(loc,times,reset,spacing){
  if(reset)stepLimit=spacing>0?Math.ceil(spacing):Infinity;
  if(reset){clearFrames();bufferPlace=observerKey(loc);}
  if(!ephemeris||bufferPlace!==observerKey(loc))return;
- try{ephemeris.postMessage({id,loc,times,urgent:reset});}catch{clearFrames();}
+ try{ephemeris.postMessage({id,loc,times,urgent:reset,config:sceneConfig()});}catch{clearFrames();}
 }
 // Read ahead only within the current observer generation. Workers can return
 // irregular batches, so choose by time rather than insertion order.
@@ -174,7 +222,6 @@ function moonSvg(size){
 <circle r="${r}" fill="none" stroke="rgba(214,222,255,.42)" stroke-width="1.5"/></svg>`;
 }
 // Sky strip: azimuth 0–360 (N→E→S→W→N) left→right, altitude −90…90 bottom→top. Dots placed from computed values.
-const BODY_RADIUS={Sun:8,Moon:6,Mercury:3.5,Venus:4.5,Mars:4.5,Jupiter:6,Saturn:5};
 function bodySymbol(body){
  const radius=BODY_RADIUS[body];
  const rings=body==='Saturn'?'<ellipse rx="9" ry="3" transform="rotate(-22)" class="nr-sl-ring"/>':'';
@@ -226,18 +273,9 @@ function updateSky(chart,c,motionOnly=false){
   }
   return;
  }
- const W=360,H=180;
- // Labels only: shift a label down/up when it would overlap another one; the dot stays at the computed point.
- const placed=[];
- for(const b of [...BODIES].sort((p,q)=>(c.hz[p]?.azimuth||0)-(c.hz[q]?.azimuth||0))){const h=c.hz[b];if(!h)continue;
-  const px=h.azimuth,py=90-h.altitude,label=name(b),width=label.length*7.6+10;/* Claude 13.11: 6.5px/char underestimated Cyrillic labels → right-edge clipping (verify_all_routes_reflow) */
-  const gap=BODY_RADIUS[b]+6,right=px+gap+width>W,left=right?px-gap-width:px+gap;
-  const preferredY=Math.max(9,Math.min(H-3,py+3));
-  const fits=y=>y>=9&&y<=H-3&&!placed.some(p=>left<p.right&&left+width>p.left&&Math.abs(p.y-y)<16);
-  const offsets=[0,-16,16,-32,32,-48,48,-64,64,-80,80,-96,96,-112,112];
-  const labelY=preferredY+(offsets.find(offset=>fits(preferredY+offset))??0);
-  const dy=labelY-py;
-  placed.push({left,right:left+width,y:labelY});
+ const layout=scenePacket(c)?.layout||placeBodies(c,sceneLabels());
+ for(const {b,px,py,dy,right,gap} of layout){
+  const h=c.hz[b];
   const {dot,line,text}=flatNodes(chart).bodies.get(b);
   const wrap=dot.hasAttribute('data-az')&&Math.abs(Number(dot.dataset.az)-h.azimuth)>180;
   if(wrap)dot.style.transition='none';
@@ -458,7 +496,8 @@ function mountPosition(item){
  item.lastElementChild.replaceChildren(' ',alt,' · ',dir,' ',az,' — ',slot);
  const fields={alt,dir,az,state};positionFields.set(item,fields);return fields;
 }
-function updateRow(item,c){
+function updateRow(item,c,angles){
+ const pair=angles?.[item.dataset.body];
  const locale=window.NRLocale?.locale||'uk-UA';
  if(numberLocale!==locale){numberFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:2});numberLocale=locale;}
  const h=c.hz[item.dataset.body];
@@ -466,13 +505,14 @@ function updateRow(item,c){
  if(item.className!==visibility)item.className=visibility;
  // Keep the reading order and punctuation intact for assistive technology.
  const f=positionFields.get(item)||mountPosition(item);
- writeText(f.alt,numberFormat.format(h.altitude)+'°');
+ writeText(f.alt,pair?.[0]??numberFormat.format(h.altitude)+'°');
  writeText(f.dir,compass(h.azimuth));
- writeText(f.az,numberFormat.format(h.azimuth)+'°');
+ writeText(f.az,pair?.[1]??numberFormat.format(h.azimuth)+'°');
  writeText(f.state,tr(h.altitude>0?'над горизонтом':'під горизонтом'));
 }
 function updateList(list,c,lazy=false){
- for(const item of list.children)if(canPaint(item,lazy))updateRow(item,c);
+ const angles=scenePacket(c)?.angles;
+ for(const item of list.children)if(canPaint(item,lazy))updateRow(item,c,angles);
 }
 const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:inherit}.nr-sl-aurora p{margin:.35rem 0}.nr-sl-chart-note{font-size:.8rem;opacity:.8}.nr-sl h2{margin:0 0 8px}
 
