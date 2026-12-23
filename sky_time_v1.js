@@ -222,6 +222,8 @@ function sceneDocument(panel,route){
  frame.style.cssText='display:block;width:100%;min-width:0;height:1px;border:0;grid-column:1/-1';
  frame.title=panel.getAttribute('aria-label')||t('title');
  panel.before(frame);
+ // Moving an iframe in a reordered overview can replace its blank document.
+ // Reattach the same panel and handlers, preserving its active clock.
  const doc=frame.contentDocument;
  if(!doc?.body){frame.remove();return;}
  const root=doc.createElement('main');
@@ -260,9 +262,18 @@ function sceneDocument(panel,route){
  });
  size.observe(root);
  window.addEventListener('nr:locale',sync);
- doc.defaultView.addEventListener('pagehide',e=>{
-  if(!e.persisted){watch.disconnect();size.disconnect();window.removeEventListener('nr:locale',sync);}
- });
+ let retired=false;
+ function restore(){
+  if(retired||frame.contentDocument===doc)return;
+  retired=true;
+  watch.disconnect();size.disconnect();window.removeEventListener('nr:locale',sync);
+  frame.removeEventListener('load',restore);
+  if(!frame.isConnected)return;
+  frame.replaceWith(panel);
+  sceneDocument(panel,route);
+ }
+ frame.addEventListener('load',restore);
+ doc.defaultView.addEventListener('pagehide',e=>{if(!e.persisted)queueMicrotask(restore);});
  window.dispatchEvent(new CustomEvent('sr:scene-document',{detail:doc}));
 }
 function notify(playbackStop=false,resuming=false,day=null){
@@ -778,7 +789,7 @@ function renderFirstSky(s,orbit,x,y){
   return;
  }
  previewCache=null;
- const hero=(today.ownerDocument.defaultView.frameElement||today).closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
+ const hero=(today.ownerDocument===document?today:today.ownerDocument.defaultView?.frameElement||today).closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
  if(!hero||!narrowScreen){if(firstSky)firstSky.hidden=true;return;}
  if(!firstSky?.isConnected){
   firstSky=document.createElement('section');
