@@ -420,12 +420,12 @@ function extendRun(sample=last){
  if(!ms||begin+ms<=performance.now())return;
  const timing={duration:ms,fill:'both',easing:'linear'};
  const sun=symbol.animate(points.map(([t,h])=>({offset:t/ms,transform:solarShift(h)})),timing);
- sun.startTime=begin;
+ sun.startTime=clock.animationStart(sun,begin);
  solarRun={sun,until,target:symbol,overlay:frameNodes.overlay};
  const tones=points.map(([t,h])=>({offset:t/ms,opacity:clock.light(h).toFixed(3)}));
  if(tones.some(v=>v.opacity!==tones[0].opacity)){
   solarRun.light=frameNodes.overlay.animate(tones,timing);
-  solarRun.light.startTime=begin;
+  solarRun.light.startTime=clock.animationStart(solarRun.light,begin);
  }
 }
 window.addEventListener('sr:sky-buffer',()=>{if(host?.dataset.clockMode==='playing')extendRun();});

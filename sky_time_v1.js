@@ -181,10 +181,16 @@ function playbackTime(at){
  if(!playing||!playback||!Number.isFinite(at))return null;
  return playback.started+(at-playback.from)*PLAY_MS/playback.length;
 }
+function animationStart(motion,start){
+ const target=motion.timeline;
+ if(!target||target===document.timeline)return start;
+ const a=document.timeline.currentTime,b=target.currentTime;
+ return Number.isFinite(a)&&Number.isFinite(b)?start+(b-a):start;
+}
 function startMotion(motion,s){
  const start=playbackTime(s.start);
  if(start!==null&&Number.isFinite(document.timeline.currentTime)){
-  motion.startTime=start;
+  motion.startTime=animationStart(motion,start);
  }else{
   motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
   motion.play();
@@ -277,6 +283,7 @@ function sceneDocument(panel,route,slot){
  let retired=false;
  function restore(){
   if(retired||frame.contentDocument===doc)return;
+  if(!frame.isConnected&&slot.isConnected)return;
   retired=true;window.removeEventListener('resize',viewport);
   watch.disconnect();size.disconnect();window.removeEventListener('nr:locale',sync);
   frame.removeEventListener('load',restore);
@@ -285,7 +292,7 @@ function sceneDocument(panel,route,slot){
   sceneDocument(panel,route,slot);
  }
  frame.addEventListener('load',restore);
- doc.defaultView.addEventListener('pagehide',e=>{if(!e.persisted)queueMicrotask(restore);});
+ doc.defaultView.addEventListener('pagehide',e=>{if(!e.persisted)setTimeout(restore,0);});
  window.dispatchEvent(new CustomEvent('sr:scene-document',{detail:doc}));
 }
 function notify(playbackStop=false,resuming=false,day=null){
@@ -1160,7 +1167,7 @@ function canvasSize(canvas){
  }
  return size;
 }
-window.SRSkyTime=Object.freeze({sceneDocument,playbackTime,playbackMs:PLAY_MS,stepMs:STEP_MS,clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({animationStart,sceneDocument,playbackTime,playbackMs:PLAY_MS,stepMs:STEP_MS,clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);

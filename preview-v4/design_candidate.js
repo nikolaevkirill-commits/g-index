@@ -25,7 +25,12 @@ const nav=document.getElementById('mobileNav');if(nav){
   transferring=button;transferSource=source;
   try{button.focus({preventScroll:true});}finally{transferring=null;transferSource=null;}
  };
+ function ownsFocus(el){
+  const doc=el.ownerDocument;
+  return doc.activeElement===el&&(doc===document||document.activeElement===doc.defaultView?.frameElement);
+ }
  function watchClock(button,source){
+  const frame=button.ownerDocument===document?null:button.ownerDocument.defaultView?.frameElement;
   const header=document.querySelector('body>header');
   let observer,timer,cancelled=false;
   function cancel(){
@@ -36,35 +41,42 @@ const nav=document.getElementById('mobileNav');if(nav){
   function sample(){
    observer=new IntersectionObserver(entries=>{
     observer.disconnect();
-    if(cancelled||document.activeElement!==button||!button.isConnected)return cancel();
+    if(cancelled||!ownsFocus(button)||!button.isConnected)return cancel();
     // An automatic Play → Now handoff from an entirely offscreen Play keeps the view.
-    const from=source&&entries.find(entry=>entry.target===source),b=from?.boundingClientRect,v=from?.rootBounds;
+    const offset=frame?entries.find(e=>e.target===frame)?.boundingClientRect.top:0;
+    if(offset==null)return cancel();
+    const relative=r=>r&&({top:r.top+offset,bottom:r.bottom+offset,height:r.height,width:r.width});
+    const from=source&&entries.find(entry=>entry.target===source),b=relative(from?.boundingClientRect),v=from?.rootBounds;
     if(b&&v&&b.width>0&&b.height>0&&(b.bottom<=v.top||b.top>=v.bottom))return cancel();
     const rect=node=>entries.find(entry=>entry.target===node)?.boundingClientRect;
-    const r=rect(button),n=rect(nav);
+    const r=relative(rect(button)),n=rect(nav);
     if(r?.height&&n)reveal(r,n,entries[0].rootBounds?.bottom??window.innerHeight,header,rect(header));
     if(!timer)timer=setTimeout(sample,200);
     else cancel();
    });
-   observer.observe(button);observer.observe(nav);if(source?.isConnected)observer.observe(source);
+   if(frame)observer.observe(frame);observer.observe(button);observer.observe(nav);if(source?.isConnected)observer.observe(source);
    if(header)observer.observe(header);
   }
   window.addEventListener('scroll',cancel,{passive:true});
   button.addEventListener('blur',cancel);
   sample();
  }
- document.addEventListener('focusin',e=>{
+ document.addEventListener('focusin',onFocus);
+ window.addEventListener('sr:scene-document',e=>e.detail.addEventListener('focusin',onFocus));
+ function onFocus(e){
   const target=e.target;
   if(nav.contains(target))return;
   if(target===transferring&&window.IntersectionObserver)return watchClock(target,transferSource);
   const y0=window.scrollY;
   const ensure=()=>{
-   if(document.activeElement!==target||!target.isConnected||Math.abs(window.scrollY-y0)>2)return;
+   if(!ownsFocus(target)||!target.isConnected||Math.abs(window.scrollY-y0)>2)return;
    const h=document.querySelector('body>header');
-   reveal(target.getBoundingClientRect(),nav.getBoundingClientRect(),window.innerHeight,h,h?.getBoundingClientRect());
+   const offset=target.ownerDocument===document?0:target.ownerDocument.defaultView.frameElement.getBoundingClientRect().top;
+   const r=target.getBoundingClientRect();
+   reveal({top:r.top+offset,bottom:r.bottom+offset},nav.getBoundingClientRect(),window.innerHeight,h,h?.getBoundingClientRect());
   };
   requestAnimationFrame(ensure);setTimeout(ensure,200);
- });
+ }
 }
 let queued=false;const observer=new MutationObserver(records=>{if(!records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.nr-o-weather-top,.nr-o-panch-preview,#nrRoute-more,[data-motion-settings]')||n.querySelector('.nr-o-weather-top,.nr-o-panch-preview,#nrRoute-more,[data-motion-settings]')||r.target.matches?.('.nr-o-weather-top,.nr-o-panch-preview,#nrRoute-more')&&!n.matches('.nr-design-decoration,.nr-design-settings')))))return;if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mount()})}});observer.observe(document.body,{childList:true,subtree:true});mount();reduce.addEventListener('change',sync);window.addEventListener('nr:locale',sync);document.addEventListener('visibilitychange',()=>document.documentElement.classList.toggle('nr-design-background',document.hidden));window.addEventListener('pagehide',()=>observer.disconnect());window.addEventListener('pageshow',()=>{observer.observe(document.body,{childList:true,subtree:true});mount();document.documentElement.classList.toggle('nr-design-background',document.hidden)});
 })();
