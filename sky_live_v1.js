@@ -568,7 +568,7 @@ function watchFoot(foot){
 let positionsObserver,rowsObserver;
 const inView=new WeakMap(),deferred=new WeakSet();
 function canPaint(node,moving){
- if(moving&&inView.get(node)===false&&!node.contains(document.activeElement)){
+ if(moving&&inView.get(node)===false&&!node.contains(node.ownerDocument.activeElement)){
   deferred.add(node);return false;
  }
  deferred.delete(node);return true;
@@ -654,7 +654,7 @@ function mount(){
  placeLabel.dataset.skyPlaceLabel='';
  title.append(heading,placeLabel);header.append(title,placeButton);host.append(header);
  const guide=document.createElement('div');guide.className='nr-sl-summary';host.append(guide);
- updateControls=SRSkyTime.controls(host);motion();warmSky();
+ updateControls=SRSkyTime.controls(host);SRSkyTime.sceneDocument?.(host,'panch');motion();warmSky();
  return true;
 }
 let ovationModule, ovationLoad;
@@ -897,7 +897,9 @@ window.addEventListener('sr:kp-settled',()=>{
   if(block.dataset.html!==forecast){block.innerHTML=forecast;block.dataset.html=forecast;}
  }
 });
-document.addEventListener('nr:moon-gl',e=>{if(e.target!==moonCanvas)return;if(e.detail?.state==='lost'){moonCanvas.hidden=true;const svg=host?.querySelector('.nr-sl-moon');if(svg)svg.style.display='';}else render();});
+window.addEventListener('sr:scene-document',e=>e.detail.addEventListener('nr:moon-gl',moonChange));
+document.addEventListener('nr:moon-gl',moonChange);
+function moonChange(e){if(e.target!==moonCanvas)return;if(e.detail?.state==='lost'){moonCanvas.hidden=true;const svg=host?.querySelector('.nr-sl-moon');if(svg)svg.style.display='';}else render();}
 document.addEventListener('visibilitychange',sync);window.addEventListener('hashchange',sync);
 window.addEventListener('online',render);window.addEventListener('offline',render);
 reduced.addEventListener('change',motion);dataReduced.addEventListener('change',()=>{motion();render();});navigator.connection?.addEventListener('change',()=>{motion();render();});

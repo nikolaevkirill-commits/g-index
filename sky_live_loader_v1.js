@@ -232,7 +232,9 @@ const labels={
  }
  const source=document.currentScript?.src;
 let dispose;
-document.addEventListener('toggle',e=>{
+document.addEventListener('toggle',onSceneToggle,true);
+window.addEventListener('sr:scene-document',e=>e.detail.addEventListener('toggle',onSceneToggle,true));
+function onSceneToggle(e){
  const panel=e.target;
  if(!panel.matches?.('details.nr-sl-positions')||!panel.open)return;
  const chart=panel.querySelector('.nr-sl-chart'),svg=chart?.querySelector('.nr-sl-sky');
@@ -708,7 +710,7 @@ document.addEventListener('toggle',e=>{
  mode.addEventListener('mousedown',e=>{
   if(e.button!==0||e.defaultPrevented)return;
   mode.focus({preventScroll:true});
-  if(document.activeElement===mode)e.preventDefault();
+  if(mode.ownerDocument.activeElement===mode)e.preventDefault();
  });
  mode.onclick=()=>{
   active=!active;
@@ -730,5 +732,5 @@ document.addEventListener('toggle',e=>{
   observer.observe(svg,{attributes:true,attributeFilter:['data-at']});request();
  };
  dispose=()=>{off();bar.remove();};
-},true);
+}
 })();

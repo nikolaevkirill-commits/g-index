@@ -213,6 +213,58 @@ function schedulePrime(s){
  },120);
 }
 function primeKey(s){return [s.at,s.start,s.end,s.zone,s.loc.lat,s.loc.lon,s.loc.elevation].join('|');}
+// Opt-in comparison: a separate layout tree, still driven by one civil clock.
+function sceneDocument(panel,route){
+ if(new URLSearchParams(location.search).get('sceneDocument')!=='1'||!window.ResizeObserver)return;
+ const parent=document.getElementById('nrRoute-'+route);
+ const frame=document.createElement('iframe');
+ frame.dataset.sceneDocument=route;
+ frame.style.cssText='display:block;width:100%;min-width:0;height:1px;border:0;grid-column:1/-1';
+ frame.title=panel.getAttribute('aria-label')||t('title');
+ panel.before(frame);
+ const doc=frame.contentDocument;
+ if(!doc?.body){frame.remove();return;}
+ const root=doc.createElement('main');
+ root.id=parent.id;
+ doc.body.append(root);
+ const styles=new WeakMap();
+ function sync(){
+  doc.documentElement.className=document.documentElement.className;
+  doc.documentElement.lang=document.documentElement.lang;
+  doc.documentElement.style.cssText=document.documentElement.style.cssText;
+  doc.body.className=document.body.className;
+  root.className=parent.className;
+  for(const el of document.head.querySelectorAll('style,link[rel=stylesheet]')){
+   if(styles.has(el))continue;
+   const copy=el.cloneNode(true);
+   if(el.href)copy.href=el.href;
+   styles.set(el,copy);doc.head.insertBefore(copy,reset);
+  }
+  const heading=panel.querySelector('h2')?.textContent;
+  if(heading)frame.title=doc.title=heading;
+ }
+ const reset=doc.createElement('style');
+ reset.textContent='html,body,main.nr-route{height:auto!important;min-height:0!important;padding:0!important;margin:0!important;width:100%!important;max-width:none!important;background:transparent!important}html,body{overflow:hidden!important}main.nr-route.active{display:flow-root!important}main.nr-route>section{margin:0!important;width:100%!important;box-sizing:border-box}';
+ doc.head.append(reset);sync();
+ root.append(panel);
+ const watch=new MutationObserver(sync);
+ watch.observe(parent,{attributes:true,attributeFilter:['class']});
+ watch.observe(document.documentElement,{attributes:true,attributeFilter:['class','lang','style']});
+ watch.observe(document.body,{attributes:true,attributeFilter:['class']});
+ watch.observe(document.head,{childList:true});
+ const size=new ResizeObserver(entries=>{
+  const height=Math.ceil(entries[0].contentRect.height);
+  if(height&&frame.style.height!==height+'px')frame.style.height=height+'px';
+  const heading=panel.querySelector('h2')?.textContent;
+  if(heading&&frame.title!==heading)frame.title=doc.title=heading;
+ });
+ size.observe(root);
+ window.addEventListener('nr:locale',sync);
+ doc.defaultView.addEventListener('pagehide',e=>{
+  if(!e.persisted){watch.disconnect();size.disconnect();window.removeEventListener('nr:locale',sync);}
+ });
+ window.dispatchEvent(new CustomEvent('sr:scene-document',{detail:doc}));
+}
 function notify(playbackStop=false,resuming=false,day=null){
  // Location changes call live() and cancel the current playback session.
  const state=day?{...day,at:selected,mode:playing?'playing':'selected',allowed:allowed()}:snapshot();
@@ -387,7 +439,8 @@ function beginPlayback(s,started){
     // Chromium synchronously checks focusability when disabling a focused
     // button. Do this on the clean layout before cancelling animations and
     // writing the last frame. Unfocused controls still use normal update().
-    const focused=document.activeElement;
+    const outer=document.activeElement;
+    const focused=outer?.hasAttribute('data-scene-document')?outer.contentDocument.activeElement:outer;
     if(focused?.matches('.nr-route.active .sr-time-controls button[data-time-play]')){
      // Preserve the keyboard position instead of letting Chromium drop it to body.
      const nowButton=focused.closest('.sr-time-controls').querySelector('[data-time-now]');
@@ -397,7 +450,7 @@ function beginPlayback(s,started){
      }
      if(!playing||selected!==end)return;
      // update() disables Play with the other terminal writes once focus has moved.
-     if(document.activeElement===focused){
+     if(focused.ownerDocument.activeElement===focused){
       focused.disabled=true;
       if(!playing||selected!==end)return; // a blur handler changed the clock
      }
@@ -537,7 +590,7 @@ function controls(host){
  }
  return update;
  function update(s){
-  if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&document.activeElement!==range)return;
+  if(!visible&&s.mode==='playing'&&el.dataset.mode==='playing'&&range.ownerDocument.activeElement!==range)return;
   startTrack(s);
   // A paused seek already rendered this exact civil instant, including DST offset.
   if(s.resuming&&resume&&resume.at===s.at&&resume.zone===s.zone&&resume.lang===language()&&s.allowed&&s.mode==='playing'&&!play.disabled){
@@ -725,7 +778,7 @@ function renderFirstSky(s,orbit,x,y){
   return;
  }
  previewCache=null;
- const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
+ const hero=(today.ownerDocument.defaultView.frameElement||today).closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
  if(!hero||!narrowScreen){if(firstSky)firstSky.hidden=true;return;}
  if(!firstSky?.isConnected){
   firstSky=document.createElement('section');
@@ -1019,6 +1072,7 @@ function mount(){
  const hero=overview.querySelector(':scope > .nr-o-hero');
  const caution=overview.querySelector(':scope > .sr-expert-caution');
  if(caution||hero)(caution||hero).after(today);else overview.prepend(today);
+ sceneDocument(today,'today');
  renderToday(snapshot());
 }
 function sync(){
@@ -1083,7 +1137,7 @@ function canvasSize(canvas){
  }
  return size;
 }
-window.SRSkyTime=Object.freeze({playbackTime,playbackMs:PLAY_MS,stepMs:STEP_MS,clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+window.SRSkyTime=Object.freeze({sceneDocument,playbackTime,playbackMs:PLAY_MS,stepMs:STEP_MS,clockText,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
