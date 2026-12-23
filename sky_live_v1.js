@@ -452,11 +452,15 @@ let numberLocale,numberFormat;
 const positionFields=new WeakMap();
 function mountPosition(item){
  const field=klass=>{const node=document.createElement('span');node.className=klass;return node;};
- const alt=field('nr-sl-angle'),dir=field('nr-sl-dir'),az=field('nr-sl-angle'),slot=field('nr-sl-visibility'),state=field('nr-sl-status');
+ const line=field('nr-sl-coords'),values=field('nr-sl-values'),slot=field('nr-sl-visibility'),state=field('nr-sl-status');
  slot.dataset.up=tr('над горизонтом');slot.dataset.down=tr('під горизонтом');
  slot.append(state);
- item.lastElementChild.replaceChildren(' ',alt,' · ',dir,' ',az,' — ',slot);
- const fields={alt,dir,az,state};positionFields.set(item,fields);return fields;
+ // One changing text run for both coordinates. The sizing hint is excluded
+ // from the reading order and can wrap with large user fonts.
+ line.dataset.reserve=numberFormat.format(-88.88)+'° · '+COMPASS[lang()].reduce((a,b)=>b.length>a.length?b:a)+' '+numberFormat.format(288.88)+'°';
+ line.append(values);
+ item.lastElementChild.replaceChildren(' ',line,' — ',slot);
+ const fields={values,state};positionFields.set(item,fields);return fields;
 }
 function updateRow(item,c){
  const locale=window.NRLocale?.locale||'uk-UA';
@@ -466,9 +470,7 @@ function updateRow(item,c){
  if(item.className!==visibility)item.className=visibility;
  // Keep the reading order and punctuation intact for assistive technology.
  const f=positionFields.get(item)||mountPosition(item);
- writeText(f.alt,numberFormat.format(h.altitude)+'°');
- writeText(f.dir,compass(h.azimuth));
- writeText(f.az,numberFormat.format(h.azimuth)+'°');
+ writeText(f.values,numberFormat.format(h.altitude)+'° · '+compass(h.azimuth)+' '+numberFormat.format(h.azimuth)+'°');
  writeText(f.state,tr(h.altitude>0?'над горизонтом':'під горизонтом'));
 }
 function updateList(list,c,lazy=false){
@@ -515,8 +517,9 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-visibility::before,.nr-sl-visibility::after,.nr-sl-visibility>.nr-sl-status{grid-area:1/1}
 .nr-sl-visibility::before,.nr-sl-visibility::after{visibility:hidden;pointer-events:none}
 .nr-sl-visibility::before{content:attr(data-up)}.nr-sl-visibility::after{content:attr(data-down)}
-.nr-sl-list .nr-sl-angle,.nr-sl-list .nr-sl-dir{display:inline-block;min-inline-size:6.8ch;max-inline-size:100%;text-align:end;contain:layout style;vertical-align:bottom}
-.nr-sl-list .nr-sl-dir{min-inline-size:3.7ch;text-align:center}
+.nr-sl-list .nr-sl-coords{display:inline-grid;max-inline-size:100%;grid-template-columns:minmax(0,1fr);vertical-align:top;contain:layout style}
+.nr-sl-coords::before,.nr-sl-coords>.nr-sl-values{grid-area:1/1}
+.nr-sl-coords::before{content:attr(data-reserve);visibility:hidden;pointer-events:none}
 .nr-sl-list li{overflow-wrap:anywhere;contain:layout style;font-variant-numeric:tabular-nums}.nr-sl-list{list-style:none;margin:12px 0 0;padding:0;font-size:.92rem;line-height:1.55}
 @media(min-width:670px){.nr-sl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}}.nr-sl-list .is-down{opacity:.6}
 .nr-sl-sky{width:100%;max-width:640px;height:auto;margin:10px auto 0;display:block}.nr-sl-air{fill:rgba(60,90,150,.18)}.nr-sl-ground{fill:rgba(0,0,0,.35)}.nr-sl-horizon{stroke:rgba(255,255,255,.4)}
