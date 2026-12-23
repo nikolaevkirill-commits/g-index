@@ -204,7 +204,44 @@ const labels={
    self.postMessage({generation,frame:{from:from.at,to:to.at,t,yaw,pitch,az:sun?.az,alt:sun?.alt,
     painted:performance.timeOrigin+performance.now()-origin,seq:++seq}});
   }
+  // One port per trajectory. Projection uses the validated initial view.
+  // Neither the arrival order of the two ports nor a late replay can rewind it.
+  let direct=null;
+  function receive(port,plan,frames){
+   if(port!==direct||!queue.length)return;
+   const {from,length,period,started,step,end}=plan;
+   const limit=Math.ceil(step*length/period);
+   let tail=queue.at(-1),ms=Date.parse(tail.at),added=false;
+   for(const f of frames){
+    const at=+f.time;
+    if(at<=ms)continue;
+    if(!Number.isFinite(at)||at>=end||at-ms>limit||!Number.isFinite(f.fraction))break;
+    const points=[];
+    for(const p of tail.points){
+     const pos=f.hz?.[p.body];
+     if(!Number.isFinite(pos?.azimuth)||!Number.isFinite(pos.altitude))break;
+     points.push({body:p.body,label:p.label,az:pos.azimuth,alt:pos.altitude});
+    }
+    if(points.length!==tail.points.length)break;
+    const target=points.find(p=>p.body===tail.selected);
+    tail={...tail,points,at:f.time.toISOString(),stamp:started+(at-from)*period/length,
+     yaw:target?.az??tail.yaw,pitch:target?.alt??tail.pitch,fraction:f.fraction};
+    prepareAngles(tail);queue.push(tail);ms=at;added=true;
+   }
+   if(!added)return;
+   const now=performance.timeOrigin+performance.now()-origin;
+   while(queue.length>2&&queue[1].stamp<=now)queue.shift();
+   self.postMessage({generation,directUntil:tail.stamp,ms});
+   if(!raf)raf=self.requestAnimationFrame(sample);
+  }
   self.onmessage=({data})=>{
+   if(data.domePort){
+    const port=data.domePort;
+    if(generation!==data.generation||!queue.length){port.close();return;}
+    direct?.close();direct=port;
+    port.onmessage=e=>receive(port,data.plan,e.data);
+    return;
+   }
    if(data.layer){
     layer=data.layer.getContext('2d');
     if(!layer||!self.requestAnimationFrame)throw Error('No worker canvas animation');
@@ -215,8 +252,11 @@ const labels={
     // FIFO updates extend the previous trajectory. Retain the shared
     // endpoint when the next packet contains no current sample.
     if(data.extend&&generation===data.generation){
-     queue=queue.filter(frame=>frame.stamp>=data.start).concat(data.queue);
-    }else queue=data.queue;
+     const until=queue.at(-1)?.stamp??-Infinity;
+     queue=queue.filter(frame=>frame.stamp>=data.start).concat(data.queue.filter(f=>f.stamp>until));
+    }else{
+     direct?.close();direct=null;queue=data.queue;
+    }
     generation=data.generation;origin=data.origin;
     if(!queue.length){
      if(raf)self.cancelAnimationFrame(raf);
@@ -278,7 +318,7 @@ document.addEventListener('toggle',e=>{
  stage.style.cssText='position:relative;isolation:isolate;contain:layout style';
  stage.append(canvas);
  let tailMs=null,tailLocation=null,tailDpr=0,animation=null,overlay=null,generation=0,running=false,unavailable=false,queuedUntil=-Infinity;
- let held=null;
+ let held=null,directReady=false;
  // The worker layer sits under the base canvas. An exact base raster covers it
  // in the same commit, so releasing a frozen layer needs no DOM or layer change.
  function releaseHeld(){
@@ -326,6 +366,12 @@ document.addEventListener('toggle',e=>{
    w.onmessageerror=()=>{if(animation===w){unavailable=true;closeMotion();}};
    w.onmessage=({data})=>{
     if(w!==animation||generation!==data.generation||!running)return;
+    if(data.directUntil!==undefined){
+     if(data.directUntil>queuedUntil&&window.SRSkyTime?.playbackTime?.(data.ms)===data.directUntil){
+      directReady=true;queuedUntil=data.directUntil;tailMs=data.ms;
+     }
+     return;
+    }
     if(data.empty){
      // Keep the final layer until exact handoff.
      if(data.until===queuedUntil&&tailMs===endMs&&
@@ -356,6 +402,10 @@ document.addEventListener('toggle',e=>{
   const extend=running&&tailMs>=current&&tailDpr===d&&
     clock.playbackTime(tailMs)===queuedUntil&&state.loc.lat===tailLocation.lat&&
     state.loc.lon===tailLocation.lon&&state.loc.elevation===tailLocation.elevation;
+  // Keep the normal refill path on a miss, absent port or terminal handoff.
+  if(!extend)directReady=false;
+  if(extend&&directReady&&queuedUntil-performance.now()>2*clock.stepMs&&
+     clock.playbackTime(endMs)-queuedUntil>clock.stepMs+1)return;
   let item=extend?live.nextFrame(state.loc,tailMs):state;
   if(!item)return;
   const frames=[];
@@ -374,7 +424,10 @@ document.addEventListener('toggle',e=>{
    running=true;generation++;canvas.srDomeFrames=[];
   }
   queuedUntil=frames.at(-1).stamp;
-  try{animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});}
+  try{
+   animation.postMessage({generation,extend,start,queue:frames,origin:performance.timeOrigin});
+   if(!extend)live.connectDome?.(state.loc,animation,generation);
+  }
   catch{unavailable=true;closeMotion();}
  }
  let endMs=null,terminal=null,early=null,settleTimer=0;

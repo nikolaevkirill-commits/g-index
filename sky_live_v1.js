@@ -19,8 +19,26 @@ if(typeof window==='undefined'){
  importScripts('./astronomy-engine-2.1.19.min.js');
  // Without the helper, ordinary batches still work and the page refills directly.
  try{importScripts('./playback.js');}catch{}
- self.onmessage=({data:{id,loc,times,urgent,plan,cancel}})=>{
-  if(plan||cancel)self.playbackQueue?.(plan,chunk=>self.postMessage({id,frames:chunk.map(at=>compute(new Date(at),loc))}));
+ // Keep a bounded replay window for a dome attached after playback starts.
+ let streamId,port,recent=[];
+ function sendDome(frames){
+  if(!port||!frames.length)return;
+  try{port.postMessage(frames);}catch{port.close();port=null;}
+ }
+ self.onmessage=({data:{id,loc,times,urgent,plan,cancel,domePort}})=>{
+  if(domePort){
+   if(id!==streamId){domePort.close();return;}
+   port?.close();port=domePort;sendDome(recent);return;
+  }
+  if(plan||cancel){
+   port?.close();port=null;recent=[];streamId=plan?id:null;
+  }
+  if(plan||cancel)self.playbackQueue?.(plan,chunk=>{
+   const frames=chunk.map(at=>compute(new Date(at),loc));
+   recent=recent.concat(frames).slice(-18);
+   sendDome(frames);
+   self.postMessage({id,frames});
+  });
   if(!times)return;
   // A later sample must not hold up the first one on a slow CPU.
   if(urgent&&times.length)self.postMessage({id,frames:[compute(new Date(times.shift()),loc)]});
@@ -62,11 +80,23 @@ function warmSky(){
  }catch{failed=true;}
 }
 let stepLimit=Infinity;
+let activePlan;
+function connectDome(loc,worker,generation){
+ if(!activePlan||activePlan.id!==id||!ephemeris||bufferPlace!==observerKey(loc)||!window.MessageChannel)return false;
+ const {port1,port2}=new MessageChannel();
+ try{
+  ephemeris.postMessage({id,domePort:port1},[port1]);
+  worker.postMessage({generation,domePort:port2,plan:activePlan.plan},[port2]);
+  return true;
+ }catch{port1.close();port2.close();return false;}
+}
 function stream(loc,plan){
  if(!ephemeris||bufferPlace!==observerKey(loc))return null;
  const worker=ephemeris,token=id;
  worker.postMessage({id:token,loc,plan});
+ activePlan={id:token,plan};
  return ()=>{
+  if(activePlan?.id===token)activePlan=null;
   // Invalidate replies in flight once. Always stop this worker's producer.
   if(worker===ephemeris&&token===id)id++;
   try{worker.postMessage({cancel:true});}catch{}
@@ -876,7 +906,7 @@ window.NRSkyLive={restoreFlat(chart){
   lightFlat(chart,SRSkyTime.light(last.hz.Sun?.altitude??-18).toFixed(3));
   updateSky(chart,last);
  }
-},prepare,stream,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
+},prepare,stream,connectDome,nextFrame,buffering:(loc,at)=>!!ephemeris&&bufferPlace===observerKey(loc)&&!frames.has(at),prepared:(loc,at)=>bufferPlace===observerKey(loc)&&frames.has(at),clearFrames,render,refreshMoon,compute,geomagLat,auroraFor,brightLimb,selectKp,POLE,NOAA_G,snapshot:()=>last,active};
 // Internal navigation uses pushState, which does not emit hashchange.
  // Wait until the shell has activated the route before sizing the scene.
 let skyOpenPending=false;
