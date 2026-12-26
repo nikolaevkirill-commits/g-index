@@ -116,7 +116,7 @@ async function check(browser, origin, entry, scenario) {
   } finally { await context.close(); }
 }
 
-async function checkStorm(browser, origin) {
+async function checkStorm(browser, origin, entry) {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' });
   try {
     const page = await context.newPage();
@@ -129,7 +129,7 @@ async function checkStorm(browser, origin) {
       } });
       return route.abort();
     });
-    await page.goto(origin + '/index.html#today', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/' + entry + '#today', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__lastRefreshCycle, null, { timeout: 45000 });
     const brief = page.locator('[data-overview=today] [data-weather-brief]');
     await brief.waitFor({ state: 'attached' });
@@ -183,7 +183,13 @@ async function checkStorm(browser, origin) {
   const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch();
   try {
-    if (process.argv.includes('--storm')) return await checkStorm(browser, origin);
+    if (process.argv.includes('--storm')) {
+      for (const entry of ['classic.html','design-b17.html','index.html']) {
+        console.log('Storm test', entry);
+        await checkStorm(browser, origin, entry);
+      }
+      return;
+    }
     for (const entry of ['index.html', 'classic.html']) {
       for (const scenario of (live ? ['live'] : ['gfz', 'retry', 'invalid'])) {
         await check(browser, origin, entry, scenario);

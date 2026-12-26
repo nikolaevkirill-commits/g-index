@@ -23,7 +23,7 @@ function weatherPanel(root){
  let box=root.querySelector('.nr-o-spaceweather');if(!box){box=document.createElement('section');box.className='nr-o-spaceweather nr-o-practical';box.setAttribute('aria-live','polite');root.querySelector('.nr-o-layers').before(box);}
  box.style.display='block';
  const tr=s=>window.NRLocale?.text(s)||s;
- const status=weatherError?{state:'unavailable'}:weatherStatus(weatherData);
+ const status=!navigator.onLine||weatherError?{state:'unavailable'}:weatherStatus(weatherData);
  const label=tr('Попередження NOAA · найближчі три доби');
  renderWeatherBrief(root,status,box);
  box.style.borderInlineStart=status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0))?'4px solid #d99e36':'';
@@ -33,7 +33,7 @@ function weatherPanel(root){
   box.innerHTML='<h2>'+esc(label)+'</h2><p><strong>'+esc(tr('Спостерігається: '))+esc(current)+'</strong></p><p>'+esc(tr('G — геомагнітна буря; S — радіаційна буря; R — радіозатемнення. 0 — нижче порога шкали.'))+'</p>'+status.forecasts.map(f=>'<p><strong>'+esc(f.date+' · '+tr('доба UTC')+' · '+tr('Очікується: ')+'G'+f.g)+'</strong><br>'+esc(tr('Імовірність: ')+'S1+: '+(f.s===null?'—':f.s+'%')+' · R1–R2: '+(f.rMinor===null?'—':f.rMinor+'%')+' · R3+: '+(f.rMajor===null?'—':f.rMajor+'%'))+'</p>').join('')+(status.forecasts.length?'':'<p>'+esc(tr('Прогноз попереджень недоступний.'))+'</p>')+'<small>'+esc(tr('Оновлено NOAA: ')+time(new Date(status.stamp).toISOString())+' · '+(window.NRLocale?.text('за київським часом')||'за київським часом'))+'</small>';
  }
  box.innerHTML+='<p>'+esc(tr('Очікувана буря не означає, що вона вже почалася. Ці показники не змінюють бал дня.'))+'</p><a href="https://www.swpc.noaa.gov/products/alerts-watches-and-warnings" target="_blank" rel="noopener noreferrer">'+esc(tr('Офіційні повідомлення NOAA'))+'</a>';
- if(!weatherRequest&&Date.now()-weatherAttempt>5*60000){
+ if(navigator.onLine&&!weatherRequest&&Date.now()-weatherAttempt>5*60000){
   weatherAttempt=Date.now();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   weatherRequest=fetch(WEATHER_URL,{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('NOAA '+r.status);return r.json()}).then(data=>{weatherData=data;weatherError=false;}).catch(()=>{weatherError=true;}).finally(()=>{clearTimeout(timer);weatherRequest=null;document.querySelectorAll('[data-overview]').forEach(weatherPanel);});
  }
@@ -68,6 +68,22 @@ async function renderPanchPreview(root,ds){
  }catch(e){if(box.dataset.date===ds)box.textContent='Для обраної дати повні складові недоступні. Значення іншого дня не підставляються.';}
 }
 
+// The NOAA scale bulletin owns current.G. Never turn a Kp estimate into an official observation.
+function stormReading(root,status,now=Date.now()){
+ if(root.dataset.overview!=='today'||selected.today!==today()||!navigator.onLine||status.current?.G>0)return null;
+ const live=window.currentKpAuthority?.(now);
+ if(!live?.usable||!['noaa','gfz'].includes(live.provider)||!Number.isFinite(live.kp)||live.kp<5||live.kp>9||
+    !Number.isFinite(live.expiresAt)||now>live.expiresAt)return null;
+ const stamp=live.expiresAt-(live.provisional ? 0.5 : 6)*3600000;
+ if(stamp>now)return null;
+ const i=({uk:0,en:1,es:2,fr:3})[window.NRLocale?.language]??0;
+ const source=(live.provider==='gfz'?['Оцінка GFZ','GFZ nowcast','Estimación de GFZ','Estimation du GFZ']:
+  live.provisional?['Попередня оцінка NOAA','Provisional NOAA estimate','Estimación provisional de NOAA','Estimation provisoire de la NOAA']:
+  ['Спостереження NOAA','NOAA observation','Observación de NOAA','Observation de la NOAA'])[i];
+ const title=['Kp на рівні геомагнітної бурі','Kp at geomagnetic storm level','Kp de nivel de tormenta geomagnética','Kp au niveau d’un orage géomagnétique'][i];
+ const at=new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(stamp);
+ return {title,text:source+' · Kp '+new Intl.NumberFormat(window.NRLocale?.locale||'uk-UA',{maximumFractionDigits:2}).format(live.kp)+' · '+at+' UTC'};
+}
 function renderWeatherBrief(root,status,full){
  if(!['today','forecast'].includes(root.dataset.overview))return;
  const hero=root.querySelector('.nr-o-hero'),tr=s=>window.NRLocale?.text(s)||s;
@@ -80,8 +96,22 @@ function renderWeatherBrief(root,status,full){
   const issued=NRPresentation.dateFormatter(window.NRLocale?.locale||'uk-UA',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(status.stamp));
   body='<span>'+esc(tr('Спостерігається: ')+['G','S','R'].map(k=>k+status.current[k]).join(' · '))+'</span><span>'+esc(strongest?tr('Прогноз G · максимум: ')+'G'+strongest.g+' · '+strongest.date+' UTC':tr('Прогноз попереджень недоступний.'))+'</span><small>'+esc(tr('Оновлено NOAA: ')+issued+' UTC')+'</small>';
  }
- brief.dataset.active=String(status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0)));
- brief.innerHTML='<strong>'+esc(tr('NOAA · попередження та ймовірності'))+' →</strong>'+body;
+ const reading=stormReading(root,status);
+ brief.setAttribute('aria-live','polite');
+ brief.setAttribute('aria-atomic','true');
+ brief.dataset.signal=reading?'kp':status.current?.G>0?'storm':'none';
+ brief.dataset.g=status.current?.G>0?String(status.current.G):'';
+ brief.dataset.gForecast=status.forecasts?.some(f=>f.g>0)?String(Math.max(...status.forecasts.map(f=>f.g))):'';
+ const showStorm=!!reading||status.state==='available'&&status.current?.G>0;
+ if(showStorm)brief.dataset.placement='after-hero';else delete brief.dataset.placement;
+ if(showStorm){
+  if(reading)body='<span>'+esc(reading.text)+'</span>'+(status.state==='available'?body:'');
+  brief.classList.remove('sr-folded');brief.removeAttribute('inert');
+  if(!hero.contains(brief))hero.prepend(brief);
+ }
+ brief.dataset.active=String(!!reading||status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0)));
+ const html='<strong>'+esc(reading?reading.title:tr('NOAA · попередження та ймовірності'))+' →</strong>'+body;
+ if(brief.innerHTML!==html)brief.innerHTML=html;
 }
 // v126: component arithmetic explains the formula, never an expert override.
 function reasonCopy(){return ({
@@ -313,8 +343,8 @@ function renderScopedOpinion(root,ds){
  if(opinion.source_sha256){note.dataset.sourceSha=opinion.source_sha256;note.dataset.sourcePage=opinion.source_page;}
 }
 function render(root){
- weatherPanel(root);
  const route=root.dataset.overview,dates=dayRange();if(selected[route]&&/^\d{4}-\d{2}-\d{2}$/.test(selected[route])&&!dates.includes(selected[route]))dates.push(selected[route]);const ds=dates.includes(selected[route])?selected[route]:today();selected[route]=ds;
+ weatherPanel(root);
  renderPanchPreview(root,ds);
  renderFeedback(root,ds);
  const select=root.querySelector('select');if([...select.options].map(x=>x.value).join()!==dates.join())select.replaceChildren(...dates.map(d=>new Option(dateLabel(d),d)));select.value=ds;
@@ -358,7 +388,7 @@ function render(root){
  const kpFormat=new Intl.NumberFormat(window.NRLocale?.locale||'uk-UA',{maximumFractionDigits:2});
  aurora.querySelector('summary').textContent=good?aw[0]+' · Kp '+kpFormat.format(live.kp)+' · '+kpSource+' '+new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(observed)+' UTC':aw[3];aurora.querySelector('p').textContent=aw[4];
 
- root.querySelector('.nr-o-weather').textContent=live?(live.usable?'Зараз Kp '+live.kp.toFixed(1)+' · '+live.label:'Поточний Kp недоступний — запасне число не показуємо.'):(r.available&&typeof own.kp_daily_max==='number'?'Прогноз добового максимуму Kp '+own.kp_daily_max+' · '+(own.kp_timezone||'часовий пояс не вказано'):'Немає актуального фізичного прогнозу для цієї дати.');
+ root.querySelector('.nr-o-weather').textContent=live?(navigator.onLine&&live.usable&&Number.isFinite(live.kp)&&live.kp>=0&&live.kp<=9&&Number.isFinite(live.expiresAt)&&Date.now()<=live.expiresAt?'Зараз Kp '+live.kp.toFixed(1)+' · '+live.label:'Поточний Kp недоступний — запасне число не показуємо.'):(r.available&&typeof own.kp_daily_max==='number'?'Прогноз добового максимуму Kp '+own.kp_daily_max+' · '+(own.kp_timezone||'часовий пояс не вказано'):'Немає актуального фізичного прогнозу для цієї дати.');
  root.querySelector('.nr-o-factors div').innerHTML=factors.length?`<h4>Календарні складові</h4>${calendar.map(x=>`<p>${esc(factorName(x.factor))} <strong>${esc(fmt(x.value))}</strong></p>`).join('')||'<p>Ненульових внесків немає.</p>'}<h4>Внесок прогнозного Kp</h4><p>Добовий максимум: ${esc(own.kp_daily_max??'—')} · доба ${esc(own.kp_timezone||'не уточнена')}. ${own.kp_input?.fallback?'Резерв: 27-денний прогноз за добу UTC; це не максимум локальної доби.':own.kp_source==='NOAA_3day_slots'?'Повне покриття тригодинними NOAA-слотами.':''}</p><p>Внесок у формулу: ${esc(fmt(kp?.value))}. Сума до перетворення: ${esc(fmt(own.raw))}.</p><p>Фізичний показник і календарні складові поєднані правилом моделі; причинний вплив на події не підтверджено.</p>`:'Розклад складових у цьому знімку недоступний.';
  let save=root.querySelector('[data-save-calculation]');if(!save){save=document.createElement('button');save.type='button';save.dataset.saveCalculation='';root.querySelector('.nr-o-provenance').after(save);}
  save.textContent='Зберегти розрахунок';save.disabled=!rows[ds];
