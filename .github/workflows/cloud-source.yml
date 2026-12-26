@@ -83,7 +83,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-        with: {ref: deploy}
+        with: {ref: '${{ github.sha }}'}
       - uses: actions/download-artifact@v4
         with:
           name: cloud-consumer-data
@@ -103,7 +103,8 @@ jobs:
           if [ -f consumer_cloud/market_proxy.json ]; then git add -- consumer_cloud/market_proxy.json; fi
           git diff --cached --check -- consumer_cloud/forecast.json
           git commit -m "Refresh verified cloud consumer calculation"
-          git pull --rebase origin deploy
+          # Never rebase a validated feed over a newer shell or registry.
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
           git push origin HEAD:deploy
           echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   deploy_pages:

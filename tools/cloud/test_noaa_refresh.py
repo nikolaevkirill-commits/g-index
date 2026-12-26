@@ -1,4 +1,5 @@
 """Recovery at the cloud input boundary, with a real archive and injected transport."""
+from datetime import datetime, timedelta, timezone
 import hashlib
 from http.client import IncompleteRead
 import io
@@ -41,6 +42,62 @@ class NoaaRefreshTest(unittest.TestCase):
     def lines(self, status=None):
         rows = [json.loads(line) for line in self.diagnostics.getvalue().splitlines()]
         return [row for row in rows if status is None or row['status'] == status]
+
+    def use_clock(self, start):
+        clock = self.enterContext(patch.object(refresh, 'datetime', wraps=datetime))
+        clock.now.side_effect = [start + timedelta(seconds=i) for i in range(10)]
+
+    def check_archive(self, expected, retrieved):
+        verify_receipt(self.root, retrieved)
+        archive = self.root / 'outputs/kp_raw_archive'
+        self.assertEqual([p.read_bytes() for p in archive.glob('bodies/*.json')], [expected])
+
+    def test_revalidate_whole_day_not_just_missing_slot(self):
+        start = datetime(2026, 12, 24, 6, tzinfo=timezone.utc)
+        self.use_clock(start)
+        rows = [{'time_tag': f'2026-12-24T{h:02}:00:00', 'kp': 2} for h in range(0, 24, 3)]
+        first = json.dumps(rows[:1] + rows[2:]).encode()
+        rows[0]['kp'] = 4
+        complete = json.dumps(rows + [{'time_tag':'2026-12-25T00:00:00', 'kp': 1}]).encode()
+        with patch.object(refresh, 'urlopen') as open_url:
+            replies = [Mock(status=200, headers={}, read=Mock(return_value=body))
+                       for body in (first, complete)]
+            open_url.return_value.__enter__.side_effect = replies
+            loader = Mock(side_effect=verify_receipt)
+            refresh.refresh_short_range(self.root, URL, loader)
+            self.assertEqual(loader.call_count, 2)
+            self.assertEqual([c.args[0].headers['Cache-control'] for c in open_url.call_args_list],
+                             ['no-cache', 'no-cache'])
+        self.assertEqual(self.lines('incomplete')[0]['missing_utc'], ['2026-12-24T03:00:00+00:00'])
+        self.sleep.assert_called_once_with(30)
+        self.check_archive(complete, start + timedelta(seconds=1))
+
+    def test_incomplete_snapshots_do_not_merge_or_borrow_failed_request_time(self):
+        start = datetime(2026, 12, 24, 6, tzinfo=timezone.utc)
+        self.use_clock(start)
+        def body(exclude):
+            return json.dumps([{'time_tag': f'2026-12-24T{h:02}:00:00', 'kp': 2}
+                               for h in range(0, 24, 3) if h != exclude]).encode()
+        second = body(6)
+        transport = Mock(side_effect=[body(3), second, body(None)])
+        loader = Mock(side_effect=[(object(), None), (object(), None), (None, 'Invalid values')])
+        refresh.refresh_short_range(self.root, URL, loader, transport)
+        self.assertEqual(transport.call_count, 3)
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [30, 60])
+        self.assertEqual(self.lines('incomplete_after_retries')[0]['attempt'], 2)
+        self.assertFalse(self.lines('accepted'))
+        self.check_archive(second, start + timedelta(seconds=1))
+
+    def test_kyiv_dst_uses_utc_grid_and_local_date(self):
+        for day, expected_hours in [('2026-03-29', range(0, 21, 3)),
+                                    ('2026-10-25', range(-3, 24, 3))]:
+            with self.subTest(day=day):
+                midnight = datetime.fromisoformat(day+'T00:00:00+00:00')
+                expected = [midnight + timedelta(hours=h) for h in expected_hours]
+                now = expected[0] + timedelta(minutes=1)
+                self.assertEqual(refresh.missing_today(set(expected), now), [])
+                for slot in expected:
+                    self.assertEqual(refresh.missing_today(set(expected)-{slot}, now), [slot.isoformat()])
 
     def test_extra_json_retried_and_only_exact_accepted_bytes_archived(self):
         transport = Mock(side_effect=[BAD, GOOD])

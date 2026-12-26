@@ -1,6 +1,7 @@
 """Refresh only the consumer source calculation; never promote a model or send alerts."""
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from http.client import HTTPException, IncompleteRead
 import argparse, copy, hashlib, json, os, sys
 from tempfile import TemporaryDirectory
@@ -41,6 +42,20 @@ def validate_slots(raw):
         if stamp in slots:
             raise ValueError('Duplicate NOAA slot ' + tag + ' (' + stamp.isoformat() + ')')
         slots.add(stamp)
+    return slots
+
+
+def missing_today(slots, retrieved):
+    """Check UTC slot starts belonging to the current Kyiv date, including DST days."""
+    zone = ZoneInfo('Europe/Kyiv')
+    day = retrieved.astimezone(zone).date()
+    midnight = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    grid = (midnight + timedelta(hours=h) for h in range(-3, 24, 3))
+    expected = [t for t in grid if t.astimezone(zone).date() == day]
+    # Freshness and out-of-horizon inputs remain the protocol's responsibility.
+    if max(slots) < expected[0] or min(slots) > expected[-1]:
+        return []
+    return [t.isoformat() for t in expected if t not in slots]
 
 
 def keep_rejected(raw, digest, record):
@@ -109,6 +124,7 @@ def archive_slots(root, url, raw, retrieved_at, digest):
 
 def refresh_short_range(root, url, load_slots, fetcher=fetch):
     last = None
+    partial = None
     with TemporaryDirectory(prefix='skyrhythm-noaa-') as directory:
         staging = Path(directory)
         for attempt in range(1, 4):
@@ -124,7 +140,7 @@ def refresh_short_range(root, url, load_slots, fetcher=fetch):
                 # Reject a partial or concatenated response as a whole. The private
                 # protocol still verifies slot values, times, provenance and classes.
                 stage = 'shape'
-                validate_slots(raw)
+                slots = validate_slots(raw)
             except (OSError, HTTPException, ValueError) as error:
                 if isinstance(error, IncompleteRead):
                     raw = error.partial
@@ -141,6 +157,19 @@ def refresh_short_range(root, url, load_slots, fetcher=fetch):
                     # A protocol exception counts as a rejected attempt; it never publishes.
                     context, error = None, type(failure).__name__ + ': ' + str(failure)
                 if context is not None:
+                    missing = missing_today(slots, retrieved)
+                    if missing:
+                        # A valid but incomplete response still supports the normal
+                        # missing_kp path if subsequent requests fail. Never splice.
+                        partial = raw, stamp, digest, attempt
+                        print(json.dumps({'source': 'NOAA_3day_slots', 'attempt': attempt,
+                                          'status': 'incomplete', 'stage': 'coverage',
+                                          'missing_utc': missing, 'retrieved_at': stamp,
+                                          'sha256': digest}), file=sys.stderr)
+                        if attempt < 3:
+                            # A structurally valid partial snapshot can be cached during rollover.
+                            sleep(30 * attempt)
+                        continue
                     archive_slots(root, url, raw, stamp, digest)
                     if attempt > 1:
                         print(json.dumps({'source': 'NOAA_3day_slots', 'attempt': attempt, 'status': 'accepted',
@@ -164,6 +193,13 @@ def refresh_short_range(root, url, load_slots, fetcher=fetch):
             print(json.dumps(record), file=sys.stderr)
             if attempt < 3:
                 sleep(attempt)
+    if partial is not None:
+        raw, stamp, digest, attempt = partial
+        archive_slots(root, url, raw, stamp, digest)
+        print(json.dumps({'source': 'NOAA_3day_slots', 'attempt': attempt,
+                          'status': 'incomplete_after_retries', 'retrieved_at': stamp,
+                          'sha256': digest}), file=sys.stderr)
+        return
     raise ValueError('Rejected fresh NOAA slots after 3 attempts: ' + last)
 
 

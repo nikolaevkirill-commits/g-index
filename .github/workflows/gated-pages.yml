@@ -35,15 +35,16 @@ jobs:
           fetch-depth: 0
       - id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      # REL-1: a feed-only refresh must not depend on browser UI gates (B7 flakiness), but it may
-      # skip them only when every file changed since the LAST SUCCESSFULLY GATED deploy is under
-      # forecast.json or NOAA receipts. Registry/runtime changes and unknown evidence run the full gate.
+      # Direct UI releases and dispatches always run all checks. A cloud
+      # call needs successful push/deploy evidence and an exact data-only diff.
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow gated-pages.yml --branch deploy --status success --limit 20 --json headSha,conclusion --jq '[.[]|select(.conclusion=="success")][0].headSha' 2>/dev/null || true)
-          python tools/public/release_scope.py --baseline "${last:-}" --github-output "$GITHUB_OUTPUT"
+          CLOUD_SHA: ${{ inputs.release_sha || '' }}
+        run: python tools/public/release_scope.py --cloud-sha "$CLOUD_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: Revalidate the exact incoming cloud artifact
+        if: steps.scope.outputs.mode == 'data'
+        run: python tools/cloud/validate_publication.py
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: python tools/public/verify_boundary.py
@@ -70,8 +71,8 @@ jobs:
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_day_cautions.cjs
       - run: node tools/public/verify_noaa_missing.cjs
-      - if: steps.scope.outputs.mode != 'data'
-        run: node tools/public/verify_kp_source_provenance.cjs
+      - run: node tools/public/verify_kp_source_provenance.cjs
+      - run: node tools/public/verify_kp_source_provenance.cjs --storm
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_svg_missing.cjs
       - if: steps.scope.outputs.mode != 'data'
@@ -168,8 +169,7 @@ jobs:
         run: node tools/public/verify_day_context_guards.cjs
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_sky_live.cjs
-      - if: steps.scope.outputs.mode != 'data'
-        run: node tools/public/verify_sky_live_guards.cjs
+      - run: node tools/public/verify_sky_live_guards.cjs
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_shared_clock.cjs
       - if: steps.scope.outputs.mode != 'data'
@@ -218,8 +218,7 @@ jobs:
         run: node tools/public/verify_ovation_light.cjs
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_review_fp569d.cjs
-      - if: steps.scope.outputs.mode != 'data'
-        run: node tools/public/verify_moon_kp_fp569f.cjs
+      - run: node tools/public/verify_moon_kp_fp569f.cjs
       - if: steps.scope.outputs.mode != 'data'
         run: node tools/public/verify_polish_fp569j.cjs
       - if: steps.scope.outputs.mode != 'data'
@@ -246,6 +245,7 @@ jobs:
         run: |
           node -e "require('node:assert/strict').equal(0,-2,'Intentional gate probe: mismatched scores must block deployment')"
       - run: python tools/public/build_pages.py
+      - run: python tools/public/release_scope.py --verify-site
       - uses: actions/upload-pages-artifact@v3
         with: {path: _site}
   deploy:
@@ -263,6 +263,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {ref: '${{ needs.checks.outputs.sha }}'}
+      - name: Reject a superseded Pages revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKED_SHA: ${{ needs.checks.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CHECKED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/deploy" --jq .object.sha)" = "$CHECKED_SHA"
       - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4

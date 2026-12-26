@@ -42,9 +42,22 @@ module.exports = async function verifyPolarMap(browser, base) {
   await p.waitForFunction(()=>document.querySelector('[data-kp-pulse]')?.dataset.tone==='unsettled');
   const firstLabels=[];
   for(const [id,pole] of [['kyiv','Північний полюс'],['sao-paulo','Південний полюс'],['tokyo','Північний полюс']]){
-   await p.evaluate(city=>NRLocalContext.choose(SRSkyTime.cityPresets().find(v=>v.cityId===city)),id);
-   await canvas.scrollIntoViewIfNeeded();
-   await p.waitForFunction(expected=>window.lastPolarLabel===expected,pole);
+   const city=await p.evaluate(id=>{
+    const preset=SRSkyTime.cityPresets().find(v=>v.cityId===id);
+    NRLocalContext.choose(preset);
+    return preset.label;
+   },id);
+   // The city change rebuilds content above the map. Only a visible canvas paints.
+   await p.waitForFunction(({city,pole})=>{
+    const map=document.querySelector('[data-kp-pulse] canvas');
+    if(!map?.getAttribute('aria-label')?.includes(city))return false;
+    const rect=map.getBoundingClientRect();
+    if(rect.top<0||rect.bottom>innerHeight){
+     map.scrollIntoView({block:'center',behavior:'instant'});
+     return false;
+    }
+    return window.lastPolarLabel===pole;
+   },{city,pole});
    assert.equal(await bars.count(),8);
    firstLabels.push(await bars.first().getAttribute('aria-label'));
   }

@@ -116,11 +116,74 @@ async function check(browser, origin, entry, scenario) {
   } finally { await context.close(); }
 }
 
+async function checkStorm(browser, origin) {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.clock.setFixedTime(fixedTime);
+    await context.route(/^https?:/, route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.hostname === 'kp.gfz.de') return route.fulfill({ json: {
+        datetime: ['2026-11-08T12:00:00Z'], Kp: [5.67], status: ['nowcast']
+      } });
+      return route.abort();
+    });
+    await page.goto(origin + '/index.html#today', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__lastRefreshCycle, null, { timeout: 45000 });
+    const brief = page.locator('[data-overview=today] [data-weather-brief]');
+    await brief.waitFor({ state: 'attached' });
+    assert.equal(await page.evaluate(() => currentKpAuthority().provider), 'gfz');
+    await page.evaluate(() => NRConsumerOverview.update());
+    const checkActive = async (pattern) => {
+      assert.equal(await brief.count(), 1);
+      assert.equal(await brief.getAttribute('data-signal'), 'kp');
+      assert.equal(await brief.getAttribute('data-g'), '');
+      assert.equal(await brief.getAttribute('aria-live'), 'polite');
+      assert.match(await brief.textContent(), pattern);
+      // The separate NOAA scale legend always lists G0–G5. Check the actual warning and level.
+      assert.doesNotMatch((await brief.locator(':scope > :not(.sr-g-scale)').allTextContents()).join(' '), /G[1-5]/);
+      assert.equal(await brief.getAttribute('data-g-forecast'), '');
+      assert(await brief.evaluate(b => !!b.closest('.nr-o-hero') && !b.closest('[inert]') && b.getBoundingClientRect().height > 0 && getComputedStyle(b).visibility === 'visible'));
+    };
+    await checkActive(/GFZ.*5[,.]67.*12:00 UTC/);
+    await brief.focus();
+    assert(await brief.evaluate(b => document.activeElement === b));
+    const read = async (overrides, language = 'uk') => page.evaluate(({ overrides, language }) => {
+      window.currentKpAuthority = () => ({ usable: true, provider: 'noaa', provisional: false, kp: 7,
+        expiresAt: Date.now() + 3600000, ...overrides });
+      if (NRLocale.language !== language) NRLocale.set(language);
+      else NRConsumerOverview.update();
+    }, { overrides, language });
+    for (const [lang, pattern] of Object.entries({ uk: /Спостереження NOAA/, en: /NOAA observation/, es: /Observación de NOAA/, fr: /Observation de la NOAA/ })) {
+      await read({}, lang);
+      await checkActive(pattern);
+      assert.match(await brief.textContent(), /Kp 7.*08:24 UTC/);
+    }
+    await read({ provisional: true, kp: 9, expiresAt: fixedTime.getTime() + 60000 });
+    await checkActive(/Попередня оцінка NOAA.*Kp 9.*12:55 UTC/);
+    await page.clock.setFixedTime(new Date(fixedTime.getTime() + 61000));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await brief.getAttribute('data-active'), 'false');
+    for (const data of [{ kp: 4.99 }, { kp: 10 }, { kp: null }, { provider: 'forecast' }, { usable: false },
+      { expiresAt: fixedTime.getTime() - 1 }, { expiresAt: fixedTime.getTime() + 7 * 3600000 }]) {
+      await read(data);
+      assert.equal(await brief.getAttribute('data-active'), 'false');
+    }
+    await read({});
+    await context.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    assert.equal(await brief.getAttribute('data-active'), 'false');
+    console.log('Storm overview passed: GFZ, NOAA, provisional, four locales, invalid, stale, offline');
+  } finally { await context.close(); }
+}
+
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch();
   try {
+    if (process.argv.includes('--storm')) return await checkStorm(browser, origin);
     for (const entry of ['index.html', 'classic.html']) {
       for (const scenario of (live ? ['live'] : ['gfz', 'retry', 'invalid'])) {
         await check(browser, origin, entry, scenario);
