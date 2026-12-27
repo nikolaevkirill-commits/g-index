@@ -81,9 +81,9 @@ body.fp434-app .card:not(#heroCard):not(#nowCard){background:var(--nr-panel)!imp
 
 /* Original thematic scenery; decorative only, never a data visualization. */
 body.fp434-app{--nr-scene:url('./theme_moon.webp');--nr-glass:light-dark(rgba(255,253,248,.94),rgba(8,19,32,.88));--nr-glass-soft:light-dark(rgba(255,253,248,.86),rgba(8,19,32,.72));--nr-scene-left:light-dark(rgba(255,253,248,.97),rgba(5,13,24,.91));--nr-scene-right:light-dark(rgba(255,253,248,.35),rgba(5,13,24,.12));background-image:linear-gradient(light-dark(rgba(246,243,235,.72),rgba(5,12,22,.38)),light-dark(rgba(246,243,235,.87),rgba(5,12,22,.78))),var(--nr-scene)!important;background-size:cover!important;background-position:center top!important;background-attachment:fixed!important}
-body.fp434-app:has(#nrRoute-panch.active),body.fp434-app:has(#nrRoute-concept.active){--nr-scene:url('./theme_panchanga.webp')}
-body.fp434-app:has(#nrRoute-forecast.active),body.fp434-app:has(#nrRoute-categories.active),body.fp434-app:has(#nrRoute-more.active),body.fp434-app:has(#nrRoute-expert.active){--nr-scene:url('./theme_forecast.webp')}
-body.fp434-app:has(#nrRoute-plan.active),body.fp434-app:has(#nrRoute-reports.active),body.fp434-app:has(#nrRoute-profile.active),body.fp434-app:has(#nrRoute-match.active){--nr-scene:url('./theme_journal.webp')}
+body.fp434-app[data-sr-route="panch"],body.fp434-app[data-sr-route="concept"]{--nr-scene:url('./theme_panchanga.webp')}
+body.fp434-app[data-sr-route="forecast"],body.fp434-app[data-sr-route="categories"],body.fp434-app[data-sr-route="more"],body.fp434-app[data-sr-route="expert"]{--nr-scene:url('./theme_forecast.webp')}
+body.fp434-app[data-sr-route="plan"],body.fp434-app[data-sr-route="reports"],body.fp434-app[data-sr-route="profile"],body.fp434-app[data-sr-route="match"]{--nr-scene:url('./theme_journal.webp')}
 body.fp434-app header,body.fp434-app #mobileNav{background:var(--nr-glass)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body.fp434-app main#mainContent,body.fp434-app #fp434Shell,body.fp434-app .nr-route{background:transparent!important}
 body.fp434-app .nr-overview{background:var(--nr-glass-soft);box-shadow:0 16px 45px #0002}
