@@ -121,11 +121,14 @@ const server=http.createServer(async(req,res)=>{
    await today.locator('[data-time-now]').click();
    assert.equal(await sun.getAttribute('data-at'),start.toISOString());
    const play=today.locator('[data-time-play]');
+   assert.equal(await today.getByRole('button',{name:'Відтворити з 17:29 до кінця доби',exact:true}).count(),1);
+   assert.equal(await play.innerText(),'▶ Відтворити');
    const firstFrame=await play.evaluate(el=>{
     el.click();
     return SRSkyTime.snapshot();
    });
    assert.equal(firstFrame.mode,'playing');
+   assert.equal(await today.getByRole('button',{name:'Пауза',exact:true}).count(),1);
    assert.equal(firstFrame.at,+start,'play from Now starts at the current instant');
    await p.waitForFunction(at=>SRSkyTime.snapshot().at>at,+start);
    const moving=await sun.getAttribute('data-at');
@@ -140,18 +143,21 @@ const server=http.createServer(async(req,res)=>{
     const s=SRSkyTime.snapshot();
     const startAt=at=>{
      SRSkyTime.selectMoment(new Date(at).toISOString());
+     const label=el.getAttribute('aria-label');
      el.click();
      const first=SRSkyTime.snapshot().at;
      el.click();
-     return first;
+     return {first,label};
     };
     const nearEnd=startAt(s.end-500);
     const replay=startAt(s.end-1);
     SRSkyTime.selectMoment(new Date(s.at).toISOString());
     return {nearEnd,replay,expectedNearEnd:s.end-500,dayStart:s.start};
    });
-   assert.equal(boundary.nearEnd,boundary.expectedNearEnd,'near midnight playback does not wrap');
-   assert.equal(boundary.replay,boundary.dayStart,'replay at the end restarts that same day');
+   assert.equal(boundary.nearEnd.label,'Відтворити з 23:59 до кінця доби');
+   assert.equal(boundary.replay.label,'З початку');
+   assert.equal(boundary.nearEnd.first,boundary.expectedNearEnd,'near midnight playback does not wrap');
+   assert.equal(boundary.replay.first,boundary.dayStart,'replay at the end restarts that same day');
    await play.click();
    await p.emulateMedia({reducedMotion:'reduce'});
    await p.waitForFunction(()=>document.querySelector('[data-sky-clock] [data-time-play]').disabled);

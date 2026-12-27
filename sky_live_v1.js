@@ -217,8 +217,30 @@ function sunCard(c){
 }
 function listHtml(c){
  if(!c.loc)return `<p class="nr-sl-noloc">${esc(tr('Вкажіть місце в «Місце», щоб побачити, що над горизонтом. Координати іншого міста не підставляються.'))}</p>`;
- const nf=new Intl.NumberFormat(window.NRLocale?.locale||'uk-UA',{maximumFractionDigits:2});
- return '<ul class="nr-sl-list">'+BODIES.map(b=>{const h=c.hz[b];return `<li data-body="${b}" class="${h.altitude>0?'is-up':'is-down'}"><b>${esc(name(b))}</b> ${esc(nf.format(h.altitude))}° · ${esc(compass(h.azimuth))} ${esc(nf.format(h.azimuth))}° — ${esc(tr(h.altitude>0?'над горизонтом':'під горизонтом'))}</li>`}).join('')+'</ul>';
+ return '<ul class="nr-sl-list"></ul>';
+}
+let angleLocale,angleFormatter;
+function updatePositions(content,c){
+ if(!c.loc)return;
+ const list=content.querySelector('.nr-sl-list');
+ const locale=window.NRLocale?.locale||'uk-UA';
+ if(angleLocale!==locale){
+  angleFormatter=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+  angleLocale=locale;
+ }
+ // Keep the list, its reading order and its text nodes stable across clock ticks.
+ for(const [index,b] of BODIES.entries()){
+  let row=list.children[index];
+  if(!row){
+   row=document.createElement('li');row.dataset.body=b;
+   const title=document.createElement('b');title.textContent=name(b);
+   row.append(title,document.createTextNode(''));list.append(row);
+  }
+  const h=c.hz[b],up=h.altitude>0,cls=up?'is-up':'is-down';
+  const text=` ${angleFormatter.format(h.altitude)}° · ${compass(h.azimuth)} ${angleFormatter.format(h.azimuth)}° — ${tr(up?'над горизонтом':'під горизонтом')}`;
+  if(row.className!==cls)row.className=cls;
+  if(row.lastChild.data!==text)row.lastChild.data=text;
+ }
 }
 const STYLE=`.nr-sl{margin:14px 0;padding:18px;overflow:hidden}.nr-sl a{color:inherit}.nr-sl-aurora p{margin:.35rem 0}.nr-sl-chart-note{font-size:.8rem;opacity:.8}.nr-sl h2{margin:0 0 8px}
 .nr-sl-top{display:grid;gap:10px;align-items:start}.nr-sl-map{min-width:0}.nr-sl-map .nr-sl-chart-note{margin:4px 0 0}
@@ -360,13 +382,15 @@ function render(state){
  }
  showOvation(s,c);
  host.querySelector('.nr-sl-sources span').textContent=tr('Джерела');
- const sig=lang()+':'+Boolean(c.loc)+':'+Boolean(c.loc?.example),tmp=document.createElement('div');tmp.innerHTML=html;
+ const sig=lang()+':'+Boolean(c.loc)+':'+Boolean(c.loc?.example);
  if(content.dataset.sig!==sig){
   content.innerHTML=html;content.dataset.sig=sig;
   const credit=window.SRP0Layout?.cosmosCredit?.();
   if(credit)content.querySelector('.nr-sl-chart')?.after(credit);
-  drawMoon(c);return;
+  updatePositions(content,c);drawMoon(c);return;
  }
+ updatePositions(content,c);
+ const tmp=document.createElement('div');tmp.innerHTML=html;
  if(c.loc)content.querySelector('.nr-sl-sky').dataset.at=c.time.toISOString();
  for(const g of tmp.querySelectorAll('.nr-sl-body')){
   const cur=content.querySelector(`.nr-sl-body[data-body="${g.dataset.body}"]`);if(!cur)continue;
@@ -382,7 +406,7 @@ function render(state){
  for(const key of ['aria-label','data-fraction','data-limb','data-rx'])oldMoon.setAttribute(key,newMoon.getAttribute(key));
  oldMoon.querySelector('g').setAttribute('transform',newMoon.querySelector('g').getAttribute('transform'));
  oldMoon.querySelector('path').setAttribute('d',newMoon.querySelector('path').getAttribute('d'));
- for(const selector of ['.nr-sl-moonbox>span','.nr-sl-moonbox>small','.nr-sl-suncard','.nr-sl-list','.nr-sl-noloc','[data-aurora-content]','.nr-sl-foot']){
+ for(const selector of ['.nr-sl-moonbox>span','.nr-sl-moonbox>small','.nr-sl-suncard','.nr-sl-noloc','[data-aurora-content]','.nr-sl-foot']){
   const old=content.querySelector(selector),next=tmp.querySelector(selector);
   if(old&&next&&!old.isEqualNode(next))old.replaceWith(next);
  }

@@ -18,6 +18,24 @@ for(const lang of ['uk','en','es','fr']){
  await p.evaluate(l=>{window.NRLocale.set(l);location.hash='#panch'},lang);
  await p.clock.runFor(1000);
  await p.waitForSelector('[data-sky-live][data-state=ready]');
+ const stable=await p.evaluate(()=>{
+  const rows=Array.from(document.querySelectorAll('[data-sky-live] .nr-sl-list li'));
+  const nodes=rows.map(row=>row.lastChild), before=rows.map(row=>row.textContent);
+  const time=+NRSkyLive.snapshot().time;
+  SRSkyTime.selectMoment(new Date(time+3600000).toISOString());
+  const current=NRSkyLive.snapshot(), fmt=new Intl.NumberFormat(NRLocale.locale||'uk-UA',{maximumFractionDigits:2});
+  const ok=rows.length===7&&rows.every((row,i)=>{
+   const h=current.hz[row.dataset.body];
+   return row.isConnected&&row.lastChild===nodes[i]&&row.textContent!==before[i]&&
+    row.className===(h.altitude>0?'is-up':'is-down')&&
+    row.textContent.includes(fmt.format(h.altitude)+'°')&&row.textContent.includes(fmt.format(h.azimuth)+'°');
+  });
+  SRSkyTime.selectMoment(new Date(time).toISOString());
+  const restored=rows.every((row,i)=>row.textContent===before[i]);
+  document.querySelector('[data-sky-live] [data-time-now]').click();
+  return {ok,restored,count:rows.length};
+ });
+ assert.deepEqual(stable,{ok:true,restored:true,count:7},'Seven live position rows must update in place and return to the original instant');
  const r=await p.evaluate(()=>{
   const S=window.NRSkyLive,now=Date.now(),snap={formula:{state:'fresh'},calculation:{generated_at:new Date(now).toISOString(),kp_daily_max:4.67,kp_source:'NOAA_3day_slots'}};
   const live={usable:true,kp:.67,expiresAt:now+5*3600000,provisional:false};

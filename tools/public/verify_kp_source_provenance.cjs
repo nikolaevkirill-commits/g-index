@@ -118,12 +118,16 @@ async function check(browser, origin, entry, scenario) {
 
 // Consecutive completed bins from SWPC /products/noaa-planetary-k-index.json, 24 Dec 2026.
 // A separate context keeps the production parser and currentKpAuthority intact throughout.
-async function checkNoaaStorm(browser, origin, entry) {
+async function checkNoaaStorm(browser, origin, entry, auto = false) {
   const context = await browser.newContext({ locale: 'uk-UA', timezoneId: 'Europe/Kyiv',
     serviceWorkers: 'block', viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' });
   try {
     const page = await context.newPage();
-    await page.clock.setFixedTime(new Date('2026-12-24T07:24:00Z'));
+    if (auto) await page.clock.install({ time: new Date('2026-12-24T05:55:00Z') });
+    else await page.clock.setFixedTime(new Date('2026-12-24T07:24:00Z'));
+    let initial = auto;
+    let navigations = 0;
+    page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
     const bins = [
       { time_tag: '2026-12-24T00:00:00', Kp: 4.33, a_running: 32, station_count: 8 },
       { time_tag: '2026-12-24T03:00:00', Kp: 5.67, a_running: 67, station_count: 8 }
@@ -134,13 +138,37 @@ async function checkNoaaStorm(browser, origin, entry) {
       if (url.origin === origin) return route.continue();
       if (url.origin === site && url.pathname === finalPath) {
         served++;
-        return route.fulfill({ json: bins });
+        return route.fulfill({ json: initial ? bins.slice(0, 1) : bins });
       }
       return route.abort();
     });
     await page.goto(origin + '/' + entry + '#today', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__lastRefreshCycle, null, { timeout: 45000 });
     assert(served > 0, 'Expected the SWPC observation request');
+    if (auto) {
+      await page.evaluate(() => {
+        window.visibilityEvents = [];
+        document.addEventListener('visibilitychange', () => window.visibilityEvents.push(document.visibilityState));
+      });
+      const before = await page.evaluate(() => ({
+        kp: currentKpAuthority().kp, interval: document.querySelector('#selInterval').value,
+        visible: document.visibilityState, start: performance.timeOrigin
+      }));
+      assert.equal(before.kp, 4.33);
+      assert.equal(before.visible, 'visible');
+      assert.equal(before.interval, '10');
+      assert.equal(await page.locator('[data-overview=today] [data-weather-brief][data-active=true]').count(), 0);
+      const requests = served, loads = navigations;
+      initial = false;
+      // Advance browser timers only. No reload, direct refresh or call to render.
+      await page.clock.fastForward(600000);
+      await page.waitForFunction(() => window.__lastRefreshCycle?.reason === 'auto', null, { timeout: 25000 });
+      assert(served > requests);
+      await page.clock.fastForward(60000);
+      assert.deepEqual(await page.evaluate(() => window.visibilityEvents), []);
+      assert.equal(navigations, loads);
+      assert.equal(await page.evaluate(() => performance.timeOrigin), before.start);
+    }
     const actual = await page.evaluate(() => {
       const { usable, provider, provisional, kp, expiresAt } = currentKpAuthority();
       return { usable, provider, provisional, kp, expiresAt };
@@ -229,7 +257,9 @@ async function checkStorm(browser, origin, entry) {
   const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch();
   try {
+    if (process.argv.includes('--timer')) return await checkNoaaStorm(browser, origin, 'index.html', true);
     if (process.argv.includes('--storm')) {
+      await checkNoaaStorm(browser, origin, 'index.html', true);
       for (const entry of ['classic.html','design-b17.html','index.html']) {
         console.log('Storm test', entry);
         await checkNoaaStorm(browser, origin, entry);

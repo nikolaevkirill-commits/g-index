@@ -24,11 +24,13 @@ const copy={
  below:['Сонце під горизонтом','Sun below the horizon','Sol bajo el horizonte','Soleil sous l’horizon'],
  title:['Шлях Сонця','Sun path','Trayectoria solar','Trajectoire solaire'],
  day:['Час доби','Time of day','Hora del día','Heure de la journée'],
- play:['▶ Програти добу','▶ Play day','▶ Reproducir día','▶ Lire la journée'],
- pause:['Ⅱ Пауза','Ⅱ Pause','Ⅱ Pausa','Ⅱ Pause'],
+ play:['Відтворити','Play','Reproducir','Lire'],
+ playFrom:['Відтворити з {time} до кінця доби','Play from {time} to the end of the day','Reproducir desde las {time} hasta el final del día','Lire de {time} à la fin de la journée'],
+ replay:['З початку','Replay','Repetir','Rejouer'],
+ pause:['Пауза','Pause','Pausa','Pause'],
  now:['Зараз','Now','Ahora','Maintenant'],
  selected:['Вибраний час','Selected time','Hora elegida','Heure choisie'],
- running:['Відтворення доби','Day playback','Reproducción del día','Lecture de la journée'],
+ running:['Відтворення','Playing','Reproduciendo','Lecture en cours'],
  nowTick:['зараз','now','ahora','maintenant'],
  example:['Київ · типове місце','Kyiv · default location','Kyiv · lugar predeterminado','Kyiv · lieu par défaut'],
  open:['Небо →','Sky →','Cielo →','Ciel →'],
@@ -38,7 +40,7 @@ const copy={
  evNoon:['полудень','solar noon','mediodía solar','midi solaire'],
  evMoonRise:['схід Місяця','moonrise','salida de la Luna','lever de la Lune'],
  evMoonSet:['захід Місяця','moonset','puesta de la Luna','coucher de la Lune'],
- motion:['Для програвання ввімкніть анімації. Час можна обрати вручну.','Turn on motion for playback. You can still choose a time.','Activa las animaciones para reproducir. Puedes elegir la hora.','Activez les animations pour lire la journée. Vous pouvez choisir l’heure.'],
+ motion:['Щоб почати відтворення, увімкніть анімацію. Час можна обрати вручну.','Turn on motion for playback. You can still choose a time.','Activa las animaciones para reproducir. Puedes elegir la hora.','Activez les animations pour lancer la lecture. Vous pouvez choisir l’heure.'],
  chooseCity:['Обрати місто','Choose a city','Elegir una ciudad','Choisir une ville'],
  yourPlace:['Ваше місце','Your place','Tu ubicación','Votre lieu'],
  rise:['Схід','Sunrise','Amanecer','Lever'],
@@ -128,13 +130,14 @@ function selectMoment(instant){
  stop();selected=at;notify();
  return true;
 }
+const replayFromStart=s=>s.mode==='selected'&&s.at===s.end-1;
 function toggle(){
  if(playing){stop();notify();return;}
  if(!allowed())return;
  const s=snapshot(), length=s.end-s.start-1;
  const end=s.end-1;
  // Replay starts the same day again only after reaching its final instant.
- const from=s.mode==='selected'&&s.at===end?s.start:s.at;
+ const from=replayFromStart(s)?s.start:s.at;
  selected=from;playing=true;
  const started=performance.now();
  let previous=-Infinity;
@@ -165,10 +168,16 @@ function controls(host){
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
   range.setAttribute('aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
-  play.textContent=t(s.mode==='playing'?'pause':'play');
-  play.disabled=!s.allowed;
-  play.title=s.allowed?'':t('motion');
-  play.setAttribute('aria-pressed',String(s.mode==='playing'));
+  const action=s.mode==='playing'?'pause':replayFromStart(s)?'replay':'play';
+  const label=action==='play'?t('playFrom').replace('{time}',time):t(action);
+  const caption=(action==='pause'?'Ⅱ ':'▶ ')+t(action);
+  if(play.textContent!==caption)play.textContent=caption;
+  if(play.getAttribute('aria-label')!==label)play.setAttribute('aria-label',label);
+  if(play.disabled===s.allowed)play.disabled=!s.allowed;
+  const title=s.allowed?label:t('motion');
+  if(play.title!==title)play.title=title;
+  const pressed=String(s.mode==='playing');
+  if(play.getAttribute('aria-pressed')!==pressed)play.setAttribute('aria-pressed',pressed);
   now.textContent=t('now');now.setAttribute('aria-pressed',String(s.mode==='now'));
   const stamp=el.querySelector('time');stamp.dateTime=new Date(s.at).toISOString();stamp.textContent=time;
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.

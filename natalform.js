@@ -20,6 +20,8 @@
     privacy:['Застосунок обчислює карту на вашому пристрої.','The app calculates the chart on your device.','La aplicación calcula la carta en tu dispositivo.','L’application calcule le thème sur votre appareil.'],
     unknown:['Місце невідоме','Place unknown','Lugar desconocido','Lieu inconnu'],
     moon:['Можливі знаки Місяця','Possible Moon signs','Posibles signos lunares','Signes lunaires possibles'],
+    needsTime:['Укажіть місцевий час народження, щоб визначити точні положення світил і планет.','Enter the local birth time for exact positions.','Indica la hora local de nacimiento para obtener posiciones exactas.','Indiquez l’heure locale de naissance pour obtenir les positions exactes.'],
+    needsZone:['Виберіть місто або вкажіть часовий пояс місця народження.','Select a city or enter the time zone of the birthplace.','Selecciona una ciudad o indica la zona horaria del lugar de nacimiento.','Choisissez une ville ou indiquez le fuseau horaire du lieu de naissance.'],
     needs:['Для точних положень потрібні місцевий час і часовий пояс народження.','Exact positions require the local birth time and time zone.','Las posiciones exactas requieren la hora local y la zona horaria de nacimiento.','Les positions exactes nécessitent l’heure locale et le fuseau horaire de naissance.'],
     noHouses:['Для лагни й домів потрібні координати, де можна визначити висхідний знак.','The ascendant and houses need coordinates with a defined rising point.','El ascendente y las casas requieren coordenadas donde se pueda definir el punto ascendente.','L’ascendant et les maisons nécessitent des coordonnées où le point levant est défini.'],
     missingTime:['Такого місцевого часу не було через переведення годинника.','This local time did not exist at the clock change.','Esta hora local no existió debido al cambio de hora.','Cette heure locale n’a pas existé lors du changement d’heure.'],
@@ -92,7 +94,7 @@
       }
       if(!time||!zone){
         const s=SkyRhythmBirthChart.possibleMoonSigns(date,zone);
-        output.append(tag('h2',w('moon')),tag('p',s.map(i=>signs[i]).join(' · ')),tag('p',w('needs')));
+        output.append(tag('h2',w('moon')),tag('p',s.map(i=>signs[i]).join(' · ')),tag('p',w(zone?'needsTime':time?'needsZone':'needs')));
         const heading=output.querySelector('h2');heading.tabIndex=-1;heading.focus();return;
       }
       const instants=PersonalDayline.wallInstants(date,time,zone);
