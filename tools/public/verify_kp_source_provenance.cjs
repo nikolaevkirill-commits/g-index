@@ -116,6 +116,52 @@ async function check(browser, origin, entry, scenario) {
   } finally { await context.close(); }
 }
 
+// Consecutive completed bins from SWPC /products/noaa-planetary-k-index.json, 24 Dec 2026.
+// A separate context keeps the production parser and currentKpAuthority intact throughout.
+async function checkNoaaStorm(browser, origin, entry) {
+  const context = await browser.newContext({ locale: 'uk-UA', timezoneId: 'Europe/Kyiv',
+    serviceWorkers: 'block', viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-24T07:24:00Z'));
+    const bins = [
+      { time_tag: '2026-12-24T00:00:00', Kp: 4.33, a_running: 32, station_count: 8 },
+      { time_tag: '2026-12-24T03:00:00', Kp: 5.67, a_running: 67, station_count: 8 }
+    ];
+    let served = 0;
+    await context.route(/^https?:/, route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.origin === site && url.pathname === finalPath) {
+        served++;
+        return route.fulfill({ json: bins });
+      }
+      return route.abort();
+    });
+    await page.goto(origin + '/' + entry + '#today', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__lastRefreshCycle, null, { timeout: 45000 });
+    assert(served > 0, 'Expected the SWPC observation request');
+    const actual = await page.evaluate(() => {
+      const { usable, provider, provisional, kp, expiresAt } = currentKpAuthority();
+      return { usable, provider, provisional, kp, expiresAt };
+    });
+    assert.deepEqual(actual, { usable: true, provider: 'noaa', provisional: false, kp: 5.67,
+      expiresAt: Date.parse('2026-12-24T09:00:00Z') });
+    const brief = page.locator('[data-overview=today] [data-weather-brief]');
+    await page.locator('[data-overview=today] .nr-o-hero [data-weather-brief][data-signal=kp][data-active=true]').waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await brief.count(), 1);
+    assert.equal(await brief.getAttribute('data-g'), '');
+    assert.equal(await brief.getAttribute('data-g-forecast'), '');
+    assert.equal(await brief.getAttribute('aria-live'), 'polite');
+    assert(await brief.evaluate(b => !b.closest('[inert]')));
+    const warning = (await brief.locator(':scope > :not(.sr-g-scale)').allInnerTexts()).join(' ');
+    assert.match(warning, /Kp на рівні геомагнітної бурі/);
+    assert.match(warning, /Спостереження NOAA.*Kp 5,67.*03:00 UTC/s);
+    assert.doesNotMatch(warning, /GFZ|Попередня оцінка|G[1-5]/);
+    console.log('SWPC observation through production parser to visible warning passed', entry);
+  } finally { await context.close(); }
+}
+
 async function checkStorm(browser, origin, entry) {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' });
   try {
@@ -186,6 +232,7 @@ async function checkStorm(browser, origin, entry) {
     if (process.argv.includes('--storm')) {
       for (const entry of ['classic.html','design-b17.html','index.html']) {
         console.log('Storm test', entry);
+        await checkNoaaStorm(browser, origin, entry);
         await checkStorm(browser, origin, entry);
       }
       return;

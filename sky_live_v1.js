@@ -109,16 +109,35 @@ function skySvg(c){
  for(let i=0;i<8;i++)s+=`<text x="${x(i*45)+(i?0:6)}" y="${H+12}" class="nr-sl-tick">${esc(COMPASS[lang()][i])}</text>`;
  s+=`<text x="${W-6}" y="${H+12}" text-anchor="end" class="nr-sl-tick">${esc(COMPASS[lang()][0])}</text>`;
  // Labels only: shift a label down/up when it would overlap another one; the dot stays at the computed point.
- const placed=[];
+ const placed=[],discs=BODIES.filter(b=>c.hz[b]).map(b=>({
+  x:x(c.hz[b].azimuth),y:y(c.hz[b].altitude),r:(b==='Saturn'?9:BODY_RADIUS[b])+1
+ }));
  for(const b of [...BODIES].sort((p,q)=>(c.hz[p]?.azimuth||0)-(c.hz[q]?.azimuth||0))){const h=c.hz[b];if(!h)continue;
   const px=x(h.azimuth),py=y(h.altitude),label=name(b),width=label.length*7.6+10;/* Claude 13.11: 6.5px/char underestimated Cyrillic labels → right-edge clipping (verify_all_routes_reflow) */
-  const gap=BODY_RADIUS[b]+6,right=px+gap+width>W,left=right?px-gap-width:px+gap;
-  const preferredY=Math.max(9,Math.min(H-3,py+3));
-  const fits=y=>y>=9&&y<=H-3&&!placed.some(p=>left<p.right&&left+width>p.left&&Math.abs(p.y-y)<16);
-  const offsets=[0,-16,16,-32,32,-48,48,-64,64,-80,80,-96,96,-112,112];
-  const labelY=offsets.map(offset=>preferredY+offset).find(fits)??preferredY;
+  let gap=BODY_RADIUS[b]+6,right=px+gap+width>W,left=right?px-gap-width:px+gap;
+  // Include the ascent and descent of 12px labels, also near the top of the chart.
+  const preferredY=Math.max(15,Math.min(H-5,py+3));
+  const fits=(y,left)=>y>=15&&y<=H-5&&
+   !placed.some(p=>left<p.right&&left+width>p.left&&Math.abs(p.y-y)<19)&&
+   !discs.some(d=>left<d.x+d.r&&left+width>d.x-d.r&&y-14<d.y+d.r&&y+4>d.y-d.r);
+  let labelY=preferredY;
+  if(h.altitude>0){
+   // If the entire column is occupied, try the other side and then a longer leader.
+   search:for(let extra=0;extra<W;extra+=24){
+    for(const end of [right,!right]){
+     const distance=BODY_RADIUS[b]+6+extra,edge=end?px-distance-width:px+distance;
+     if(edge<0||edge+width>W)continue;
+     for(let i=0;i<=H;i+=3){
+      if(fits(preferredY-i,edge))labelY=preferredY-i;
+      else if(i&&fits(preferredY+i,edge))labelY=preferredY+i;
+      else continue;
+      gap=distance;right=end;left=edge;break search;
+     }
+    }
+   }
+   placed.push({left,right:left+width,y:labelY});
+  }
   const dy=labelY-py;
-  placed.push({left,right:left+width,y:labelY});
   s+=`<g class="nr-sl-body is-${b.toLowerCase()}${h.altitude>0?'':' is-below'}" data-body="${b}" data-alt="${h.altitude.toFixed(3)}" data-az="${h.azimuth.toFixed(3)}" style="transform:translate(${px.toFixed(1)}px,${py.toFixed(1)}px)"><line x1="0" y1="0" x2="${right?-gap:gap}" y2="${dy-3}" stroke="currentColor" stroke-opacity=".4"/>${bodySymbol(b)}<text x="${right?-gap:gap}" y="${dy}"${right?' text-anchor="end"':''}>${esc(label)}</text></g>`;}
  return s+'</svg>';
 }
