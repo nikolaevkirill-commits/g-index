@@ -451,7 +451,9 @@ function renderFirstSun(s,above){
  const text=status+' · '+label+' · '+timeText(s.at,s.zone);
  const state=above===null?'unavailable':above?'above':'below';
  if(firstSun.dataset.state!==state)firstSun.dataset.state=state;
- if(firstSun.textContent!==text)firstSun.textContent=text;
+ const current=firstSun.firstChild;
+ if(current?.nodeType===3){if(current.data!==text)current.data=text;}
+ else firstSun.textContent=text;
  showFirstSun(!!today.closest('.nr-route.active'));
 }
 function showFirstSun(show){
@@ -502,7 +504,10 @@ function renderFirstSky(s,orbit,x,y){
  const large=previewLarge;
  firstSky.toggleAttribute('data-large-text',large);
  const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
- if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
+ // The verdict also owns an adjacent disclosure. Never move either
+ // element just because the other controller inserted its sibling.
+ const next=anchor?.nextElementSibling;
+ if(anchor&&next!==firstSky&&!(next?.hasAttribute('data-day-why')&&next.nextElementSibling===firstSky))anchor.after(firstSky);
  if(firstSky.hidden)firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
  const button=firstSky.querySelector('button'),time=button.querySelector('time');
