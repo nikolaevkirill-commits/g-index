@@ -741,6 +741,8 @@ function watchRoutes(){
  }
  if(location.hash.split('?')[0]==='#panch')window.dispatchEvent(new Event('sr:sky-open'));
  const signature=()=>['today','panch'].map(name=>document.getElementById('nrRoute-'+name)?.classList.contains('active')).join('/');
+ // The first active class may already have been set before observer attachment.
+ sync();
  let previous=signature();
  const observer=new MutationObserver(()=>{
   const next=signature();
