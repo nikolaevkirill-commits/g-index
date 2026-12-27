@@ -82,7 +82,7 @@ async function assertLateHandoff(entry) {
     const window={navigator:{serviceWorker},location:{reload(){reloads++}},
       NRUpdateCoordinator:{prepare:()=>new Promise(resolve=>{resolvePreparation=resolve})}};
     const bar={style:{},querySelector:s=>s==='button'?button:label};
-    const context=vm.createContext({window,navigator:window.navigator,_swReg:reg,_swControlledAtBoot:true,shellChanged:false,
+    const context=vm.createContext({window,navigator:window.navigator,_swReg:reg,hasSeenController:true,shellChanged:false,
       document:{getElementById:()=>bar},Date:{now:()=>now},
       setTimeout:(fn,delay)=>{timeouts.push({fn,delay});}});
     vm.runInContext(observe,context);
@@ -105,6 +105,17 @@ async function assertLateHandoff(entry) {
   assert.equal(requester.reloads(),1,'requesting tab must apply the selected worker even after the timer');
   requester.onChange();
   assert.equal(requester.reloads(),1,'duplicate change must not reload twice');
+  const first=createTab();
+  first.context.hasSeenController=false;
+  first.onChange();
+  assert.equal(first.reloads(),0,'first install must preserve the open page');
+  vm.runInContext('pwaReload()',first.context);
+  first.reg.waiting=null;
+  first.serviceWorker.controller=first.waiting;
+  first.onChange();
+  assert.equal(first.reloads(),1,'a later requested update must work on the very first visit');
+  first.onChange();
+  assert.equal(first.reloads(),1,'first visit must reload exactly once');
   const superseded=createTab();vm.runInContext('pwaReload()',superseded.context);
   superseded.serviceWorker.controller={};superseded.onChange();
   assert.equal(superseded.reloads(),0,'an unrelated worker must not consume this request');
