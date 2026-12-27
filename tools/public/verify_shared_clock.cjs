@@ -121,14 +121,37 @@ const server=http.createServer(async(req,res)=>{
    await today.locator('[data-time-now]').click();
    assert.equal(await sun.getAttribute('data-at'),start.toISOString());
    const play=today.locator('[data-time-play]');
-   await play.click();
-   await p.waitForFunction(()=>+document.querySelector('[data-sky-clock] input').value>=40);
+   const firstFrame=await play.evaluate(el=>{
+    el.click();
+    return SRSkyTime.snapshot();
+   });
+   assert.equal(firstFrame.mode,'playing');
+   assert.equal(firstFrame.at,+start,'play from Now starts at the current instant');
+   await p.waitForFunction(at=>SRSkyTime.snapshot().at>at,+start);
    const moving=await sun.getAttribute('data-at');
    await play.click();
    const paused=await sun.getAttribute('data-at');
    await p.waitForTimeout(160);
    assert.equal(await sun.getAttribute('data-at'),paused);
+   assert.match(await today.locator('[data-time-mode]').textContent(),/^Вибраний час/);
+   assert.doesNotMatch(await today.locator('[data-time-alt]').textContent(),/Вибраний час/);
    assert.notEqual(moving,start.toISOString());
+   const boundary=await play.evaluate(el=>{
+    const s=SRSkyTime.snapshot();
+    const startAt=at=>{
+     SRSkyTime.selectMoment(new Date(at).toISOString());
+     el.click();
+     const first=SRSkyTime.snapshot().at;
+     el.click();
+     return first;
+    };
+    const nearEnd=startAt(s.end-500);
+    const replay=startAt(s.end-1);
+    SRSkyTime.selectMoment(new Date(s.at).toISOString());
+    return {nearEnd,replay,expectedNearEnd:s.end-500,dayStart:s.start};
+   });
+   assert.equal(boundary.nearEnd,boundary.expectedNearEnd,'near midnight playback does not wrap');
+   assert.equal(boundary.replay,boundary.dayStart,'replay at the end restarts that same day');
    await play.click();
    await p.emulateMedia({reducedMotion:'reduce'});
    await p.waitForFunction(()=>document.querySelector('[data-sky-clock] [data-time-play]').disabled);

@@ -132,16 +132,19 @@ function toggle(){
  if(playing){stop();notify();return;}
  if(!allowed())return;
  const s=snapshot(), length=s.end-s.start-1;
- const from=s.mode==='now'||s.at>=s.end-1000?s.start:s.at;
+ const end=s.end-1;
+ // Replay starts the same day again only after reaching its final instant.
+ const from=s.mode==='selected'&&s.at===end?s.start:s.at;
  selected=from;playing=true;
  const started=performance.now();
  let previous=-Infinity;
  function step(now){
   if(!allowed()){stop();notify();return;}
-  const next=Math.min(s.end-1,from+(now-started)*length/PLAY_MS);
-  if(now-previous>=STEP_MS||next>=s.end-1){
-   selected=Math.round(next);previous=now;
-   if(next>=s.end-1)stop();
+  const elapsed=Math.max(0,now-started);
+  const next=Math.min(end,Math.round(from+elapsed*length/PLAY_MS));
+  if(now-previous>=STEP_MS||next===end){
+   selected=next;previous=now;
+   if(next===end)stop();
    notify();
   }
   if(playing)frame=requestAnimationFrame(step);
@@ -325,7 +328,7 @@ function renderToday(s){
   panel.dataset.clockMode=s.mode;
   svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
   svg.setAttribute('aria-label',t(alt>=0?'sun':'below'));
-  panel.querySelector('[data-time-alt]').textContent=(s.mode==='selected'?t('selected')+' · ':'')+timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below');
+  panel.querySelector('[data-time-alt]').textContent=timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below');
  }catch{
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
