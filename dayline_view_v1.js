@@ -90,12 +90,20 @@ function civilState(civil,time){
  }
  return current;
 }
+// Do not replace text nodes while scrubbing: inserting nodes can
+// invalidate ancestor selectors and move assistive technology cursors.
+function writeClockText(el,value){
+ const next=String(value??'');
+ if(el.childNodes.length===1&&el.firstChild.nodeType===3){
+  if(el.firstChild.data!==next)el.firstChild.data=next;
+ }else if(el.textContent!==next||el.childElementCount)el.textContent=next;
+}
 function renderCivil(){
  const overview=q('[data-dl-civil]'),periods=q('[data-dl-periods]');
  const civil=data?.civil;
  if(civil?.status!=='available'){
   overview.hidden=true;periods.hidden=true;
-  q('[data-dl-load]').textContent=node.dataset.dlState==='loading'?q('[data-status]').textContent:civilCopy(13);
+  writeClockText(q('[data-dl-load]'),node.dataset.dlState==='loading'?q('[data-status]').textContent:civilCopy(13));
   return;
  }
  const start=Date.parse(civil.start),end=Date.parse(civil.end),now=Date.now();
@@ -104,26 +112,26 @@ function renderCivil(){
  const selected=picked!==null&&picked>=start&&picked<end;
  const time=selected?picked:live?now:start;
  const state=civilState(civil,time);
- overview.hidden=false;periods.hidden=false;q('[data-dl-load]').textContent='';
+ overview.hidden=false;periods.hidden=false;writeClockText(q('[data-dl-load]'),'');
  const mode=selected?timeCopy().selected:live?w(4):civilCopy(0);
- q('[data-dl-civil-mode]').textContent=mode+' · '+fmt(time);
- q('[data-dl-current-tithi]').textContent=name('tithi',state.tithi);
- q('[data-dl-current-nak]').textContent=name('nakshatra',state.nakshatra);
- q('[data-dl-tithi-label]').textContent=shortKind('tithi');
- q('[data-dl-nak-label]').textContent=civilCopy(16);
+ writeClockText(q('[data-dl-civil-mode]'),mode+' · '+fmt(time));
+ writeClockText(q('[data-dl-current-tithi]'),name('tithi',state.tithi));
+ writeClockText(q('[data-dl-current-nak]'),name('nakshatra',state.nakshatra));
+ writeClockText(q('[data-dl-tithi-label]'),shortKind('tithi'));
+ writeClockText(q('[data-dl-nak-label]'),civilCopy(16));
  const next=civil.events.filter(e=>Date.parse(e.at)>time).sort(CIVIL_EVENT_ORDER)[0];
  const nextButton=q('[data-dl-next]');
  nextButton.hidden=!next;
  const noNext=q('[data-dl-no-next]');
  noNext.hidden=!!next;
- noNext.textContent=live?civilCopy(2):civilCopy(14);
+ writeClockText(noNext,live?civilCopy(2):civilCopy(14));
  if(next){
-  q('[data-dl-next-time]').textContent=civilCopy(1)+' · '+fmt(next.at);
-  q('[data-dl-next-label]').textContent=shortKind(next.kind)+' · '+name(next.kind,next.to);
+  writeClockText(q('[data-dl-next-time]'),civilCopy(1)+' · '+fmt(next.at));
+  writeClockText(q('[data-dl-next-label]'),shortKind(next.kind)+' · '+name(next.kind,next.to));
   nextButton.setAttribute('aria-label',civilCopy(15)+' · '+fmt(next.at)+' · '+q('[data-dl-next-label]').textContent);
   nextButton.onclick=()=>civilEvent(next,nextButton);
  }
- periods.querySelector('summary').textContent=civilCopy(3);
+ writeClockText(periods.querySelector('summary'),civilCopy(3));
  if(periods.open)renderPeriods(civil,time,live,selected,now);
 }
 function renderPeriods(civil,time,live,selected,now){
@@ -187,10 +195,11 @@ function renderPeriods(civil,time,live,selected,now){
 function updateTrack(t){
  const bar=q('[data-track]'),cursor=bar.querySelector('.sr-dl-preview-cursor');
  if(cursor){
-  cursor.hidden=followNow;
+  if(cursor.hidden!==followNow)cursor.hidden=followNow;
   if(!followNow){
    const a=Date.parse(data.start),b=Date.parse(data.end);
-   cursor.style.left=(MARKER_INSET+(bar.clientWidth-2*MARKER_INSET)*(t-a)/(b-a))+'px';
+   const f=(t-a)/(b-a);
+   cursor.style.left='calc('+100*f+'% + '+(1-2*f)*MARKER_INSET+'px)';
   }
  }
  for(const marker of bar.querySelectorAll('button[data-event-times]')){
@@ -198,7 +207,7 @@ function updateTrack(t){
   marker.classList.toggle('is-passing',near);
  }
 }
-function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available'){q('[data-moment]').textContent='';q('figure:not([data-solar-profile])').hidden=true;return;}
+function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available'){writeClockText(q('[data-moment]'),'');q('figure:not([data-solar-profile])').hidden=true;return;}
  const t0=at(),mode=followNow?(inLiveDay()?w(4):timeCopy().start):timeCopy().selected;
  q('input[type=range]').setAttribute('aria-valuetext',mode+' · '+stamp(t0));
  updateTrack(t0);
@@ -207,11 +216,13 @@ function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available
  const title=mode+' · '+stamp(t0);
  const labels=['tithi','nakshatra'].map(k=>shortKind(k)+': '+name(k,p[k]));
  const detail=labels.join(' · ');
- if(summary.firstElementChild?.textContent!==title||summary.lastElementChild?.textContent!==detail)
+ if(summary.childElementCount===2&&summary.firstElementChild.tagName==='STRONG'&&summary.lastElementChild.tagName==='SPAN'){
+  writeClockText(summary.firstElementChild,title);writeClockText(summary.lastElementChild,detail);
+ }else
   summary.replaceChildren(create('strong','',title),create('span','',detail));
  q('figure:not([data-solar-profile])').hidden=!target||failed.has(target);
  if(target!==artKey){artKey=target;if(target){q('img').dataset.art=target;q('img').src='dayline_art/'+target+'.webp';}else q('img').removeAttribute('src');}
- if(key){q('img').alt=name('nakshatra',p.nakshatra)+' — '+tr('artAlt');q('figure:not([data-solar-profile]) figcaption strong').textContent=name('nakshatra',p.nakshatra)+(p.nakshatra>=24?' · '+tr('deity.'+key):'');q('figure:not([data-solar-profile]) figcaption span').textContent=tr('art.'+key);q('figure:not([data-solar-profile]) figcaption small').textContent=tr('artAlt');}
+ if(key){q('img').alt=name('nakshatra',p.nakshatra)+' — '+tr('artAlt');writeClockText(q('figure:not([data-solar-profile]) figcaption strong'),name('nakshatra',p.nakshatra)+(p.nakshatra>=24?' · '+tr('deity.'+key):''));writeClockText(q('figure:not([data-solar-profile]) figcaption span'),tr('art.'+key));writeClockText(q('figure:not([data-solar-profile]) figcaption small'),tr('artAlt'));}
 }
 // Bṛhat Saṃhitā, Iyer translation, chapters 98.6–11 and 99.2.
 const TITHI_GROUPS=[['Нанда','Бхадра','Віджая','Рікта','Пурна'],['Nanda','Bhadra','Vijaya','Rikta','Purna']];

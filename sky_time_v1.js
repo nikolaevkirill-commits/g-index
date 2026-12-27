@@ -417,7 +417,7 @@ function controls(host){
   const action=s.mode==='playing'?'pause':replayFromStart(s)?'replay':'play';
   const label=action==='play'?t('playFrom').replace('{time}',time):t(action);
   const caption=(action==='pause'?'Ⅱ ':'▶ ')+t(action);
-  if(play.textContent!==caption)play.textContent=caption;
+  text(play,caption);
   if(play.getAttribute('aria-label')!==label)play.setAttribute('aria-label',label);
   if(play.disabled===s.allowed)play.disabled=!s.allowed;
   const title=s.allowed?label:t('motion');
