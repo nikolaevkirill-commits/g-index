@@ -102,39 +102,40 @@ const compass=az=>COMPASS[lang()][Math.round(((az%360)+360)%360/45)%8];
 const moonPercent=n=>n+(lang()==='en'?'%':' %');
 const moonLight=n=>tr('Освітлено {pct} диска Місяця').replace('{pct}',moonPercent(n));
 const STR=[
- ['Небо зараз','Sky now','El cielo ahora','Le ciel en ce moment'],
+ ['Небо зараз над вами','The sky above you now','El cielo sobre usted ahora','Le ciel au-dessus de vous maintenant'],
  ['над горизонтом','above the horizon','sobre el horizonte','au-dessus de l’horizon'],
  ['під горизонтом','below the horizon','bajo el horizonte','sous l’horizon'],
- ['Освітлено {pct} диска Місяця','Moon: {pct} illuminated','Luna iluminada al {pct}','Lune éclairée à {pct}'],
+ ['Освітлено','Illuminated','Iluminada','Éclairée'],
  ['росте','waxing','creciente','croissante'],
  ['спадає','waning','menguante','décroissante'],
- ['Верх зображення спрямований до зеніту.','The top of the image points towards the zenith.','La parte superior de la imagen apunta al cenit.','Le haut de l’image pointe vers le zénith.'],
- ['Місце не вибрано. Північ угорі.','No location selected. North is at the top.','Sin ubicación seleccionada. El norte está arriba.','Aucun lieu sélectionné. Le nord est en haut.'],
- ['Натисніть «Місце» й виберіть місто, щоб побачити, які світила над горизонтом.','Choose a city under “Place” to see which objects are above the horizon.','Elige una ciudad en «Lugar» para ver qué astros están sobre el horizonte.','Choisissez une ville dans « Lieu » pour voir quels astres sont au-dessus de l’horizon.'],
+ ['Орієнтація: зеніт угорі, як на вашому небі.','Orientation: zenith up, as in your sky.','Orientación: cénit arriba, como en su cielo.','Orientation : zénith en haut, comme dans votre ciel.'],
+ ['Орієнтація: північ угорі (місце не задано).','Orientation: north up (no location set).','Orientación: norte arriba (sin ubicación).','Orientation : nord en haut (lieu non défini).'],
+ ['Вкажіть місце в «Місце», щоб побачити, що над горизонтом. Координати іншого міста не підставляються.','Set your location in “Place” to see what is above the horizon. Another city’s coordinates are not substituted.','Indique su ubicación en «Lugar» para ver qué hay sobre el horizonte. No se sustituyen coordenadas de otra ciudad.','Indiquez votre lieu dans « Lieu » pour voir ce qui est au-dessus de l’horizon. Les coordonnées d’une autre ville ne sont pas substituées.'],
  ['Сяйво','Aurora','Aurora','Aurore'],
- ['Орієнтовна геомагнітна широта','Estimated geomagnetic latitude','Latitud geomagnética aproximada','Latitude géomagnétique estimée'],
- ['За даними NOAA, орієнтовна межа спостережень сяйва за такого Kp — геомагнітна широта','NOAA reports auroras at this Kp down to a geomagnetic latitude of about','Según la NOAA, con este valor de Kp se han visto auroras hasta una latitud geomagnética de unos','Selon la NOAA, pour cette valeur de Kp, des aurores ont été observées jusqu’à une latitude géomagnétique d’environ'],
- ['Без даних Kp неможливо визначити межу видимості сяйва.','Without Kp data, we can’t estimate how far the aurora may extend.','Sin datos de Kp no podemos estimar hasta dónde podría verse la aurora.','Sans données sur l’indice Kp, nous ne pouvons pas estimer jusqu’où l’aurore pourrait être visible.'],
- ['Прогноз NOAA на 27 днів показує загальну тенденцію. За ним неможливо визначити межу видимості сяйва під час окремої бурі.','The NOAA 27-day outlook shows general trends. It can’t tell us how far the aurora may extend during a particular storm.','El pronóstico de la NOAA a 27 días indica la tendencia general. No permite estimar hasta dónde podría verse la aurora durante una tormenta concreta.','Les prévisions de la NOAA sur 27 jours indiquent une tendance générale. Elles ne permettent pas d’estimer jusqu’où l’aurore pourrait être visible lors d’un orage magnétique précis.'],
+ ['Ваша геомагнітна широта','Your geomagnetic latitude','Su latitud geomagnética','Votre latitude géomagnétique'],
+ ['За шкалою NOAA при такому Kp сяйво бачили до','On the NOAA scale, at this Kp aurora has been seen as low as','Según la escala NOAA, con este Kp la aurora se ha visto hasta','Selon l’échelle NOAA, à ce Kp l’aurore a été vue jusqu’à'],
+ ['Даних Kp немає — оцінки сяйва немає.','No Kp data — no aurora estimate.','Sin datos de Kp — sin estimación de aurora.','Pas de données Kp — pas d’estimation d’aurore.'],
+ ['27-денний орієнтир NOAA не прогнозує конкретну бурю, тому межу сяйва з нього не оцінюємо.','The NOAA 27-day outlook does not forecast a specific storm, so no aurora extent is derived from it.','La perspectiva de 27 días de NOAA no pronostica una tormenta concreta; no se estima de ella el límite de la aurora.','La tendance NOAA à 27 jours ne prévoit pas de tempête précise : aucune limite d’aurore n’en est déduite.'],
+ ['Це межа «бачили до», а не ймовірність; хмари й засвітка не враховані.','This is a “seen as low as” limit, not a probability; clouds and light pollution are not included.','Es un límite «se ha visto hasta», no una probabilidad; no incluye nubes ni contaminación lumínica.','C’est une limite « vue jusqu’à », pas une probabilité ; nuages et pollution lumineuse non pris en compte.'],
  ['Розрахунок','Calculation','Cálculo','Calcul'],
  ['прогноз Kp на добу','daily Kp forecast','pronóstico diario de Kp','prévision Kp journalière'],
 ];
 STR.push(
- ['Довідкові дані NOAA','NOAA reference data','Datos de referencia de la NOAA','Données de référence de la NOAA'],
- ['Для такого значення Kp NOAA не вказує граничної широти.','NOAA gives no latitude limit for this Kp value.','La NOAA no indica una latitud límite para este valor de Kp.','La NOAA n’indique pas de latitude limite pour cette valeur de Kp.'],
- ['Місцеву ймовірність появи сяйва за цією шкалою не визначають.','This scale doesn’t predict your chances of seeing the aurora here.','Esta escala no indica la probabilidad de ver la aurora aquí.','Cette échelle ne donne pas la probabilité de voir une aurore ici.'],
+ ['Орієнтир, не локальний прогноз','Reference, not a local forecast','Referencia, no un pronóstico local','Repère, pas une prévision locale'],
+ ['Для цього Kp шкала не задає числової межі широти.','For this Kp the scale gives no numeric latitude limit.','Para este Kp la escala no da un límite numérico de latitud.','Pour ce Kp, l’échelle ne donne pas de limite numérique de latitude.'],
+ ['Ймовірність побачити сяйво тут не розрахована.','The probability of seeing aurora here is not calculated.','No se calcula la probabilidad de ver auroras aquí.','La probabilité de voir une aurore ici n’est pas calculée.'],
  ['За денного світла сяйва не видно.','Aurora is not visible in daylight.','La aurora no es visible a la luz del día.','L’aurore n’est pas visible à la lumière du jour.'],
- ['Широту обчислено за дипольною моделлю IGRF-14 для 2025 року.','Latitude is estimated using the IGRF-14 dipole model for 2025.','La latitud se estima con el modelo dipolar IGRF-14 de 2025.','La latitude est estimée à partir du modèle dipolaire IGRF-14 de 2025.'],
- ['Kp за спостереженнями NOAA','Kp observed by NOAA','Kp observado por la NOAA','Kp observé par la NOAA'],
- ['Поточна оцінка Kp від GFZ','GFZ nowcast of Kp','Estimación actual de Kp del GFZ','Estimation actuelle de Kp par le GFZ'],
- ['Попередня оцінка Kp від NOAA','Provisional NOAA estimate of Kp','Estimación provisional de Kp de la NOAA','Estimation provisoire de Kp par la NOAA'],
- ['Добовий максимум (за київським часом) · прогноз NOAA на 3 дні','Daily maximum (Kyiv time) · NOAA 3-day forecast','Máximo diario (hora de Kyiv) · pronóstico de la NOAA a 3 días','Maximum quotidien (heure de Kyiv) · prévisions de la NOAA sur 3 jours'],
- ['Орієнтир на добу за UTC · прогноз NOAA на 27 днів','Daily estimate (UTC) · NOAA 27-day outlook','Tendencia diaria (UTC) · pronóstico de la NOAA a 27 días','Tendance quotidienne (UTC) · prévisions de la NOAA sur 27 jours'],
- ['Хмарність і світлове забруднення не враховано.','Clouds and light pollution are not included here.','No se incluyen nubes ni contaminación lumínica.','Nuages et pollution lumineuse non inclus.'],
+ ['Широта — наближення диполя IGRF-14, епоха 2025.','Latitude uses the IGRF-14 dipole approximation, epoch 2025.','Latitud aproximada con el dipolo IGRF-14, época 2025.','Latitude approchée par le dipôle IGRF-14, époque 2025.'],
+ ['Спостереження Kp NOAA','Observed NOAA Kp','Kp observado NOAA','Kp observé NOAA'],
+ ['Оцінка Kp GFZ','GFZ nowcast Kp','Kp estimado de GFZ','Kp estimé par GFZ'],
+ ['Попередня оцінка Kp NOAA','Provisional NOAA Kp estimate','Estimación provisional de Kp NOAA','Estimation provisoire Kp NOAA'],
+ ['Максимум за київську добу · прогноз NOAA, 3 дні','Maximum over the Kyiv day · NOAA 3-day forecast','Máximo del día de Kyiv · pronóstico NOAA de 3 días','Maximum sur la journée de Kyiv · prévision NOAA à 3 jours'],
+ ['Орієнтир на добу UTC · NOAA, 27 днів','UTC-day outlook · NOAA, 27 days','Perspectiva del día UTC · NOAA, 27 días','Tendance du jour UTC · NOAA, 27 jours'],
+ ['Хмари й засвітка тут не враховані.','Clouds and light pollution are not included here.','No se incluyen nubes ni contaminación lumínica.','Nuages et pollution lumineuse non inclus.'],
  ['Джерела','Sources','Fuentes','Sources'],
- ['Північ позначено з обох боків карти. Лінія показує горизонт.','North appears on both sides of the map. The line marks the horizon.','El norte aparece a ambos lados del mapa. La línea marca el horizonte.','Le nord figure des deux côtés de la carte. La ligne indique l’horizon.'],
- ['Не вдалося обчислити положення світил.','Couldn’t calculate the positions of celestial objects.','No se pudieron calcular las posiciones de los astros.','Impossible de calculer la position des astres.'],
- ['Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.','The calculation uses standard atmospheric refraction. It excludes local weather and terrain.','El cálculo tiene en cuenta la refracción atmosférica estándar. No incluye las condiciones meteorológicas locales ni el relieve.','Le calcul tient compte de la réfraction atmosphérique standard. Il exclut la météo locale et le relief.']
+ ['Північ на обох краях; лінія — горизонт.','North at both edges; the line is the horizon.','Norte en ambos extremos; la línea es el horizonte.','Nord aux deux extrémités ; la ligne est l’horizon.'],
+ ['Розрахунок неба недоступний.','Sky calculation unavailable.','Cálculo del cielo no disponible.','Calcul du ciel indisponible.'],
+ ['Звичайна атмосферна рефракція; погода й рельєф не враховані.','Standard atmospheric refraction; weather and terrain are not included.','Refracción atmosférica estándar; no incluye tiempo ni relieve.','Réfraction atmosphérique standard ; météo et relief non inclus.']
 );
 function geomagLat(lat,lon){
  const s=Math.sin(rad(lat))*Math.sin(rad(POLE.lat))+Math.cos(rad(lat))*Math.cos(rad(POLE.lat))*Math.cos(rad(lon-POLE.lon));
@@ -299,18 +300,18 @@ function auroraHtml(c){
  if(!c.loc)return '';
  const mlat=geomagLat(c.loc.lat,c.loc.lon),k=kpToday(),a=auroraFor(mlat,k.kp);
  const nf=new Intl.NumberFormat(window.NRLocale?.locale||'uk-UA',{maximumFractionDigits:2});
- const labels={observed:'Kp за спостереженнями NOAA',provisional:'Попередня оцінка Kp від NOAA',gfz:'Поточна оцінка Kp від GFZ',forecast3:'Добовий максимум (за київським часом) · прогноз NOAA на 3 дні',outlook27:'Орієнтир на добу за UTC · прогноз NOAA на 27 днів'};
+ const labels={observed:'Спостереження Kp NOAA',provisional:'Попередня оцінка Kp NOAA',gfz:'Оцінка Kp GFZ',forecast3:'Максимум за київську добу · прогноз NOAA, 3 дні',outlook27:'Орієнтир на добу UTC · NOAA, 27 днів'};
  // FP569d: a 27-day outlook value is a background expectation, not a storm forecast — no aurora extent from it.
- const body=(a.state==='no_kp'?tr('Без даних Kp неможливо визначити межу видимості сяйва.'):k.kind==='outlook27'?tr('Прогноз NOAA на 27 днів показує загальну тенденцію. За ним неможливо визначити межу видимості сяйва під час окремої бурі.'):a.limit?tr('За даними NOAA, орієнтовна межа спостережень сяйва за такого Kp — геомагнітна широта')+' '+a.limit+'°.':tr('Для такого значення Kp NOAA не вказує граничної широти.'))+' '+tr('Орієнтовна геомагнітна широта')+': '+nf.format(mlat)+'°.';
+ const body=(a.state==='no_kp'?tr('Даних Kp немає — оцінки сяйва немає.'):k.kind==='outlook27'?tr('27-денний орієнтир NOAA не прогнозує конкретну бурю, тому межу сяйва з нього не оцінюємо.'):a.limit?tr('За шкалою NOAA при такому Kp сяйво бачили до')+' ~'+a.limit+'°.':tr('Для цього Kp шкала не задає числової межі широти.'))+' '+tr('Ваша геомагнітна широта')+': ≈ '+nf.format(mlat)+'°.';
  const stamp=Number.isFinite(k.stamp)?(['forecast3','outlook27'].includes(k.kind)?tr('Розрахунок')+': ':'')+new Intl.DateTimeFormat(window.NRLocale?.locale||'uk-UA',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(k.stamp))+' UTC':'';
  // FP569l: one plain sentence first (NOAA scale vs your geomagnetic latitude); the technical lines follow.
  const li=Math.max(0,['uk','en','es','fr'].indexOf(window.NRLocale?.language||'uk'));
- const lead=a.state==='no_kp'?['Полярне сяйво · даних Kp зараз немає','Aurora · no current Kp data','Aurora · sin datos actuales de Kp','Aurore · pas de données Kp pour le moment'][li]
-  :k.kind==='outlook27'?['Полярне сяйво · доступний лише довгостроковий прогноз','Aurora · only the long-range outlook is available','Aurora · solo hay un pronóstico a largo plazo','Aurore · seules les prévisions à long terme sont disponibles'][li]
-  :a.limit&&Math.abs(mlat)>=a.limit?['За такого значення Kp полярне сяйво спостерігали й на подібних широтах. Видимість залежить від місцевих умов.','At this Kp, auroras have been seen at similar latitudes. Visibility depends on local conditions.','Con este valor de Kp se han visto auroras en latitudes similares. La visibilidad depende de las condiciones locales.','Des aurores ont été observées à des latitudes similaires pour cette valeur de Kp. La visibilité dépend des conditions locales.'][li]
-  :a.limit?['За такого значення Kp полярне сяйво спостерігали ближче до геомагнітних полюсів.','Aurora: the historical boundary for this Kp is closer to the geomagnetic poles.','Aurora: el límite histórico para este Kp está más cerca de los polos geomagnéticos.','Aurore : la limite historique pour ce Kp est plus proche des pôles géomagnétiques.'][li]
-  :['Полярне сяйво · межа видимості невідома','Aurora · visibility limit unknown','Aurora · límite de visibilidad desconocido','Aurore · limite de visibilité inconnue'][li];
- return `<div class="nr-sl-aurora" data-aurora="${a.state}" data-mlat="${mlat.toFixed(2)}" data-kp-kind="${k.kind}"><p class="nr-sl-aurora-lead"><b>${esc(lead)}</b></p><b>${esc(tr('Сяйво'))} · ${esc(tr('Довідкові дані NOAA'))}</b><p>${esc(body)}</p>${k.kp!==null?`<p>Kp ${esc(nf.format(k.kp))} · ${esc(tr(labels[k.kind]))} · ${esc(stamp)}</p>`:''}<p>${esc(tr('Місцеву ймовірність появи сяйва за цією шкалою не визначають.'))} ${c.hz.Sun?.altitude>0?esc(tr('За денного світла сяйва не видно.')):''}</p><small>${esc(tr('Хмарність і світлове забруднення не враховано.'))} ${esc(tr('Широту обчислено за дипольною моделлю IGRF-14 для 2025 року.'))}</small></div>`;
+ const lead=a.state==='no_kp'?['Сяйво: даних про бурю зараз немає.','Aurora: no storm data right now.','Aurora: sin datos de tormenta ahora.','Aurore : pas de données d’orage pour l’instant.'][li]
+  :k.kind==='outlook27'?['Сяйво: є лише далекий орієнтир — оцінки немає.','Aurora: only a long-range outlook — no estimate.','Aurora: solo hay una perspectiva lejana; sin estimación.','Aurore : seulement une tendance lointaine ; pas d’estimation.'][li]
+  :a.limit&&Math.abs(mlat)>=a.limit?['Сяйво: за такої бурі його бачили й на вашій широті — навіть за ясного неба видимість залежить від місцевих умов.','Aurora: storms like this were seen at your latitude — visibility depends on local conditions even under clear skies.','Aurora: con tormentas así se ha visto en su latitud; la visibilidad depende de las condiciones locales.','Aurore : vue à votre latitude lors de tels orages ; la visibilité dépend des conditions locales.'][li]
+  :a.limit?['Сяйво: історична межа для цього Kp лежить ближче до геомагнітних полюсів.','Aurora: the historical boundary for this Kp is closer to the geomagnetic poles.','Aurora: el límite histórico para este Kp está más cerca de los polos geomagnéticos.','Aurore : la limite historique pour ce Kp est plus proche des pôles géomagnétiques.'][li]
+  :['Сяйво: для цього Kp історична шкала NOAA не вказує межу широти.','Aurora: the NOAA historical scale gives no latitude boundary for this Kp.','Aurora: la escala histórica de NOAA no da un límite de latitud para este Kp.','Aurore : l’échelle historique de la NOAA ne donne aucune limite de latitude pour ce Kp.'][li];
+ return `<div class="nr-sl-aurora" data-aurora="${a.state}" data-mlat="${mlat.toFixed(2)}" data-kp-kind="${k.kind}"><p class="nr-sl-aurora-lead"><b>${esc(lead)}</b></p><b>${esc(tr('Сяйво'))} · ${esc(tr('Орієнтир, не локальний прогноз'))}</b><p>${esc(body)}</p>${k.kp!==null?`<p>Kp ${esc(nf.format(k.kp))} · ${esc(tr(labels[k.kind]))} · ${esc(stamp)}</p>`:''}<p>${esc(tr('Ймовірність побачити сяйво тут не розрахована.'))} ${c.hz.Sun?.altitude>0?esc(tr('За денного світла сяйва не видно.')):''}</p><small>${esc(tr('Хмари й засвітка тут не враховані.'))} ${esc(tr('Широта — наближення диполя IGRF-14, епоха 2025.'))}</small></div>`;
 }
 const plainSky=[
  {up:'Над горизонтом',none:'Усі вибрані світила зараз під горизонтом.',details:'Висота й азимут у градусах',note:'Положення над горизонтом саме по собі не гарантує видимості.',darkMoon:'Близько до молодика'},

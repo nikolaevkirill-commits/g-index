@@ -729,11 +729,26 @@ function mountCityPicker(){
  select.value=place()?.cityId||'';
 }
 function watchRoutes(){
+ // The shell may build its routes after DOMContentLoaded.
+ if(!document.getElementById('nrRoute-panch')||!document.getElementById('nrRoute-today')){
+  const ready=new MutationObserver(()=>{
+   if(document.getElementById('nrRoute-panch')&&document.getElementById('nrRoute-today')){
+    ready.disconnect();watchRoutes();
+   }
+  });
+  ready.observe(document.body,{childList:true,subtree:true});
+  return;
+ }
+ if(location.hash.split('?')[0]==='#panch')window.dispatchEvent(new Event('sr:sky-open'));
  const signature=()=>['today','panch'].map(name=>document.getElementById('nrRoute-'+name)?.classList.contains('active')).join('/');
  let previous=signature();
  const observer=new MutationObserver(()=>{
   const next=signature();
-  if(next!==previous){previous=next;sync();}
+  if(next!==previous){
+   previous=next;
+   if(location.hash.split('?')[0]==='#panch')window.dispatchEvent(new Event('sr:sky-open'));
+   sync();
+  }
  });
  for(const id of ['nrRoute-today','nrRoute-panch']){
   const route=document.getElementById(id);
@@ -827,6 +842,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 // the Sun, Mars, Jupiter and Saturn on lanes in the classical (Chaldean) order; each at its sidereal longitude
 // (Swiss Lahiri, SkyRhythmLunar), so the sign on the ring equals the sign used by the panchanga. R marks apparent
+if(typeof document!=='undefined'){
 // retrograde motion. The camera tilt and slow turn are decorative; positions follow the shared sky clock.
 (function(){
 'use strict';
@@ -1105,3 +1121,5 @@ document.addEventListener('nr:location',soon);addEventListener('hashchange',soon
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
+
+}
