@@ -217,21 +217,9 @@ function setSvg(node,key,value){
  const v=String(value);
  if(node.getAttribute(key)!==v)node.setAttribute(key,v);
 }
-function updateSky(chart,c,motionOnly=false){
- if(!motionOnly)chart.dataset.at=c.time.toISOString();
- // The dome reads numeric positions, not the hidden flat map's layout.
- // Restore the full label geometry synchronously on return to the flat view.
- if(chart.hasAttribute('data-dome-active')){
-  if(host.dataset.clockMode==='playing')return;
-  for(const dot of chart.querySelectorAll('.nr-sl-body')){
-   const h=c.hz[dot.dataset.body];
-   if(!h)continue;
-   const alt=h.altitude.toFixed(3),az=h.azimuth.toFixed(3);
-   if(dot.dataset.alt!==alt)dot.dataset.alt=alt;
-   if(dot.dataset.az!==az)dot.dataset.az=az;
-  }
-  return;
- }
+// Resolve all label collisions from the same sample before mutating the SVG.
+// Each chart retains one drawing record per body, independent of the clock metadata.
+function projectFlat(nodes,c){
  const W=360,H=180;
  // Labels only: shift a label down/up when it would overlap another one; the dot stays at the computed point.
  const placed=[],discs=BODIES.filter(b=>c.hz[b]).map(b=>({
@@ -262,18 +250,52 @@ function updateSky(chart,c,motionOnly=false){
    }
    placed.push({left,right:left+width,y:labelY});
   }
-  const dy=labelY-py;
-  const {dot,line,text}=flatNodes(chart).bodies.get(b);
-  const wrap=dot.hasAttribute('data-az')&&Math.abs(Number(dot.dataset.az)-h.azimuth)>180;
+  const part=nodes.bodies.get(b);
+  part.x=px;part.y=py;
+  part.dx=right?-gap:gap;part.dy=labelY-py;
+ }
+}
+function updateSky(chart,c,motionOnly=false){
+ const nodes=flatNodes(chart),dome=chart.hasAttribute('data-dome-active');
+ if(!motionOnly){
+  const at=c.time.toISOString();
+  // Even at the same time, the dome observer must see location changes.
+  if(dome||chart.dataset.at!==at)chart.dataset.at=at;
+ }
+ if(dome&&host.dataset.clockMode==='playing')return;
+ if(!dome)projectFlat(nodes,c);
+ for(const [b,part] of nodes.bodies){
+  const h=c.hz[b];if(!h)continue;
+  const {dot,line,text}=part;
+  // Publish the numeric coordinates together with data-at. Intermediate
+  // motion has its own position, including for crossings at north.
+  if(!motionOnly){
+   const alt=h.altitude.toFixed(3),az=h.azimuth.toFixed(3);
+   if(dot.dataset.alt!==alt)dot.dataset.alt=alt;
+   if(dot.dataset.az!==az)dot.dataset.az=az;
+   if(dome)part.previousAz=Number(az);
+  }
+  if(dome)continue;
+  const {x,y,dx,dy}=part;
+  const wrap=part.previousAz!==undefined&&Math.abs(part.previousAz-x)>180;
+  part.previousAz=Number(x.toFixed(3));
   if(wrap)dot.style.transition='none';
-  dot.style.transform='translate('+px.toFixed(1)+'px,'+py.toFixed(1)+'px)';
-  dot.dataset.alt=h.altitude.toFixed(3);dot.dataset.az=h.azimuth.toFixed(3);
-  dot.classList.toggle('is-below',h.altitude<=0);
-  const dx=right?-gap:gap;
-  // Stable local coordinates avoid invalidating SVG text layout as the group moves.
-  const localY=dy;
-  setSvg(line,'x2',dx);setSvg(line,'y2',localY-3);
-  setSvg(text,'x',dx);setSvg(text,'y',localY);setSvg(text,'text-anchor',right?'end':'start');
+  const transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';
+  if(part.transform!==transform){dot.style.transform=transform;part.transform=transform;}
+  const below=h.altitude<=0;
+  if(part.below!==below){dot.classList.toggle('is-below',below);part.below=below;}
+  // Hidden leaders and labels have no visual work between clock updates.
+  // Always reconcile on rise, seek, pause, stop and return from 3D.
+  if(!below||!motionOnly){
+   if(part.labelX!==dx){
+    setSvg(line,'x2',dx);setSvg(text,'x',dx);setSvg(text,'text-anchor',dx<0?'end':'start');
+    part.labelX=dx;
+   }
+   if(part.labelY!==dy){
+    setSvg(line,'y2',dy-3);setSvg(text,'y',dy);
+    part.labelY=dy;
+   }
+  }
   if(wrap){
    // Paint the north crossing without interpolating across the entire map.
    // Avoid a synchronous layout for each planet. The latest crossing owns cleanup.

@@ -7864,7 +7864,7 @@ body.fp434-app main#mainContent{padding-inline:24px!important}
 <script src="festival_evidence_v1.js" defer></script>
 <script src="festival_astronomy_adapter_v1.js" defer></script>
 <script src="festival_decision_view_v1.js" defer></script>
-<style data-inline-source="dayline_view_v1.css" data-css-sha256="b4d87b4a86100f419244b0d74fd6751352e9e0de1ba64523f9212bc78c3f345f">
+<style data-inline-source="dayline_view_v1.css" data-css-sha256="3e38935271393ba1fba1922678dd06cc7e6bd06a330f32f699514666d0d95de8">
 /* DayLine uses the same Nocturne tokens as the native shell. */
 .sr-dayline,.sr-dl-dialog{--dl-bg:#131d30;--dl-surface:#19243a;--dl-text:#f3efe6;--dl-muted:#c4cede;--dl-line:#65728a;--dl-accent:#f0cc87;--dl-day:#536784;--dl-night:#0c1220;color:var(--dl-text);background:var(--dl-bg);border:1px solid var(--dl-line);border-radius:18px;padding:20px;font:15px/1.6 system-ui,sans-serif;overflow-wrap:anywhere;color-scheme:dark}
 .nr-overview .sr-dayline :is(h2,h3,p,li,label,summary,small){color:var(--dl-text)!important}.nr-overview .sr-dayline h2{font:28px/1.2 Georgia,serif!important;margin:0!important;display:block!important}.sr-dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.sr-dayline [data-place]{margin:3px 0 16px!important}.sr-dayline .sr-dl-muted,.sr-dl-dialog .sr-dl-muted{color:var(--dl-muted)!important;font-size:12px!important}
@@ -7897,10 +7897,15 @@ body:has(.nr-route.active [data-offline-asof]:not([hidden])) #offlineBanner,body
 html.wow body #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline [data-track]>button{width:auto!important;min-width:44px;max-width:none!important;padding:0 10px!important;border-radius:22px!important;white-space:nowrap!important}
 
 /* Physical Sun view and its shared local clock. */
-.sr-time-sun{--sky-light:0;--sky-twilight:0;--sun-x:50%;margin:0 0 16px;border:1px solid #526585;border-radius:20px;color:#f4f0ff;background:#111a30;overflow:hidden;min-width:0}
+/* Keep solar values on the background renderer, out of the control subtree. */
+@property --sr-atmosphere-light{syntax:"<number>";inherits:false;initial-value:0}
+@property --sr-atmosphere-glow{syntax:"<number>";inherits:false;initial-value:0}
+@property --sr-atmosphere-x{syntax:"<percentage>";inherits:false;initial-value:50%}
+.sr-time-stage{--sr-atmosphere-light:0;--sr-atmosphere-glow:0;--sr-atmosphere-x:50%}
+.sr-time-sun{margin:0 0 16px;border:1px solid #526585;border-radius:20px;color:#f4f0ff;background:#111a30;overflow:hidden;min-width:0}
 .sr-time-stage{padding:12px 14px 6px;background:
- radial-gradient(ellipse at var(--sun-x) 54%,rgb(255 170 69 / calc(.63 * var(--sky-twilight))) 0%,transparent 57%),
- linear-gradient(180deg,rgb(19 69 135 / calc(.2 + .62 * var(--sky-light))),rgb(214 130 51 / calc(.46 * var(--sky-light))) 66%,#0b132a 100%),
+ radial-gradient(ellipse at var(--sr-atmosphere-x) 54%,rgb(255 170 69 / calc(.63 * var(--sr-atmosphere-glow))) 0%,transparent 57%),
+ linear-gradient(180deg,rgb(19 69 135 / calc(.2 + .62 * var(--sr-atmosphere-light))),rgb(214 130 51 / calc(.46 * var(--sr-atmosphere-light))) 66%,#0b132a 100%),
  url('sky_panorama_v1.webp') center 46%/cover}
 .sr-time-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sr-time-title h2{font:600 20px/1.2 'Literata',Georgia,serif;margin:0;color:inherit}
@@ -7979,8 +7984,8 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 /* Daylight and twilight follow the calculated solar altitude. */
 .sr-time-stage{
  background:
- radial-gradient(ellipse at var(--sun-x) 52%,rgb(255 153 66 / calc(.8 * var(--sky-twilight))) 0%,transparent 65%),
- linear-gradient(180deg,rgb(16 40 89 / calc(.12 + .66 * var(--sky-light))),rgb(238 150 74 / calc(.56 * var(--sky-light))) 62%,#0b132a 100%),
+ radial-gradient(ellipse at var(--sr-atmosphere-x) 52%,rgb(255 153 66 / calc(.8 * var(--sr-atmosphere-glow))) 0%,transparent 65%),
+ linear-gradient(180deg,rgb(16 40 89 / calc(.12 + .66 * var(--sr-atmosphere-light))),rgb(238 150 74 / calc(.56 * var(--sr-atmosphere-light))) 62%,#0b132a 100%),
  url('sky_panorama_v1.webp') center 46%/cover;
 }
 .sr-time-stage [data-time-alt]{font-variant-numeric:tabular-nums}

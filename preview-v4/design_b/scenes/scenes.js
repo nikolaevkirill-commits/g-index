@@ -156,7 +156,20 @@ const ownWeekMove=r=>{const nodes=[...r.addedNodes,...r.removedNodes];return nod
 const clockPanel='[data-sky-clock],[data-sky-live],[data-sky-orrery],[data-moon-hero],[data-kp-pulse],.sr-p0-sky-preview,[data-sun-first-screen],.sr-dayline [data-dl-civil],.sr-dayline [data-moment],.sr-dayline [data-solar-profile]';
 const clockSample=r=>(r.target.nodeType===1?r.target:r.target.parentElement)?.closest(clockPanel);
 const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)||clockSample(r)))return; // власні вставки сцен ігноруємо; видалення сцени чужим рендером — перемонтовуємо
-  if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mount();watchScores()})}if(document.querySelector('#nrRoute-today.active'))fitSoon();});
+  if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mount();watchScores()})}
+  // Clock samples and updates in other routes cannot change the space
+  // above the plan. Refit on replacement, content above it or navigation.
+  const route=document.querySelector('#nrRoute-today.active');
+  if(!route)return;
+  const overview=route.querySelector('[data-overview="today"]');
+  const hero=overview?.querySelector(':scope > .nr-o-hero');
+  if(recs.some(r=>{
+   const el=r.target.nodeType===1?r.target:r.target.parentElement;
+   if(!el||clockSample(r)||ours(r)||ownWeekMove(r))return false;
+   return el===overview||hero?.contains(el)||el.contains(overview)||
+    el.closest('body>header,#mobileNav')||(route.contains(el)&&!overview?.contains(el));
+  }))fitSoon();
+});
 
 /* ---------- Вхід екрана й зміна бала ---------- */
 function enter(el,dy=10,dur=320){if(!el||!motionOn()||!el.animate)return;el.animate([{opacity:0,transform:`translateY(${dy}px)`},{opacity:1,transform:'none'}],{duration:dur,easing:'cubic-bezier(.2,.8,.2,1)'})}

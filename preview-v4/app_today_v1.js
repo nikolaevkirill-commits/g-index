@@ -13,6 +13,7 @@ function syncHeroSkySoon(root,clock){
   if(root===heroRoot){heroClock=null;cancelAnimationFrame(HERO_SKY.raf);HERO_SKY.raf=0;}
   return;
  }
+ if(root!==heroRoot)heroClock=null;
  heroRoot=root;
  if(clock)heroClock=clock;
  if(heroSkyPending)return;
@@ -43,14 +44,29 @@ function syncAlert(root){
 // FP573: «Живе небо» — the day card shows the real sky of the shown moment and place: colour from the Sun altitude,
 // Sun and Moon at their azimuth/altitude (view to the south, east on the left), the Moon in its real phase, stars
 // after civil dusk and an aurora band only when NOAA forecasts a storm. Decorative: aria-hidden, no layout change.
+const heroReduce=matchMedia('(prefers-reduced-motion: reduce)');
 const HERO_SKY={raf:0,timer:0,canvas:null,visible:true,watcher:null,events:null};
 function observeHero(canvas,root){
  if(HERO_SKY.canvas===canvas)return;
  HERO_SKY.watcher?.disconnect();HERO_SKY.canvas=canvas;HERO_SKY.visible=true;
+ HERO_SKY.resize?.disconnect();HERO_SKY.size=null;HERO_SKY.state=null;
+ // The canvas is absolutely sized in CSS. Paint its first frame at the
+ // observed size, without forcing layout after insertion or changing CSS.
+ if(window.ResizeObserver){
+  HERO_SKY.resize=new ResizeObserver(entries=>{
+   const {target,contentRect:r}=entries.at(-1);
+   if(target!==HERO_SKY.canvas||!r.width||!r.height)return;
+   const first=!HERO_SKY.size;
+   HERO_SKY.size=r;
+   if(HERO_SKY.visible&&HERO_SKY.state&&!target.hidden&&heroActive(root)&&(first||!heroSkyPending))
+    drawHeroSky(target,HERO_SKY.state,HERO_SKY.time);
+  });
+  HERO_SKY.resize.observe(canvas);
+ }
  if(!window.IntersectionObserver)return;
  HERO_SKY.watcher=new IntersectionObserver(entries=>{
   const entry=entries.at(-1);
-  if(entry.target!==HERO_SKY.canvas)return;
+  if(entry.target!==HERO_SKY.canvas||HERO_SKY.visible===entry.isIntersecting)return;
   HERO_SKY.visible=entry.isIntersecting;
   if(!HERO_SKY.visible){cancelAnimationFrame(HERO_SKY.raf);HERO_SKY.raf=0;}
   else syncHeroSkySoon(root);
@@ -59,7 +75,7 @@ function observeHero(canvas,root){
 }
 function heroSkyState(snap){
  const A=window.Astronomy;if(!A||!snap?.loc)return null;
- const at=new Date(snap.at);
+ const at=snap.at;
  let sample;
  try{sample=window.SRSkyTime.skySample(snap);}catch(_){return null;}
  const {sun,moon}=sample;if(!moon)return null;
@@ -67,7 +83,7 @@ function heroSkyState(snap){
  // The detailed clock only computes phase above the horizon. The hero also
  // shows the Moon up to four degrees below it during rise and set.
  if(moon.alt>=-4&&moon.az>=60&&moon.az<=300&&(!Number.isFinite(phase)||!Number.isFinite(illum))){
-  try{phase=A.MoonPhase(at);illum=A.Illumination('Moon',at).phase_fraction;}catch(_){return null;}
+  try{const when=new Date(at);phase=A.MoonPhase(when);illum=A.Illumination('Moon',when).phase_fraction;}catch(_){return null;}
  }
  const scene=document.querySelector('#nrRoute-today [data-space-scene=today]');
  const level=Number(scene?.dataset.level)||0;
@@ -81,20 +97,37 @@ function skyColours(alt){
  if(alt<8)return ['#1f3a78','#5a6fae','#e3a77a'];
  return ['#173a7a','#3d6fb3','#86b3df'];
 }
+// Only the fixed sky geometry is reusable. Solar and lunar positions,
+// twilight, storm strength and twinkle are sampled anew on every paint.
+let geometry;
+function heroGeometry(W,band,horizon){
+ if(geometry?.W===W&&geometry.band===band)return geometry;
+ const hills=[],stars=[];
+ for(let x=0;x<=W;x+=12)hills.push(horizon-4-3*Math.sin(x/37)-2*Math.sin(x/11));
+ let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ for(let i=0;i<Math.round(W*band/1500);i++){
+  const x=rnd()*W;
+  stars.push({x,y:rnd()*horizon*.95,r:(rnd()*1.6+.6)/2,alpha:.5+.5*x/W});
+ }
+ return geometry={W,band,hills,stars};
+}
 function drawHeroSky(canvas,state,t){
- const r=window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
+ HERO_SKY.time=t;
+ if(HERO_SKY.resize&&!HERO_SKY.size)return;
+ const r=HERO_SKY.size||window.SRSkyTime?.canvasSize?.(canvas)||canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),W=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
  const w=Math.floor(W*dpr),h=Math.floor(H*dpr);
  if(canvas.width!==w)canvas.width=w;
  if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  const band=Math.min(H,300),horizon=band*0.88,c=skyColours(state.sun.alt);
+ const {stars,hills}=heroGeometry(W,band,horizon);
  const sky=g.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,c[0]);sky.addColorStop(.6,c[1]);sky.addColorStop(1,c[2]);
  g.fillStyle=sky;g.fillRect(0,0,W,horizon);
  g.fillStyle='rgba(10,15,36,1)';
  const dark=state.sun.alt<-6;
  if(dark){ // deterministic stars
-  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  for(let i=0;i<Math.round(W*band/1500);i++){const x=rnd()*W,y=rnd()*horizon*.95,s=rnd()*1.6+.6,tw=t?(.6+.4*Math.sin(t/900+i)):.85;g.globalAlpha=Math.min(1,(state.sun.alt<-12?1:.6)*tw*(.5+.5*x/W));g.fillStyle='#fff';g.beginPath();g.arc(x,y,s/2,0,Math.PI*2);g.fill();}
+  g.fillStyle='#fff';
+  for(let i=0;i<stars.length;i++){const {x,y,r,alpha}=stars[i],tw=t?(.6+.4*Math.sin(t/900+i)):.85;g.globalAlpha=Math.min(1,(state.sun.alt<-12?1:.6)*tw*alpha);g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}
   g.globalAlpha=1;
  }
  if(state.level>0){ // aurora only on a NOAA storm forecast; stronger storms reach lower
@@ -119,7 +152,7 @@ function drawHeroSky(canvas,state,t){
   g.restore();}
  // ground and readability scrim (text sits on the left)
  // a low hill line, then fade into the card colour below the sky band
- g.fillStyle='#0a0f24';g.beginPath();g.moveTo(0,horizon);for(let x=0;x<=W;x+=12)g.lineTo(x,horizon-4-3*Math.sin(x/37)-2*Math.sin(x/11));g.lineTo(W,band);g.lineTo(0,band);g.closePath();g.fill();
+ g.fillStyle='#0a0f24';g.beginPath();g.moveTo(0,horizon);for(let i=0;i<hills.length;i++)g.lineTo(i*12,hills[i]);g.lineTo(W,band);g.lineTo(0,band);g.closePath();g.fill();
  const ground=g.createLinearGradient(0,horizon,0,Math.min(H,band+60));ground.addColorStop(0,'rgba(10,15,36,1)');ground.addColorStop(1,'rgba(10,15,36,0)');g.fillStyle=ground;g.fillRect(0,horizon,W,Math.min(H,band+60)-horizon);
  const scrim=g.createLinearGradient(0,0,W,0);scrim.addColorStop(0,'rgba(6,10,28,.78)');scrim.addColorStop(.45,'rgba(6,10,28,.5)');scrim.addColorStop(1,'rgba(6,10,28,.08)');g.fillStyle=scrim;g.fillRect(0,0,W,band);
 }
@@ -132,7 +165,7 @@ function syncHeroSky(root,clock){
  const snap=clock||window.SRSkyTime?.snapshot?.();
  const state=heroSkyState(snap);if(!state){canvas.hidden=true;cancelAnimationFrame(HERO_SKY.raf);HERO_SKY.raf=0;return;}
  if(canvas.hidden)canvas.hidden=false;
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
+ const reduce=heroReduce.matches||document.documentElement.dataset.motion==='off'||document.documentElement.classList.contains('nr-design-motion-off');
  HERO_SKY.state=state;
  // During playback the shared clock supplies the samples and drives the sky.
  HERO_SKY.animate=snap.mode!=='playing'&&!reduce&&(state.sun.alt<-6||state.level>0);
@@ -145,7 +178,7 @@ function advanceHero(t){
  HERO_SKY.raf=0;
  const {canvas,state,animate,visible,last}=HERO_SKY;
  if(!animate||!visible||!canvas?.isConnected||!heroActive(heroRoot))return;
- if(t-last>=66){HERO_SKY.last=t;drawHeroSky(canvas,state,t);}
+ if(!heroSkyPending&&t-last>=66){HERO_SKY.last=t;drawHeroSky(canvas,state,t);}
  HERO_SKY.raf=requestAnimationFrame(advanceHero);
 }
 // FP573: Today keeps the day card, Sun, space weather, day line, week and signals open. NOAA warnings, the planet
@@ -197,7 +230,13 @@ function watch(){
  for(const ev of ['resize','hashchange'])window.addEventListener(ev,()=>syncHeroSkySoon(root),options);
  document.addEventListener('visibilitychange',()=>syncHeroSkySoon(root),options);
  // The space card updates its tone in place or by replacement; the hero may re-render its children.
- new MutationObserver(()=>syncAlert(root)).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-tone','data-level']});
+ new MutationObserver(records=>{
+  for(const r of records){
+   if(r.target===root||r.target.closest('.nr-o-hero,[data-space-scene=today]')){
+    syncAlert(root);break;
+   }
+  }
+ }).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-tone','data-level']});
 }
 window.NRAppToday={arrange:()=>{const r=document.querySelector('#nrRoute-today [data-overview="today"]');return r?arrange(r):false},order:ORDER};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();

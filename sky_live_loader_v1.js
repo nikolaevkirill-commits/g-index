@@ -60,7 +60,9 @@ const labels={
     const a=j*rad;
     row.push(Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b));
    }
-   rows.push({vertices:new Float64Array(row),latitude:k});
+   rows.push({vertices:new Float64Array(row),latitude:k,
+    // Chord to a vertex six longitude steps away, with a rounding margin.
+    radius:2*Math.cos(b)*Math.sin(9*rad)+1e-9});
   }
   return rows;
  }
@@ -105,10 +107,22 @@ const labels={
   // The corner ray bounds the visible cone. Include a whole grid
   // segment and the stroke margin so edge-crossing lines survive.
   const cone=Math.atan2(Math.hypot(w/2+2,h/2+2),f)/rad+3;
-  for(const {vertices:row,latitude} of grid){
+  // Reject whole arcs against the four viewport side planes. The centre
+  // dot product plus the chord radius times the plane normal length
+  // bounds every vertex. Both endpoints stay in the path traversal.
+  const halfX=w/2+1,halfY=h/2+1,nx=Math.hypot(f,halfX),ny=Math.hypot(f,halfY);
+  for(const {vertices:row,latitude,radius} of grid){
    if(Math.abs(latitude-pitch)>cone)continue;
-   let prev=false,pen=false,side=0,px,py;
+   let prev=false,pen=false,side=0,px,py,skipTo=0;
    for(let j=0;j<row.length;j+=3){
+    if(j<skipTo){j=skipTo;prev=pen=false;}
+    if(j%36===0&&j+36<row.length){
+     const mid=j+18;
+     const n=row[mid+1]*cosYaw+row[mid]*sinYaw,z=c*n+s*row[mid+2];
+     const x=row[mid]*cosYaw-row[mid+1]*sinYaw,y=s*n-c*row[mid+2];
+     if(z+radius<.02||Math.abs(x)*f-z*halfX>radius*nx||
+        Math.abs(y)*f-z*halfY>radius*ny)skipTo=j+36;
+    }
     const east=row[j],north=row[j+1],up=row[j+2];
     const n=north*cosYaw+east*sinYaw,z=c*n+s*up;
     if(z<.02){prev=pen=false;continue;}
@@ -176,10 +190,11 @@ const labels={
     return {east:Math.sin(a),north:Math.cos(a),horizontal:Math.cos(u),up:Math.sin(u)};
    });
   }
-  function mix(p,a,b,t){
+  function mix(out,a,b,t){
    const l=(1-t)*a.horizontal,r=t*b.horizontal;
    const x=l*a.east+r*b.east,y=l*a.north+r*b.north;
-   return {...p,az:wrap(Math.atan2(x,y)/rad),alt:Math.atan2((1-t)*a.up+t*b.up,Math.hypot(x,y))/rad};
+   out.az=wrap(Math.atan2(x,y)/rad);
+   out.alt=Math.atan2((1-t)*a.up+t*b.up,Math.hypot(x,y))/rad;
   }
 
   // A dedicated rendering context owns the interpolated layer. Absolute
@@ -196,7 +211,10 @@ const labels={
    raf=self.requestAnimationFrame(sample);
    if(i===0)return;
    const from=queue[i-1],to=queue[i],t=(now-from.stamp)/(to.stamp-from.stamp);
-   const points=from.points.map((p,j)=>mix(p,from.angles[j],to.angles[j],t));
+   // Scratch positions stay private to this interval in the motion worker.
+   // Never mutate the ephemeris or reuse a posted history record.
+   const points=from.scratch??=from.points.map(p=>({...p}));
+   for(let j=0;j<points.length;j++)mix(points[j],from.angles[j],to.angles[j],t);
    const target=points.find(p=>p.body===from.selected);
    const yaw=target?.az??from.yaw,pitch=target?.alt??from.pitch;
    paint(layer,{...from,yaw,pitch,points,fraction:from.fraction+t*(to.fraction-from.fraction)});
@@ -513,7 +531,11 @@ document.addEventListener('toggle',e=>{
      if(!active||!panel.open||!canvas.isConnected||frame.at<svg.dataset.at||shown&&same(shown,frame)){
       data.close();scheduleAhead();return;
      }
-     if(endMs!==null&&Date.parse(frame.at)===endMs)terminal={frame,image:data,ms:endMs};
+     if(endMs!==null&&Date.parse(frame.at)===endMs){
+      terminal={frame,image:data,ms:endMs};
+      // Prepare the caption together with the exact endpoint bitmap.
+      stopLabel={yaw:frame.yaw,pitch:frame.pitch,value:formatLabel(frame.yaw,frame.pitch)};
+     }
      else{drop();ready={frame,image:data};}
      if(frame.at===svg.dataset.at)flush();
      else if(ready?.frame===frame&&!terminal&&endMs!==null)scheduleAhead();
@@ -661,10 +683,13 @@ document.addEventListener('toggle',e=>{
   // motion pixel shows under the base's antialiased rounded edge.
   if(overlay&&baseOpaque&&!running&&!onTop&&overlay.style.opacity!=='0')overlay.style.opacity='0';
  }
- let labelYaw,labelPitch,labelValue;
+ let labelYaw,labelPitch,labelValue,stopLabel;
+ function formatLabel(yaw,pitch){
+  return words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
+ }
  function updateLabel({yaw,pitch}){
   if(yaw===labelYaw&&pitch===labelPitch&&out.firstChild?.data===labelValue)return;
-  const val=words[2]+' '+number.format((Math.round(yaw*10)%3600)/10)+'° · '+words[3]+' '+number.format(pitch)+'°';
+  const val=stopLabel&&Object.is(yaw,stopLabel.yaw)&&Object.is(pitch,stopLabel.pitch)?stopLabel.value:formatLabel(yaw,pitch);
   labelYaw=yaw;labelPitch=pitch;labelValue=val;
   if(out.firstChild?.nodeType===3){if(out.firstChild.data!==val)out.firstChild.data=val;}
   else out.textContent=val;

@@ -413,7 +413,7 @@ function controls(host){
   range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
-  range.setAttribute('aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
+  writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
   const action=s.mode==='playing'?'pause':replayFromStart(s)?'replay':'play';
   const label=action==='play'?t('playFrom').replace('{time}',time):t(action);
   const caption=(action==='pause'?'Ⅱ ':'▶ ')+t(action);
@@ -492,27 +492,23 @@ function renderFirstSky(s,orbit,x,y){
   firstSky=document.createElement('section');
   firstSky.className='sr-p0-sky-preview';
   firstSky.dataset.placement='after-hero';
-  firstSky.setAttribute('translate','no');
+  writeAttribute(firstSky,'translate','no');
   firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg>';
   const button=firstSky.querySelector('button');
   button.onclick=()=>{
    if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
- if(!playing||previewLarge===undefined){
-  const style=getComputedStyle(document.documentElement);
-  previewLarge=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
- }
  const large=previewLarge;
  firstSky.toggleAttribute('data-large-text',large);
  const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
  if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
- firstSky.hidden=false;
+ if(firstSky.hidden)firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
  const button=firstSky.querySelector('button'),time=button.querySelector('time');
  const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):{at:s.at,kind:'selected'};
  const preview=firstSky.querySelector('svg');
- preview.setAttribute('aria-label',t('title'));
+ writeAttribute(preview,'aria-label',t('title'));
  writeAttribute(preview.querySelector('path'),'d',orbit);
  const disc=preview.querySelector('circle');
  if(playing)trackSun(disc,s);
@@ -521,8 +517,8 @@ function renderFirstSky(s,orbit,x,y){
  }else{
   writeAttribute(disc,'cx',x);writeAttribute(disc,'cy',y);
  }
- firstSky.setAttribute('aria-label',t('lens'));
- button.disabled=!event;
+ writeAttribute(firstSky,'aria-label',t('lens'));
+ if(button.disabled===!!event)button.disabled=!event;
  if(!event){
   delete button.dataset.at;button.removeAttribute('aria-label');time.removeAttribute('datetime');time.textContent='';
   button.firstElementChild.textContent=t('upcoming')+' · '+t('unavailable');return;
@@ -530,11 +526,11 @@ function renderFirstSky(s,orbit,x,y){
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
  const format=!newDay?null:new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
- button.dataset.at=moment.toISOString();
- time.dateTime=button.dataset.at;
+ writeAttribute(button,'data-at',moment.toISOString());
+ writeAttribute(time,'datetime',button.dataset.at);
  text(time,newDay?format.format(moment):timeText(event.at,s.zone));
- button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc);
- button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
+ text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
+ writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
 
 function paintNextSky(panel,s,loc){
@@ -550,11 +546,15 @@ function paintNextSky(panel,s,loc){
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
  const line=document.createElement('small');line.className='sr-time-next';line.append(short,time,long);
  button.append(line);
- button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);button.dataset.at=time.dateTime;
+ button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);writeAttribute(button,'data-at',time.dateTime);
  const city=placeLabel(loc);
- button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
+ writeAttribute(button,'aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
 function renderToday(s){
+ if(!playing||previewLarge===undefined){
+  const style=getComputedStyle(document.documentElement);
+  previewLarge=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+ }
  const loc=s.loc, panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
   if(chartKey!==key){
@@ -584,21 +584,23 @@ function renderToday(s){
   const marker=svg.querySelector('[data-time-sun]');
   if(playing)trackSun(marker,s);
   if(!movingTracks.has(marker))marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
-  marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
-  panel.style.setProperty('--sky-light',daylight.toFixed(3));
-  panel.style.setProperty('--sky-twilight',twilight.toFixed(3));
-  panel.style.setProperty('--sun-x',(100*x/390).toFixed(2)+'%');
+  writeAttribute(marker,'data-alt',alt.toFixed(3));writeAttribute(marker,'data-at',new Date(s.at).toISOString());
+  // Only the scenery receives the changing light. Keep controls and text outside.
+  const backdrop=panel.querySelector('.sr-time-stage');
+  backdrop.style.setProperty('--sr-atmosphere-light',daylight.toFixed(3));
+  backdrop.style.setProperty('--sr-atmosphere-glow',twilight.toFixed(3));
+  backdrop.style.setProperty('--sr-atmosphere-x',(100*x/390).toFixed(2)+'%');
 
   // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
   const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
-   if(inDay){const nx=X((n-s.start)/(s.end-s.start));nowG.setAttribute('transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
+   if(inDay){const nx=X((n-s.start)/(s.end-s.start));writeAttribute(nowG,'transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
   try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
-  panel.dataset.sun=alt>=0?'above':'below';
+  writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
-  panel.dataset.clockMode=s.mode;
+  writeAttribute(panel,'data-clock-mode',s.mode);
   svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
-  svg.setAttribute('aria-label',t(alt>=0?'sun':'below'));
-  panel.querySelector('[data-time-alt]').textContent=timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below');
+  writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
+  text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
  }catch{
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
@@ -688,7 +690,7 @@ function canvasSize(canvas){
   canvasSizes.set(canvas,size);
   new ResizeObserver(entries=>{
    for(const {target,contentRect} of entries){
-    if(contentRect.width&&contentRect.height)canvasSizes.set(target,contentRect);
+    canvasSizes.set(target,contentRect);
    }
   }).observe(canvas);
  }
@@ -919,27 +921,44 @@ function draw(canvas,s,t){
 function render(host){
  const s=state(),w=words();if(!s){host.hidden=true;return;}host.hidden=false;view.state=s;
  const canvas=host.querySelector('canvas'),list=host.querySelector('ul');
- canvas.setAttribute('aria-label',w.chart+s.bodies.map(o=>w.names[o.body]+' — '+w.signs[Math.floor(o.lon/30)]+(o.retro?' ('+w.retro+')':'')).join('; '));
- list.replaceChildren(...s.bodies.map(o=>{const li=document.createElement('li');const deg=Math.floor(o.lon%30);li.innerHTML='';const dot=document.createElement('span');dot.className='sr-or-dot';dot.style.background=COLOR[o.body];const b=document.createElement('b');b.textContent=w.names[o.body];li.append(dot,b,' '+w.signs[Math.floor(o.lon/30)]+' '+deg+'°'+(o.retro?' · R ('+w.retro+')':''));return li;}));
- host.querySelector('h3').textContent=w.title;host.querySelector('.sr-or-lead').textContent=w.lead;host.querySelector('.sr-or-note').textContent=w.note;
+ const label=w.chart+s.bodies.map(o=>w.names[o.body]+' — '+w.signs[Math.floor(o.lon/30)]+(o.retro?' ('+w.retro+')':'')).join('; ');
+ if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
+ // Keep one accessible list and update only values that changed.
+ const put=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+ for(const [i,o] of s.bodies.entries()){
+  let row=list.children[i];
+  if(!row){
+   row=document.createElement('li');
+   const dot=document.createElement('span');dot.className='sr-or-dot';
+   row.append(dot,document.createElement('b'),document.createTextNode(''));list.append(row);
+  }
+  if(row.firstChild.dataset.body!==o.body){
+   row.firstChild.dataset.body=o.body;row.firstChild.style.background=COLOR[o.body];
+  }
+  put(row.children[1],w.names[o.body]);
+  put(row.lastChild,' '+w.signs[Math.floor(o.lon/30)]+' '+Math.floor(o.lon%30)+'°'+(o.retro?' · R ('+w.retro+')':''));
+ }
+ while(list.children.length>s.bodies.length)list.lastElementChild.remove();
+ put(host.querySelector('h3'),w.title);put(host.querySelector('.sr-or-lead'),w.lead);put(host.querySelector('.sr-or-note'),w.note);
  animate(host);
 }
 function animate(host){
- cancelAnimationFrame(view.raf);
  const canvas=host.querySelector('canvas'),still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
+ if(view.host===host&&view.raf&&!still&&view.visible&&!document.hidden&&host.closest('#nrRoute-panch.active'))return;
+ cancelAnimationFrame(view.raf);view.raf=0;
  if(view.host!==host){
   view.observer?.disconnect();view.host=host;view.visible=!window.IntersectionObserver;
   if(window.IntersectionObserver){
    view.observer=new IntersectionObserver(entries=>{
     if(view.host!==host)return;
     view.visible=entries.at(-1).isIntersecting;
-    if(view.visible)animate(host);else cancelAnimationFrame(view.raf);
+    if(view.visible)animate(host);else{cancelAnimationFrame(view.raf);view.raf=0;}
    });
    view.observer.observe(canvas);
   }
  }
  if(!view.visible||!host.closest('#nrRoute-panch.active')||document.hidden)return;
- const frame=t=>{if(!host.isConnected||host.hidden||document.hidden||!view.visible)return;if(!view.last)view.last=t;const dt=t-view.last;
+ const frame=t=>{view.raf=0;if(!host.isConnected||host.hidden||document.hidden||!view.visible||!host.closest("#nrRoute-panch.active"))return;if(!view.last)view.last=t;const dt=t-view.last;
   if(still||dt>=50){if(!still)view.yaw=(view.yaw+dt*0.004)%360;view.last=t;draw(canvas,view.state,t);}
   if(!still&&document.querySelector('#nrRoute-panch.active'))view.raf=requestAnimationFrame(frame);};
  view.last=0;frame(performance.now());
@@ -953,9 +972,17 @@ function mount(){
  if(!host.isConnected)anchor.after(host);
  render(host);
 }
-let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
+// Route and clock updates share a single paint. A clock flush already
+// runs inside a frame, so consume any outstanding mount directly.
+let pending=0;
+function flushPanel(){
+ if(pending)cancelAnimationFrame(pending);
+ pending=0;
+ try{mount();}catch(e){console.warn('Sky panel',e);}
+}
+function soon(){if(!pending)pending=requestAnimationFrame(flushPanel);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.host?.isConnected)soon();});
-window.SRSkyTime.watchPanelClock('[data-sky-orrery]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
+window.SRSkyTime.watchPanelClock('[data-sky-orrery]',flushPanel);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
 document.addEventListener('visibilitychange',soon);setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
@@ -997,8 +1024,16 @@ function mount(){
  const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);paint(180-(180-target)*e);if(k<1)raf=requestAnimationFrame(step);};
  raf=requestAnimationFrame(step);
 }
-let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
-window.SRSkyTime.watchPanelClock('[data-moon-hero]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();
+// Route and clock updates share a single paint. A clock flush already
+// runs inside a frame, so consume any outstanding mount directly.
+let pending=0;
+function flushPanel(){
+ if(pending)cancelAnimationFrame(pending);
+ pending=0;
+ try{mount();}catch(e){console.warn('Sky panel',e);}
+}
+function soon(){if(!pending)pending=requestAnimationFrame(flushPanel);}
+window.SRSkyTime.watchPanelClock('[data-moon-hero]',flushPanel);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();

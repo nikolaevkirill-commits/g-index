@@ -30,10 +30,15 @@ body:has(.nr-route.active [data-offline-asof]:not([hidden])) #offlineBanner,body
 html.wow body #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline [data-track]>button{width:auto!important;min-width:44px;max-width:none!important;padding:0 10px!important;border-radius:22px!important;white-space:nowrap!important}
 
 /* Physical Sun view and its shared local clock. */
-.sr-time-sun{--sky-light:0;--sky-twilight:0;--sun-x:50%;margin:0 0 16px;border:1px solid #526585;border-radius:20px;color:#f4f0ff;background:#111a30;overflow:hidden;min-width:0}
+/* Keep solar values on the background renderer, out of the control subtree. */
+@property --sr-atmosphere-light{syntax:"<number>";inherits:false;initial-value:0}
+@property --sr-atmosphere-glow{syntax:"<number>";inherits:false;initial-value:0}
+@property --sr-atmosphere-x{syntax:"<percentage>";inherits:false;initial-value:50%}
+.sr-time-stage{--sr-atmosphere-light:0;--sr-atmosphere-glow:0;--sr-atmosphere-x:50%}
+.sr-time-sun{margin:0 0 16px;border:1px solid #526585;border-radius:20px;color:#f4f0ff;background:#111a30;overflow:hidden;min-width:0}
 .sr-time-stage{padding:12px 14px 6px;background:
- radial-gradient(ellipse at var(--sun-x) 54%,rgb(255 170 69 / calc(.63 * var(--sky-twilight))) 0%,transparent 57%),
- linear-gradient(180deg,rgb(19 69 135 / calc(.2 + .62 * var(--sky-light))),rgb(214 130 51 / calc(.46 * var(--sky-light))) 66%,#0b132a 100%),
+ radial-gradient(ellipse at var(--sr-atmosphere-x) 54%,rgb(255 170 69 / calc(.63 * var(--sr-atmosphere-glow))) 0%,transparent 57%),
+ linear-gradient(180deg,rgb(19 69 135 / calc(.2 + .62 * var(--sr-atmosphere-light))),rgb(214 130 51 / calc(.46 * var(--sr-atmosphere-light))) 66%,#0b132a 100%),
  url('sky_panorama_v1.webp') center 46%/cover}
 .sr-time-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sr-time-title h2{font:600 20px/1.2 'Literata',Georgia,serif;margin:0;color:inherit}
@@ -112,8 +117,8 @@ html body #fp434Shell #nrRoute-today .sr-dayline [data-track]>button,.sr-dayline
 /* Daylight and twilight follow the calculated solar altitude. */
 .sr-time-stage{
  background:
- radial-gradient(ellipse at var(--sun-x) 52%,rgb(255 153 66 / calc(.8 * var(--sky-twilight))) 0%,transparent 65%),
- linear-gradient(180deg,rgb(16 40 89 / calc(.12 + .66 * var(--sky-light))),rgb(238 150 74 / calc(.56 * var(--sky-light))) 62%,#0b132a 100%),
+ radial-gradient(ellipse at var(--sr-atmosphere-x) 52%,rgb(255 153 66 / calc(.8 * var(--sr-atmosphere-glow))) 0%,transparent 65%),
+ linear-gradient(180deg,rgb(16 40 89 / calc(.12 + .66 * var(--sr-atmosphere-light))),rgb(238 150 74 / calc(.56 * var(--sr-atmosphere-light))) 62%,#0b132a 100%),
  url('sky_panorama_v1.webp') center 46%/cover;
 }
 .sr-time-stage [data-time-alt]{font-variant-numeric:tabular-nums}
