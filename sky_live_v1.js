@@ -102,6 +102,11 @@ const compass=az=>COMPASS[lang()][Math.round(((az%360)+360)%360/45)%8];
 const moonPercent=n=>n+(lang()==='en'?'%':' %');
 const moonLight=n=>tr('Освітлено {pct} диска Місяця').replace('{pct}',moonPercent(n));
 const STR=[
+ ['Освітлено {pct} диска Місяця','Moon: {pct} illuminated','Luna iluminada al {pct}','Lune éclairée à {pct}'],
+ ['Верх зображення спрямований до зеніту.','The top of the image points towards the zenith.','La parte superior de la imagen apunta al cenit.','Le haut de l’image pointe vers le zénith.'],
+ ['Натисніть «Місце» й виберіть місто, щоб побачити, які світила над горизонтом.','Choose a city under “Place” to see which objects are above the horizon.','Elige una ciudad en «Lugar» para ver qué astros están sobre el horizonte.','Choisissez une ville dans « Lieu » pour voir quels astres sont au-dessus de l’horizon.'],
+ ['Північ позначено з обох боків карти. Лінія показує горизонт.','North appears on both sides of the map. The line marks the horizon.','El norte aparece a ambos lados del mapa. La línea marca el horizonte.','Le nord figure des deux côtés de la carte. La ligne indique l’horizon.'],
+ ['Розрахунок враховує заломлення світла в атмосфері за стандартних умов. Місцеву погоду й рельєф не враховано.','The calculation uses standard atmospheric refraction. It excludes local weather and terrain.','El cálculo tiene en cuenta la refracción atmosférica estándar. No incluye las condiciones meteorológicas locales ni el relieve.','Le calcul tient compte de la réfraction atmosphérique standard. Il exclut la météo locale et le relief.'],
  ['Небо зараз над вами','The sky above you now','El cielo sobre usted ahora','Le ciel au-dessus de vous maintenant'],
  ['над горизонтом','above the horizon','sobre el horizonte','au-dessus de l’horizon'],
  ['під горизонтом','below the horizon','bajo el horizonte','sous l’horizon'],
