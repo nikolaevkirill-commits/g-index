@@ -123,6 +123,10 @@ const server=http.createServer(async(req,res)=>{
    const play=today.locator('[data-time-play]');
    assert.equal(await today.getByRole('button',{name:'Відтворити з 17:29 до кінця доби',exact:true}).count(),1);
    assert.equal(await play.innerText(),'▶ Відтворити');
+   // Settle scrolling and actionability before starting the short remainder
+   // of the day. A late click on Replay must never count as a pause.
+   await play.scrollIntoViewIfNeeded();
+   await play.click({trial:true});
    const firstFrame=await play.evaluate(el=>{
     el.click();
     return SRSkyTime.snapshot();
@@ -132,8 +136,13 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(firstFrame.at,+start,'play from Now starts at the current instant');
    await p.waitForFunction(at=>SRSkyTime.snapshot().at>at,+start);
    const moving=await sun.getAttribute('data-at');
-   await play.click();
+   const pause=today.getByRole('button',{name:'Пауза',exact:true});
+   await pause.click();
+   const pauseState=await p.evaluate(()=>SRSkyTime.snapshot());
+   assert.equal(pauseState.mode,'selected','Pause selects the displayed moment');
+   assert(pauseState.at>+start&&pauseState.at<pauseState.end-1,'Paused before the automatic end');
    const paused=await sun.getAttribute('data-at');
+   assert.equal(paused,new Date(pauseState.at).toISOString());
    await p.waitForTimeout(160);
    assert.equal(await sun.getAttribute('data-at'),paused);
    assert.match(await today.locator('[data-time-mode]').textContent(),/^Вибраний час/);
