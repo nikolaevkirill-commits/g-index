@@ -365,7 +365,6 @@ const summaryContent=new WeakMap(),horizonKeys=new WeakMap();
 function prepareRanks(list){
  while(list.childElementCount<BODIES.length){
   const row=document.createElement('li');
-  row.hidden=true;
   for(const tag of ['strong','span']){
    const label=document.createElement(tag);
    label.append(document.createTextNode(''));
@@ -393,8 +392,8 @@ function horizonSummary(c,summary){
   if(list.childElementCount<BODIES.length)prepareRanks(list);
   for(let i=up.length;i<list.childElementCount;i++){
    const row=list.children[i];
-   if(row.hidden)continue;
-   row.hidden=true;delete row.dataset.lookBody;
+   if(!row.hasAttribute("data-look-body"))continue;
+   delete row.dataset.lookBody;
    writeText(row.firstElementChild,'');writeText(row.lastElementChild,'');
   }
   for(const [rank,body] of up.entries()){
@@ -402,7 +401,6 @@ function horizonSummary(c,summary){
    if(row.dataset.lookBody!==body)row.dataset.lookBody=body;
    writeText(row.firstElementChild,name(body));
    writeText(row.lastElementChild,description(body));
-   if(row.hidden)row.hidden=false;
   }
   writeText(summary.firstElementChild,words.up+' · '+guide.look);
   writeText(summary.lastElementChild,words.note+(up.includes('Sun')?' '+guide.sunCare:''));
@@ -573,7 +571,7 @@ body.sr-live-sky-ready .wow-header-moon{display:none!important}
 .nr-sl-summary .nr-sl-chart-note,.nr-sl-summary .nr-sl-none{margin:5px 0 0;color:#e1e9fa;opacity:1;line-height:1.35}
 .nr-sl:is([data-clock-mode=playing],[data-clock-mode=selected]) .nr-sl-summary{will-change:transform}
 .nr-sl-above{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:4px;margin:5px 0 0;padding:0}
-.nr-sl-above li[hidden]{display:none!important}
+.nr-sl-above li:not([data-look-body]){display:none!important}
 .nr-sl-above li{contain:layout paint;overflow-wrap:anywhere;min-width:0;padding:3px 5px;background:#101d35;border-radius:6px;line-height:1.25}
 .nr-sl-above strong{display:block;font-size:.86rem}.nr-sl-above span{display:block;color:#cfddf3;font-size:.76rem;min-block-size:2.5em}
 @media(max-width:400px){.nr-sl{padding:12px}.nr-sl .sr-time-controls{padding:6px 10px}.nr-sl .sr-time-controls button{padding-inline:7px}.nr-sl .nr-sl-sky{margin-top:4px}}

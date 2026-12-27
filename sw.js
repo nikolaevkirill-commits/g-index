@@ -313,11 +313,11 @@ const SHELL_ASSETS = [
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
   './sky_time_v1.js': '3cc869c73a23cef82c0524f00f6c95f4918ffc7beb9c467059ffab0ef7efb95e',
-  './sky_live_v1.js': '33f49d99b98fdfb6ac08c6582e460e917b94b82dbc497a2c952981666d5b20a9',
+  './sky_live_v1.js': 'b416df7bcccc75556900fa0c16dd99e54305a415e99301e4e6b8b306ad14933a',
   './sky_live_loader_v1.js': '28bb6c966e4366057f6c5c9fe0bf8a7b467c67acf494ab681e619f8ec0e7f3a6',
 
-  './preview-v4/product_shell_v1.js': '7abfd15b00d53e414fa20a7d3f4e251b88c228607715e46a1f1b31230a19013d',
-  './product_shell_v1.js': 'cf09d30e2879f9467357d70b0101a6744381272c5a099c3f18f1e05890251d3d',
+  './preview-v4/product_shell_v1.js': 'd27029e0b8a4a5837effc0e0eda0cb77098bae7f7319bedcbe0d61a012b9331d',
+  './product_shell_v1.js': 'a50a4f8b24b82a6f7644bceb3a219c41faf17da1caeef94cdbfd249f8edbcfe2',
   './core_runtime_v1.js': '086fdd2f2a85f1e00e584368cdcbf965b9116347890d3e672886a3e8964feee2',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': '6158faaebc90717b28053cbe82f071ac03d2c2fa968c8f008ccd271705f26029',
