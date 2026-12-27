@@ -650,11 +650,33 @@ function notify(){window.dispatchEvent(new Event('sr:dayline-ready'));}
 // FP569k: one time per screen. «Переглянути момент» and «Шлях Сонця» share SRSkyTime: moving either moves both.
 let syncing=false;
 function shareClock(){if(syncing||!data||data.status!=='available'||!window.SRSkyTime?.selectMoment)return;syncing=true;try{SRSkyTime.selectMoment(new Date(at()).toISOString())}finally{syncing=false}}
-window.addEventListener('sr:sky-time',e=>{const s=e.detail;if(syncing||!node||!s||data?.status!=='available')return;
+// Coalesce intermediate offscreen previews. Flush on entry, focus or an exact selection.
+let previewVisible=true,previewObserver,pendingPreview;
+function flushPreview(){
+ if(!pendingPreview)return;
+ pendingPreview=null;
+ syncPreview(window.SRSkyTime?.snapshot(),true);
+}
+function syncPreview(s,force=false){
+ if(syncing||!node||!s||data?.status!=='available')return;
+ if(!previewObserver&&typeof IntersectionObserver==='function'){
+  previewObserver=new IntersectionObserver(entries=>{
+   previewVisible=entries[entries.length-1].isIntersecting;
+   if(previewVisible)flushPreview();
+  },{rootMargin:'100px'});
+  previewObserver.observe(node);
+  node.addEventListener('focusin',flushPreview);
+ }
+ if(!force&&s.mode==='playing'&&!previewVisible&&!node.contains(document.activeElement)){
+  pendingPreview=true;return;
+ }
+ pendingPreview=null;
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(s.mode==='now'){if(!followNow){followNow=true;previewAt=null;minute=nowMinute();q('input[type=range]').value=minute;moment();}return;}
  if(!(s.at>=start&&s.at<end))return; // another day: the panchanga-day slider keeps its own range
- syncing=true;try{selectPreview(s.at);}finally{syncing=false}});
+ syncing=true;try{selectPreview(s.at);}finally{syncing=false}
+}
+window.addEventListener('sr:sky-time',e=>syncPreview(e.detail));
 function selectPreview(time){
  const start=Date.parse(data.start),end=Date.parse(data.end);
  if(!(time>=start&&time<end))return;

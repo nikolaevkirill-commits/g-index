@@ -1,6 +1,35 @@
 /* One session clock for the civil-day Sun view and the local sky. No forecast inputs. */
 (() => {
 'use strict';
+// Worker and synchronous fallback share the identical ephemeris function.
+if(typeof window==='undefined'){
+ importScripts('./astronomy-engine-2.1.19.min.js');
+ // Without the helper, ordinary batches still work and the page refills directly.
+ try{importScripts('./playback.js');}catch{}
+ self.onmessage=({data:{generation,loc,batch,plan,cancel}})=>{
+  if(plan||cancel)self.playbackQueue?.(plan,chunk=>self.postMessage({generation,values:chunk.map(at=>computeSkySample({at,loc}))}));
+  if(!batch)return;
+  // A long last-instant calculation must not hold the first sample.
+  if(batch.length>1)self.postMessage({generation,values:[computeSkySample({at:batch.shift(),loc})]});
+  self.postMessage({generation,values:batch.map(at=>computeSkySample({at,loc}))});
+ };
+ return;
+}
+const solarURL=document.currentScript?.src, solarFrames=new Map();
+let solarWorker=null,solarGeneration=0,solarFailed=false,solarEngine;
+function warmSolar(){
+ if(solarWorker||solarFailed||!solarURL||!window.Worker)return;
+ try{
+  solarEngine={equator:Astronomy.Equator,horizon:Astronomy.Horizon,observer:Astronomy.Observer};
+  solarWorker=new Worker(solarURL);
+  solarWorker.onmessage=({data})=>{
+   if(data.generation!==solarGeneration)return;
+   for(const sample of data.values)if(Number.isFinite(sample?.sun?.alt))solarFrames.set(sample.at,sample);
+  };
+  solarWorker.onerror=()=>{solarFailed=true;solarWorker?.terminate();solarWorker=null;};
+ }catch{solarFailed=true;}
+}
+function clearSolar(){solarGeneration++;solarFrames.clear();}
 const KYIV={lat:50.454,lon:30.524,zone:'Europe/Kyiv',example:true};
 // City centers from GeoNames. The selector runs entirely on the device.
 const cities=[
@@ -14,7 +43,7 @@ const cities=[
 ['tokyo',['Токіо','Tokyo','Tokio','Tokyo'],35.6762,139.6503,'Asia/Tokyo'],
 ['sao-paulo',['Сан-Паулу','São Paulo','São Paulo','São Paulo'],-23.5505,-46.6333,'America/Sao_Paulo']
 ];
-const DAY=86400000, PLAY_MS=16000, STEP_MS=72;
+const DAY=86400000, PLAY_MS=16000, STEP_MS=72, LEAD=5;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const reducedData=matchMedia('(prefers-reduced-data: reduce)');
 const html=document.documentElement;
@@ -108,15 +137,92 @@ function sun(at,loc){
  const eq=Astronomy.Equator('Sun',time,obs,true,true);
  return Astronomy.Horizon(time,obs,eq.ra,eq.dec,'normal').altitude;
 }
+// Share the exact event instant between the time plot and the azimuth panorama.
+const skySamples=new WeakMap();
+function skySample(s){
+ if(!skySamples.has(s))skySamples.set(s,computeSkySample(s));
+ return skySamples.get(s);
+}
+function computeSkySample(s){
+ const loc=s.loc,dt=new Date(s.at),obs=new Astronomy.Observer(loc.lat,loc.lon,loc.elevation||0);
+ const position=body=>{
+  const eq=Astronomy.Equator(body,dt,obs,true,true),h=Astronomy.Horizon(dt,obs,eq.ra,eq.dec,'normal');
+  return {alt:h.altitude,az:h.azimuth};
+ };
+ const sample={at:s.at,sun:position('Sun'),moon:null};
+ try{
+  sample.moon=position('Moon');
+  if(sample.moon.alt>0){
+   sample.phase=Astronomy.MoonPhase(dt);
+   // Project the Sun onto the lunar tangent plane in local SVG axes.
+   const r=Math.PI/180,a=sample.sun.alt*r,b=sample.moon.alt*r,d=(sample.sun.az-sample.moon.az)*r;
+   sample.limb=Math.atan2(Math.cos(a)*Math.sin(b)*Math.cos(d)-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.sin(d))/r;
+   sample.illum=Astronomy.Illumination('Moon',dt).phase_fraction;
+  }
+ }catch{sample.moon=null;}
+ return sample;
+}
 function light(alt){return Math.max(0,Math.min(1,(alt+12)/27));}
-function notify(){
- const state=snapshot();
+// A selected instant can be held for a long time. Only prime the current
+// route after scrubbing settles. A seek, resume or change of observer invalidates it.
+let primeTimer,prime=null,solarPath,previewLarge;
+const movingTracks=new Map();
+// Visual tracks run on the document timeline. The ephemeris grid supplies exact
+// instants for labels, interactions and the terminal frame, not a frame rate.
+let playback=null,deadlineTimer=0;
+function playbackTime(at){
+ if(!playing||!playback||!Number.isFinite(at))return null;
+ return playback.started+(at-playback.from)*PLAY_MS/playback.length;
+}
+function startMotion(motion,s){
+ const start=playbackTime(s.start);
+ if(start!==null&&Number.isFinite(document.timeline.currentTime)){
+  motion.startTime=start;
+ }else{
+  motion.currentTime=PLAY_MS*(s.at-s.start)/(s.end-s.start-1);
+  motion.play();
+ }
+}
+function schedulePrime(s){
+ clearTimeout(primeTimer);prime=null;
+ if(!s.allowed||s.mode!=='selected'||!s.loc||s.at>=s.end-1)return;
+ primeTimer=setTimeout(()=>{
+  if(playing||selected!==s.at||!allowed())return;
+  const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
+  const worker=!live&&today?.closest('.nr-route.active')&&solarWorker;
+  if(!live?.prepare&&!worker)return;
+  const batch=[];
+  for(let i=1;i<=LEAD;i++){
+   batch.push(Math.min(s.end-1,Math.round(s.at+i*STEP_MS*(s.end-s.start-1)/PLAY_MS)));
+   if(batch.at(-1)===s.end-1)break;
+  }
+  if(batch.at(-1)!==s.end-1)batch.push(s.end-1);
+  const {lat,lon,elevation}=s.loc;
+  try{
+   if(worker)worker.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});
+   else live.prepare(s.loc,batch,true,STEP_MS*(s.end-s.start-1)/PLAY_MS);
+   prime={live,worker,generation:solarGeneration,key:primeKey(s),batch};
+  }catch{prime=null;}
+ },120);
+}
+function primeKey(s){return [s.at,s.start,s.end,s.zone,s.loc.lat,s.loc.lon,s.loc.elevation].join('|');}
+function notify(playbackStop=false,resuming=false,day=null){
+ // Location changes call live() and cancel the current playback session.
+ const state=day?{...day,at:selected,mode:playing?'playing':'selected',allowed:allowed()}:snapshot();
+ if(resuming===true)state.resuming=true;
+ if(playbackStop===true)state.playbackStop=true;
+ if(state.mode!=='playing'&&!state.playbackStop){clearSolar();}
  if(today?.closest('.nr-route.active'))renderToday(state);
  window.dispatchEvent(new CustomEvent('sr:sky-time',{detail:state}));
+ if(!playing)schedulePrime(state);
 }
 function stop(){
  if(!playing)return;
- cancelAnimationFrame(frame);playing=false;
+ clearTimeout(deadlineTimer);deadlineTimer=0;
+ try{playback?.cancelStream?.();}catch{/* the worker may already be closed */}
+ playing=false;playback=null;previewLarge=undefined;
+ for(const track of movingTracks.values())track.cancel();
+ movingTracks.clear();
 }
 function seek(value){
  stop();const s=snapshot();
@@ -132,27 +238,167 @@ function selectMoment(instant){
 }
 const replayFromStart=s=>s.mode==='selected'&&s.at===s.end-1;
 function toggle(){
- if(playing){stop();notify();return;}
+ if(playing){selected=playback?.motionAt??selected;stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
  if(!allowed())return;
- const s=snapshot(), length=s.end-s.start-1;
- const end=s.end-1;
- // Replay starts the same day again only after reaching its final instant.
- const from=replayFromStart(s)?s.start:s.at;
- selected=from;playing=true;
- const started=performance.now();
- let previous=-Infinity;
- function step(now){
-  if(!allowed()){stop();notify();return;}
-  const elapsed=Math.max(0,now-started);
-  const next=Math.min(end,Math.round(from+elapsed*length/PLAY_MS));
-  if(now-previous>=STEP_MS||next===end){
-   selected=next;previous=now;
-   if(next===end)stop();
-   notify();
-  }
-  if(playing)frame=requestAnimationFrame(step);
+ const s=snapshot();
+ if(replayFromStart(s))s.at=s.start;
+ selected=s.at;playing=true;
+ beginPlayback(s,performance.now());
+}
+function beginPlayback(s,started){
+ // matchMedia may already reflect reduced motion before its change event.
+ // Do not publish a disabled button in playing mode on the deferred first frame.
+ if(!allowed()){stop();notify(true);window.NRSkyLive?.clearFrames?.();return;}
+ const from=s.at,length=s.end-s.start-1;
+ const session=playback={started,from,length};
+ // A fixed sampling grid lets the worker prepare exact instants ahead of
+ // playback. Skip missed samples on slow devices without stretching the day.
+ const end=s.end-1,atTick=i=>Math.min(end,Math.round(from+i*STEP_MS*length/PLAY_MS));
+ const live=document.querySelector('#nrRoute-panch.active')?window.NRSkyLive:null;
+ const solar=!live&&today?.closest('.nr-route.active')&&solarWorker;
+ const ready=prime&&prime.live===live&&prime.worker===solar&&prime.generation===solarGeneration&&
+   prime.key===primeKey(s)&&(
+    // The solar worker sends the first instant separately. Keep it when
+    // the rest of the same batch is still in flight. Every render checks
+    // its own timestamp and computes a missing sample synchronously.
+    solar?!solarFailed&&solarFrames.has(prime.batch[0]):prime.batch.every(at=>live?.prepared?.(s.loc,at))
+   );
+ prime=null;
+ if(!ready)clearSolar();
+ let cursor=0,prepared=ready?LEAD:0;
+ // Submit a pair before the buffer drains. Keep a short lead even when the
+ // browser skips a display cycle. Avoid re-queuing missing ticks behind it.
+ const lead=LEAD;
+ function fill(){
+  if((!live?.prepare&&!solar)||prepared>=cursor+lead-1||atTick(prepared)===end)return;
+  const batch=[];
+  prepared=Math.max(prepared,cursor);
+  // Publish the first few instants before the next tick, then refill ahead of the clock.
+  while(prepared<cursor+lead&&atTick(prepared)<end)batch.push(atTick(++prepared));
+  // The terminal sample is also used on short seeks. Compute it while
+  // playing, not on the last refresh, even when scrubbing skipped priming.
+  if(cursor===0&&!ready&&batch.at(-1)!==end)batch.push(end);
+  // The terminal instant is normally already in the observer's exact
+  // frame cache. Do not recalculate it or wake the dome worker a second
+  // time. If a sample is absent, keep the original recovery request.
+  else if(cursor>0&&batch.at(-1)===end&&
+          (solar?solarFrames.has(end):live?.prepared?.(s.loc,end)))batch.pop();
+  if(!batch.length)return;
+  if(solar){
+   const {lat,lon,elevation}=s.loc;
+   try{solar.postMessage({generation:solarGeneration,loc:{lat,lon,elevation},batch});}catch{solarFailed=true;}
+  }else live.prepare(s.loc,batch,!ready&&cursor===0,STEP_MS*length/PLAY_MS);
  }
- notify();frame=requestAnimationFrame(step);
+ fill();
+ // Prime first, then give the ephemeris worker the rest of this session.
+ // No per-tick request from the DOM is needed to keep the queue supplied.
+ if(s.loc&&atTick(prepared)<end){
+  const plan={from,end,length,step:STEP_MS,period:PLAY_MS,origin:performance.timeOrigin,started,after:prepared};
+  try{
+   if(solar&&!solarFailed){
+    const {lat,lon,elevation}=s.loc,generation=solarGeneration;
+    solar.postMessage({generation,loc:{lat,lon,elevation},plan});
+    session.cancelStream=()=>{
+     // Invalidate replies in flight once. Always stop this worker's producer.
+     if(solar===solarWorker&&generation===solarGeneration)solarGeneration++;
+     try{solar.postMessage({cancel:true});}catch{}
+    };
+   }else if(live)session.cancelStream=live.stream?.(s.loc,plan);
+  }catch{/* keep the original incremental producer */}
+ }
+ // The stream is primary. If either of the next two exact samples is missing
+ // (worker error, helper absent, late producer), refill directly as before.
+ const covered=tick=>{
+  for(let i=tick+1;i<=tick+2;i++){
+   const at=atTick(i);
+   if(at>=end)return true;
+   if(solar?!solarFrames.has(at):!live?.prepared?.(s.loc,at))return false;
+  }
+  return true;
+ };
+ let yielded=false, publishedTick=-Infinity;
+ // Motion uses every buffered point on the original time grid. Text, native
+ // controls and accessible labels share one published instant across panels.
+ // A changed engine, an unprimed worker or a non-animated scene always
+ // follows the full path. Never defer a seek, first advance or stop.
+ function motionOnly(at){
+  if(cursor-publishedTick>=3||!window.KeyframeEffect||!window.Animation)return false;
+  const sample=solar&&!solarFailed&&solarEngine.equator===Astronomy.Equator&&
+   solarEngine.horizon===Astronomy.Horizon&&solarEngine.observer===Astronomy.Observer&&solarFrames.get(at);
+  if(!sample&&!live?.prepared?.(s.loc,at))return false;
+  const detail={...s,mode:'playing',at,allowed:true};
+  if(sample)skySamples.set(detail,sample);
+  session.motionAt=at;
+  window.dispatchEvent(new CustomEvent('sr:sky-motion-sample',{detail}));
+  return true;
+ }
+ // Keep exact time independent of display refresh. WAAPI and the dome
+ // worker render between samples. Wake only at a sample or the civil
+ // boundary, and never replay a backlog after a slow frame or a sleep.
+ const finishAt=started+(end-from)*PLAY_MS/length;
+ function arm(retry=false){
+  if(!playing||playback!==session)return;
+  const now=performance.now();
+  // At 16 s the last 72 ms grid point is just 16 ms before midnight.
+  // Reserve that display cycle for the exact endpoint; compositor motion
+  // continues, without an extra full DOM update colliding with the stop.
+  const next=retry?now+8:started+(cursor+1)*STEP_MS;
+  const due=finishAt-Math.max(now,next)<1000/60?finishAt:next;
+  deadlineTimer=setTimeout(step,Math.max(0,Math.ceil(due-now)));
+ }
+ function step(){
+  if(!playing||playback!==session)return;
+  deadlineTimer=0;
+  const now=performance.now();
+  const elapsed=now-started, tick=Math.floor(elapsed/STEP_MS);
+  const finished=now>=finishAt;
+  if(tick>cursor||finished){
+   if(!allowed()){stop();notify(true);live?.clearFrames?.();return;}
+   const target=finished?end:atTick(tick);
+   // Give a pending worker response one opportunity to arrive rather than
+   // computing the same sample again on the rendering thread. The orbital
+   // animations keep running. Never defer a stop, a seek or the final instant.
+   if(!yielded&&target!==end&&(tick<=prepared||session.cancelStream)&&
+      (solar&&!solarFailed&&!solarFrames.has(target)||live?.buffering?.(s.loc,target))){
+    yielded=true;arm(true);return;
+   }
+   yielded=false;cursor=tick;
+   if(target!==end){
+    if(!session.cancelStream||!covered(tick))fill();
+    if(motionOnly(target)){arm();return;}
+   }
+   publishedTick=tick;selected=target;session.motionAt=target;
+   if(selected===end){
+    // Play remains enabled for replay; keep keyboard focus on the same control.
+    if(live)window.SRPresentTerminal?.(s.loc,end);
+    stop();
+   }
+   notify(!playing,false,s);
+   if(!playing)live?.clearFrames?.();
+  }
+  arm();
+ }
+ notify(false,s.mode==='selected',s);arm();
+}
+function text(el,value){
+ const first=el.firstChild;
+ if(first?.nodeType===3&&!first.nextSibling){if(first.data!==value)first.data=value;}
+ else if(el.textContent===value)return;
+ else el.textContent=value;
+}
+function writeAttribute(el,key,value){
+ const next=String(value);
+ if(el.getAttribute(key)!==next)el.setAttribute(key,next);
+}
+// Keep frequent text, native thumb and vector updates in independent layout roots.
+// Never constrain the height of wrapping captions or translated button groups.
+function trackSun(element,s){
+ if(!element||!playing||!playback||!solarPath||!element.animate||movingTracks.has(element))return;
+ try{
+  const animation=element.animate(solarPath,{duration:PLAY_MS,fill:'both',easing:'linear'});
+  movingTracks.set(element,animation);
+  startMotion(animation,s);
+ }catch{movingTracks.get(element)?.cancel();movingTracks.delete(element);}
 }
 function controls(host){
  const el=document.createElement('div');
@@ -163,7 +409,7 @@ function controls(host){
  host.append(el);
  return s=>{
   const time=timeText(s.at,s.zone);
-  el.querySelector('[data-time-label]').textContent=t('day');
+  text(el.querySelector('[data-time-label]'),t('day'));
   range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
@@ -178,13 +424,13 @@ function controls(host){
   if(play.title!==title)play.title=title;
   const pressed=String(s.mode==='playing');
   if(play.getAttribute('aria-pressed')!==pressed)play.setAttribute('aria-pressed',pressed);
-  now.textContent=t('now');now.setAttribute('aria-pressed',String(s.mode==='now'));
-  const stamp=el.querySelector('time');stamp.dateTime=new Date(s.at).toISOString();stamp.textContent=time;
+  text(now,t('now'));writeAttribute(now,'aria-pressed',s.mode==='now');
+  const stamp=el.querySelector('time');stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
-  el.querySelector('[data-time-mode]').textContent=[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · ');
-  const hint=el.querySelector('[data-time-help]');hint.hidden=s.allowed;hint.textContent=s.allowed?'':t('motion');
-  el.dataset.mode=s.mode;
+  text(el.querySelector('[data-time-mode]'),[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
+  const hint=el.querySelector('[data-time-help]');if(hint.hidden!==s.allowed)hint.hidden=s.allowed;text(hint,s.allowed?'':t('motion'));
+  writeAttribute(el,'data-mode',s.mode);
  };
 }
 let updateControls;
@@ -253,8 +499,11 @@ function renderFirstSky(s,orbit,x,y){
    if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
   };
  }
- const style=getComputedStyle(document.documentElement);
- const large=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+ if(!playing||previewLarge===undefined){
+  const style=getComputedStyle(document.documentElement);
+  previewLarge=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
+ }
+ const large=previewLarge;
  firstSky.toggleAttribute('data-large-text',large);
  const anchor=hero.querySelector(large?'[data-reference-title]':'.nr-o-verdict')||hero.firstElementChild;
  if(anchor&&anchor.nextElementSibling!==firstSky)anchor.after(firstSky);
@@ -264,9 +513,14 @@ function renderFirstSky(s,orbit,x,y){
  const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):{at:s.at,kind:'selected'};
  const preview=firstSky.querySelector('svg');
  preview.setAttribute('aria-label',t('title'));
- preview.querySelector('path').setAttribute('d',orbit);
- preview.querySelector('circle').setAttribute('cx',x);
- preview.querySelector('circle').setAttribute('cy',y);
+ writeAttribute(preview.querySelector('path'),'d',orbit);
+ const disc=preview.querySelector('circle');
+ if(playing)trackSun(disc,s);
+ if(movingTracks.has(disc)){
+  writeAttribute(disc,'cx',0);writeAttribute(disc,'cy',0);
+ }else{
+  writeAttribute(disc,'cx',x);writeAttribute(disc,'cy',y);
+ }
  firstSky.setAttribute('aria-label',t('lens'));
  button.disabled=!event;
  if(!event){
@@ -275,10 +529,10 @@ function renderFirstSky(s,orbit,x,y){
  }
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
- const format=new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
+ const format=!newDay?null:new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
  button.dataset.at=moment.toISOString();
  time.dateTime=button.dataset.at;
- time.textContent=format.format(moment);
+ text(time,newDay?format.format(moment):timeText(event.at,s.zone));
  button.firstElementChild.textContent=(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc);
  button.setAttribute('aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }
@@ -287,6 +541,7 @@ function paintNextSky(panel,s,loc){
  const button=panel.querySelector('[data-time-open]');
  // A moment chosen by the person stays authoritative: the nearest event is offered only in live mode.
  const next=s.mode==='now'?nextSkyEvent(loc,Date.now()):null;
+ if(!next&&!button.dataset.at&&button.textContent===t('open'))return;
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
  const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();time.textContent=timeText(next.at,s.zone);
@@ -300,12 +555,15 @@ function paintNextSky(panel,s,loc){
  button.setAttribute('aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
 function renderToday(s){
- const loc=place(true), panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
+ const loc=s.loc, panel=today, svg=panel.querySelector('svg'), key=[s.start,s.end,s.zone,loc.lat,loc.lon,loc.elevation,language()].join('|');
  try{
   if(chartKey!==key){
+   warmSolar();solarPath=[];
    const samples=Array.from({length:73},(_,i)=>{
     const f=i/72;
-    return (i?'L':'M')+X(f).toFixed(2)+' '+Y(sun(s.start+(s.end-s.start)*f,loc)).toFixed(2);
+    const x=X(f).toFixed(2), y=Y(sun(s.start+(s.end-s.start)*f,loc)).toFixed(2);
+    solarPath.push({transform:'translate('+x+'px,'+y+'px)'});
+    return (i?'L':'M')+x+' '+y;
    }).join(' ');
    for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.setAttribute('d',samples);
    // FP569d: sunrise, noon and sunset are written on the picture (owner: pictures must explain themselves).
@@ -319,10 +577,13 @@ function renderToday(s){
    if(noon){const na=sun(+noon,loc);mark(noon,t('noon'),Math.max(10,Y(na)-7).toFixed(1));}
    chartKey=key;
   }
-  const alt=sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
+  const sample=(playing||s.playbackStop)&&!solarFailed&&solarEngine?.equator===Astronomy.Equator&&solarEngine.horizon===Astronomy.Horizon&&solarEngine.observer===Astronomy.Observer&&solarFrames.get(s.at);
+  if(sample)skySamples.set(s,sample);
+  const alt=sample?sample.sun.alt:sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
   const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
   const marker=svg.querySelector('[data-time-sun]');
-  marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
+  if(playing)trackSun(marker,s);
+  if(!movingTracks.has(marker))marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
   marker.dataset.alt=alt.toFixed(3);marker.dataset.at=new Date(s.at).toISOString();
   panel.style.setProperty('--sky-light',daylight.toFixed(3));
   panel.style.setProperty('--sky-twilight',twilight.toFixed(3));
@@ -330,7 +591,7 @@ function renderToday(s){
 
   // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
   const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
-   if(inDay){const nx=X((n-s.start)/(s.end-s.start));nowG.setAttribute('transform','translate('+nx.toFixed(2)+' 0)');nowG.querySelector('text').textContent=t('nowTick')+' '+timeText(n,s.zone);}}
+   if(inDay){const nx=X((n-s.start)/(s.end-s.start));nowG.setAttribute('transform','translate('+nx.toFixed(2)+' 0)');text(nowG.querySelector('text'),t('nowTick')+' '+timeText(n,s.zone));}}
   try{renderFirstSky(s,svg.querySelector('path[data-time-orbit]').getAttribute('d'),x,y);}catch{if(firstSky)firstSky.hidden=true;}
   panel.dataset.sun=alt>=0?'above':'below';
   renderFirstSun(s,alt>=0);
@@ -348,9 +609,9 @@ function renderToday(s){
   return;
  }
  svg.querySelector('[data-time-sun]').style.visibility='';
- panel.querySelector('h2').textContent=t('title');
+ text(panel.querySelector('h2'),t('title'));
  // FP569f (R-08): a saved place without a name is «Ваше місце», not an IANA identifier; the zone stays in the controls line.
- panel.querySelector('[data-time-place]').textContent=placeLabel(loc);
+ text(panel.querySelector('[data-time-place]'),placeLabel(loc));
  paintNextSky(panel,s,loc);
  updateControls(s);
 }
@@ -370,13 +631,68 @@ function mount(){
  renderToday(snapshot());
 }
 function sync(){
+ previewLarge=undefined;
  if(document.hidden||!['#today','#panch',''].includes(location.hash)||!allowed())stop();
  mount();
  if(!today?.closest('.nr-route.active'))showFirstSun(false);
  if(!document.hidden)notify();
 }
 // FP569k: live() exported so other views (Лінія дня) can return the one shared clock to «now».
-window.SRSkyTime=Object.freeze({live,snapshot,place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
+// Coalesce clock ticks, including the final one. Panels always read the latest
+// shared clock on paint. Hidden panels keep their dirty bit until entry.
+const clockQueue=new Set();
+let clockFrame=0;
+function drainClock(){
+ clockFrame=0;
+ const job=clockQueue.values().next().value;
+ if(!job)return;
+ clockQueue.delete(job);
+ try{job();}finally{if(clockQueue.size&&!clockFrame)clockFrame=requestAnimationFrame(drainClock);}
+}
+function watchPanelClock(selector,refresh){
+ let panel=null,inView=false,dirty=false;
+ function paint(){
+  if(!dirty||document.hidden||!panel?.closest('#nrRoute-panch.active'))return;
+  if(!inView&&!panel.contains(document.activeElement))return;
+  dirty=false;refresh();
+ }
+ function schedule(){
+  if(!dirty||(!inView&&!panel?.contains(document.activeElement)))return;
+  clockQueue.add(paint);
+  if(!clockFrame)clockFrame=requestAnimationFrame(drainClock);
+ }
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.target===panel)inView=entry.isIntersecting;
+  schedule();
+ });
+ window.addEventListener('sr:sky-time',()=>{
+  const route=document.querySelector('#nrRoute-panch.active');
+  if(!route)return;
+  if(!panel?.isConnected){
+   observer.disconnect();inView=false;panel=route.querySelector(selector);
+   if(panel)observer.observe(panel);
+  }
+  dirty=true;schedule();
+ });
+ document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('focusin',e=>{if(panel?.contains(e.target))paint();});
+}
+const canvasSizes=new WeakMap();
+function canvasSize(canvas){
+ if(!window.ResizeObserver)return canvas.getBoundingClientRect();
+ let size=canvasSizes.get(canvas);
+ if(!size){
+  size=canvas.getBoundingClientRect();
+  canvasSizes.set(canvas,size);
+  new ResizeObserver(entries=>{
+   for(const {target,contentRect} of entries){
+    if(contentRect.width&&contentRect.height)canvasSizes.set(target,contentRect);
+   }
+  }).observe(canvas);
+ }
+ return size;
+}
+window.SRSkyTime=Object.freeze({playbackTime,playbackMs:PLAY_MS,stepMs:STEP_MS,clockText:text,canvasSize,watchPanelClock,live,snapshot,skySample,preparedSky:s=>skySamples.get(s),place,cityLabel,placeLabel,cityPresets:()=>cities.map(([cityId,names,lat,lon,zone])=>({cityId,label:names[Math.max(0,language())],aliases:[...names,...({kyiv:['Kiev'],izium:['Izyum'],tromso:['Тромсьо']}[cityId]||[])],lat,lon,zone})),controls,light,timeText,selectMoment});
 window.addEventListener('hashchange',sync);
 function cityLabel(loc){
  const city=cities.find(([id])=>id===loc?.cityId);
@@ -577,7 +893,7 @@ function mount(){
  render(host);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
-addEventListener('sr:sky-time',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
+window.SRSkyTime.watchPanelClock('[data-sky-orrery]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
 document.addEventListener('visibilitychange',soon);setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
@@ -620,7 +936,7 @@ function mount(){
  raf=requestAnimationFrame(step);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
-addEventListener('sr:sky-time',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();
+window.SRSkyTime.watchPanelClock('[data-moon-hero]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();
@@ -741,7 +1057,7 @@ function mount(){
  raf=requestAnimationFrame(frame);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(e){console.warn('Kp pulse:',e);}});};
-addEventListener('sr:sky-time',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();document.addEventListener('visibilitychange',soon);
+document.addEventListener('nr:location',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();document.addEventListener('visibilitychange',soon);
 setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
 })();

@@ -38,7 +38,10 @@ function refresh(targets){mount();document.documentElement.lang=NRLocale.languag
 function queue(changes){
  for(const r of changes){
   if(r.type==='characterData'&&records.get(r.target)?.output===r.target.nodeValue)continue;
-  const el=r.target.nodeType===1?r.target:r.target.parentElement,owner=el?.closest?.(roots);
+  const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  // These scenes translate themselves. Their text and ARIA are already excluded in translate().
+  if(el?.closest('[translate="no"]')&&!el.closest('.nr-o-settings'))continue;
+  const owner=el?.closest?.(roots);
   if(owner)pending.add(owner);
   else for(const n of r.addedNodes||[]){if(n.nodeType!==1)continue;if(n.matches(roots))pending.add(n);n.querySelectorAll(roots).forEach(x=>pending.add(x))}
  }

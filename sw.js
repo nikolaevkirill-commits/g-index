@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'web-2026.12.27-playback-3';
+const CACHE_VERSION = 'web-2026.12.27-engine-1';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -97,6 +97,7 @@ const SHELL_ASSETS = [
   './civil_time_v1.js?v=fp569f-global',
   './sw_update_coordination_v1.js?v=fp573-drain',
   './day_context_v1.js?v=mobile-clarity1',
+  './playback.js',
   './sky_time_v1.js?v=fp577-map',
   './sky_live_loader_v1.js?v=fp569r-cosmos',
   './sky_live_v1.js?v=fp569r-cosmos',
@@ -311,6 +312,10 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
+  './sky_time_v1.js': 'a35b15c38de1669573776e155087af746bd99a06ca08048cfe543fafd48fd6aa',
+  './sky_live_v1.js': '1ef66b66e22dd9c1fd7843cf5e4f4d92b78fba039eb8ae7735efe77b51937bc7',
+  './sky_live_loader_v1.js': 'faf8057e6a319069be74c06ee326eb0c5e85e3a3909de1c73efd8592dce3c591',
+
   './preview-v4/product_shell_v1.js': '7abfd15b00d53e414fa20a7d3f4e251b88c228607715e46a1f1b31230a19013d',
   './product_shell_v1.js': 'cf09d30e2879f9467357d70b0101a6744381272c5a099c3f18f1e05890251d3d',
   './core_runtime_v1.js': '086fdd2f2a85f1e00e584368cdcbf965b9116347890d3e672886a3e8964feee2',
