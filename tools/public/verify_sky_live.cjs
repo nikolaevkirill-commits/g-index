@@ -115,6 +115,30 @@ try{
   assert.equal(requests,beforeMalformed+1);
   await context.close();
  }
+ // Exercise the real 3D switch, including an exact seek with and without workers.
+ for(const fallback of [false,true]){
+  const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'uk-UA',timezoneId:'Europe/Kyiv'});
+  try{
+   if(fallback)await ctx.addInitScript(()=>{Object.defineProperty(window,'Worker',{value:undefined,configurable:true});});
+   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+   const page=await ctx.newPage(),errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   await page.goto('http://127.0.0.1:'+server.address().port+'/index.html#panch',{waitUntil:'domcontentloaded'});
+   const toggle=page.locator('[data-dome] button');
+   await toggle.click();
+   const camera=page.locator('.nr-sl-chart canvas[role=img]');
+   await camera.waitFor();
+   await camera.press('ArrowRight');
+   const at='2026-12-27T12:35:00.000Z';
+   await page.evaluate(value=>window.SRSkyTime.selectMoment(value),at);
+   await page.waitForFunction(value=>document.querySelector('.nr-sl-chart canvas[role=img]')?.dataset.at===value,at);
+   assert.equal(await page.locator('.nr-sl-sky').getAttribute('data-at'),at);
+   assert(await camera.evaluate(el=>el.width>0&&el.height>0&&el.getBoundingClientRect().width>0));
+   await toggle.click();
+   await page.locator('.nr-sl-sky').waitFor({state:'visible'});
+   assert.deepEqual(errors,[]);
+  }finally{await ctx.close()}
+ }
  // «Фоновий рух»: separate from «Анімації», off by default, toggles the decorative class only.
  const c=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:'block',locale:'uk-UA',reducedMotion:'no-preference'}),p=await c.newPage();
  await p.goto('http://127.0.0.1:'+server.address().port+'/index.html?channel=play#more');

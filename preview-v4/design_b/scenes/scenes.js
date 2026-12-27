@@ -153,7 +153,9 @@ const ours=r=>inScene(r.target)||(r.removedNodes.length===0&&r.addedNodes.length
 // schedule another fit (above -> below -> above every 120 ms on compact screens).
 // A removed/replaced renderer node is disconnected and is still processed.
 const ownWeekMove=r=>{const nodes=[...r.addedNodes,...r.removedNodes];return nodes.length>0&&nodes.every(n=>n.nodeType===1&&n.isConnected&&n.matches('.nr-b-week,.nr-b-horizon-note,.nr-b-scroll-hint')&&n.parentElement===r.target)};
-const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)))return; // власні вставки сцен ігноруємо; видалення сцени чужим рендером — перемонтовуємо
+const clockPanel='[data-sky-clock],[data-sky-live],[data-sky-orrery],[data-moon-hero],[data-kp-pulse],.sr-p0-sky-preview,[data-sun-first-screen],.sr-dayline [data-dl-civil],.sr-dayline [data-moment],.sr-dayline [data-solar-profile]';
+const clockSample=r=>(r.target.nodeType===1?r.target:r.target.parentElement)?.closest(clockPanel);
+const mo=new MutationObserver(recs=>{if(recs.every(r=>ours(r)||ownWeekMove(r)||clockSample(r)))return; // власні вставки сцен ігноруємо; видалення сцени чужим рендером — перемонтовуємо
   if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;mount();watchScores()})}if(document.querySelector('#nrRoute-today.active'))fitSoon();});
 
 /* ---------- Вхід екрана й зміна бала ---------- */

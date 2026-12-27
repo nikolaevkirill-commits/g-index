@@ -630,7 +630,9 @@ function mount(){
  if(caution||hero)(caution||hero).after(today);else overview.prepend(today);
  renderToday(snapshot());
 }
+let lastMotion=allowed();
 function sync(){
+ lastMotion=allowed();
  previewLarge=undefined;
  if(document.hidden||!['#today','#panch',''].includes(location.hash)||!allowed())stop();
  mount();
@@ -727,12 +729,20 @@ function mountCityPicker(){
  select.value=place()?.cityId||'';
 }
 function watchRoutes(){
- const observer=new MutationObserver(sync);
+ const signature=()=>['today','panch'].map(name=>document.getElementById('nrRoute-'+name)?.classList.contains('active')).join('/');
+ let previous=signature();
+ const observer=new MutationObserver(()=>{
+  const next=signature();
+  if(next!==previous){previous=next;sync();}
+ });
  for(const id of ['nrRoute-today','nrRoute-panch']){
   const route=document.getElementById(id);
   if(route)observer.observe(route,{attributes:true,attributeFilter:['class']});
   if(id==='nrRoute-panch'&&route){
-   const picker=new MutationObserver(mountCityPicker);
+   const picker=new MutationObserver(changes=>{
+    const box=document.getElementById('nrLocalContext');
+    if(box&&(!box.querySelector('[data-sky-city-picker]')||changes.some(m=>box.contains(m.target))))mountCityPicker();
+   });
    picker.observe(route,{childList:true,subtree:true});
    mountCityPicker();
   }
@@ -746,7 +756,7 @@ document.addEventListener('visibilitychange',sync);
 document.addEventListener('nr:location',()=>{exampleChosen=false;live();mountCityPicker();});
 reduced.addEventListener('change',sync);reducedData.addEventListener('change',sync);
 navigator.connection?.addEventListener('change',sync);
-new MutationObserver(sync).observe(html,{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{if(allowed()!==lastMotion)sync();}).observe(html,{attributes:true,attributeFilter:['class']});
 setInterval(()=>{if(!document.hidden&&selected===null&&['#today','#panch',''].includes(location.hash))notify();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync);else sync();
 // Claude 13.11: «На цій сторінці» — chips to the Sky route sections (the route is ~8800 px on a phone).
@@ -757,7 +767,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const short=s=>{const head=s.split('·')[0].trim();s=head.length<8?s.trim():head;return s.length>22?s.slice(0,21)+'…':s;};
  let timer=0,last='';
  function build(){
-  const route=document.getElementById('nrRoute-panch');if(!route)return;
+  const route=document.getElementById('nrRoute-panch');if(!route?.classList.contains('active')||document.hidden)return;
   const live=route.querySelector(':scope > [data-sky-live]'),evening=route.querySelector(':scope > [data-sky-evening]');
   const local=route.querySelector(':scope > #srCivilPanel'),anchor=evening||live;
   if(anchor&&local&&anchor.nextElementSibling!==local&&!local.contains(document.activeElement))anchor.after(local);
@@ -786,8 +796,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  style.textContent='html body .sr-sky-toc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:0}html body .sr-sky-toc span{width:100%;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#aebbd6}html body .sr-sky-toc button{min-height:32px!important;min-width:0!important;width:auto!important;padding:4px 11px!important;border-radius:999px!important;border:1px solid rgba(242,196,107,.5)!important;background:rgba(12,20,40,.82)!important;color:#f4ead2!important;font:600 12.5px/1.2 system-ui,sans-serif!important;box-shadow:none!important;cursor:pointer;max-width:100%;overflow-wrap:anywhere}html body .sr-sky-toc button:hover{border-color:#f2c46b!important}html body .sr-sky-toc button:focus-visible{outline:3px solid #f2c46b;outline-offset:2px}';
  style.textContent+=' .nr-sky-expand>summary,.sr-sky-reference>summary{display:flex;align-items:center;gap:.65rem;min-height:44px;cursor:pointer}.nr-sky-expand>summary::before,.sr-sky-reference>summary::before{content:"+";color:#f2c46b;font-weight:700}.nr-sky-expand[open]>summary::before,.sr-sky-reference[open]>summary::before{content:"−"}.nr-sky-expand>summary:focus-visible,.sr-sky-reference>summary:focus-visible{outline:2px solid #f2c46b;outline-offset:3px}.sr-sky-reference{padding:0 14px;margin:12px 0;border:1px solid var(--nr-line);border-radius:14px}';
  if(!document.getElementById('srSkyTocStyle'))document.head.append(style);
- // The route node is created later by the shell; watch the body (throttled) instead of a missing node.
- const start=()=>{new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});soon();};
+ // Only changes to Sky sections or headings can affect the table of contents.
+ const start=()=>{
+  const attach=()=>{
+   const route=document.getElementById('nrRoute-panch');
+   if(!route)return false;
+   new MutationObserver(records=>{
+    if(!route.classList.contains('active'))return;
+    for(const m of records){
+     if(m.target===route||m.target.closest?.('h2')||m.target.parentElement?.closest('h2'))return soon();
+     if(m.type!=='childList')continue;
+     for(const nodes of [m.addedNodes,m.removedNodes])
+      for(const n of nodes)if(n.nodeType===1&&(n.matches('h2')||n.querySelector('h2')))return soon();
+    }
+   }).observe(route,{childList:true,subtree:true,characterData:true});
+   new MutationObserver(soon).observe(route,{attributes:true,attributeFilter:['class']});
+   soon();return true;
+  };
+  if(!attach()){
+   const wait=new MutationObserver(()=>{if(attach())wait.disconnect();});
+   wait.observe(document.body,{childList:true,subtree:true});
+  }
+ };
+ document.addEventListener('visibilitychange',soon);
  addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);
  document.addEventListener('focusout',e=>{if(e.target.closest?.('#nrRoute-panch'))soon();});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
@@ -826,7 +857,7 @@ function state(){
 }
 const view={yaw:-90,raf:0,last:0,state:null,host:null};
 function draw(canvas,s,t){
- const r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),Wd=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
+ const r=window.SRSkyTime.canvasSize(canvas),dpr=Math.min(2,devicePixelRatio||1),Wd=Math.max(1,Math.round(r.width)),H=Math.max(1,Math.round(r.height));
  if(canvas.width!==Wd*dpr||canvas.height!==H*dpr){canvas.width=Wd*dpr;canvas.height=H*dpr;}
  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,Wd,H);
  const w=words(),cx=Wd/2,cy=H*0.5,R=Math.min(Wd*0.37,H*0.78),tilt=0.5;
@@ -878,7 +909,19 @@ function render(host){
 function animate(host){
  cancelAnimationFrame(view.raf);
  const canvas=host.querySelector('canvas'),still=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('nr-design-motion-off');
- const frame=t=>{if(!host.isConnected||host.hidden||document.hidden)return;if(!view.last)view.last=t;const dt=t-view.last;
+ if(view.host!==host){
+  view.observer?.disconnect();view.host=host;view.visible=!window.IntersectionObserver;
+  if(window.IntersectionObserver){
+   view.observer=new IntersectionObserver(entries=>{
+    if(view.host!==host)return;
+    view.visible=entries.at(-1).isIntersecting;
+    if(view.visible)animate(host);else cancelAnimationFrame(view.raf);
+   });
+   view.observer.observe(canvas);
+  }
+ }
+ if(!view.visible||!host.closest('#nrRoute-panch.active')||document.hidden)return;
+ const frame=t=>{if(!host.isConnected||host.hidden||document.hidden||!view.visible)return;if(!view.last)view.last=t;const dt=t-view.last;
   if(still||dt>=50){if(!still)view.yaw=(view.yaw+dt*0.004)%360;view.last=t;draw(canvas,view.state,t);}
   if(!still&&document.querySelector('#nrRoute-panch.active'))view.raf=requestAnimationFrame(frame);};
  view.last=0;frame(performance.now());
@@ -893,6 +936,7 @@ function mount(){
  render(host);
 }
 let pending=0;const soon=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;try{mount();}catch(_){}});};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.host?.isConnected)soon();});
 window.SRSkyTime.watchPanelClock('[data-sky-orrery]',soon);addEventListener('hashchange',soon);document.addEventListener('nr:language',soon);(()=>{const r=()=>document.getElementById('nrRoute-panch');const o=new MutationObserver(()=>{if(r()?.classList.contains('active'))soon();});let n=0;const go=()=>{const el=r();if(el){o.observe(el,{attributes:true,attributeFilter:['class'],childList:true});soon();}else if(n++<60)setTimeout(go,250);};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go,{once:true}):go();})();addEventListener('resize',soon);
 document.addEventListener('visibilitychange',soon);setInterval(()=>{if(document.querySelector('#nrRoute-panch.active'))soon();},60000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',soon);else soon();
@@ -961,7 +1005,7 @@ function load(){
 }
 function rows(){const now=Date.now(),cur=Math.floor(now/SLOT)*SLOT,out=[];for(let k=-2;k<6;k++){const s=cur+k*SLOT,r=state.reading&&now-state.reading.at<=6*3600000&&now<=state.reading.validThrough?state.reading.slots.get(s):null;out.push({start:s,kp:r?r.kp:null,state:r?.state||null,now:k===0});}return out;}
 function draw(canvas,kpShown,t,loc,ms){
- const g=canvas.getContext('2d'),r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),W=Math.max(1,r.width),H=Math.max(1,r.height);
+ const g=canvas.getContext('2d'),r=window.SRSkyTime.canvasSize(canvas),dpr=Math.min(2,devicePixelRatio||1),W=Math.max(1,r.width),H=Math.max(1,r.height);
  if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);}
  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  const cx=W/2,cy=H/2,R=Math.min(W,H)*.46,sign=magLat(loc.lat,loc.lon)<0?-1:1;

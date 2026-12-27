@@ -58,10 +58,16 @@ function moonQuarters(fromDs,toDs,zone){
   let mq=A.SearchMoonQuarter(a);for(let i=0;i<4&&mq&&mq.time.date<b;i++){const ds=NRCivilTime.dayKey(+mq.time.date,zone);if(ds>=fromDs&&ds<=toDs)out.push({ds,q:mq.quarter,at:mq.time.date});mq=A.NextMoonQuarter(mq);}
  }catch{return null}
  phaseCache={from:fromDs,to:toDs,zone,events:out};return out}
-function clock(d,zone){try{return new Intl.DateTimeFormat(loc(),{hour:'2-digit',minute:'2-digit',timeZone:zone}).format(d)}catch{return ''}}
-const wd=ds=>new Intl.DateTimeFormat(loc(),{weekday:'short',timeZone:'UTC'}).format(dateOf(ds));
-const dm=ds=>new Intl.DateTimeFormat(loc(),{day:'numeric',month:'short',timeZone:'UTC'}).format(dateOf(ds));
-const full=ds=>new Intl.DateTimeFormat(loc(),{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(dateOf(ds));
+const formatters=new Map();
+function dateFormatter(kind,locale,zone,options){
+ const key=kind+'|'+locale+'|'+zone;
+ if(!formatters.has(key))formatters.set(key,new Intl.DateTimeFormat(locale,{...options,timeZone:zone}));
+ return formatters.get(key);
+}
+function clock(d,zone){try{return dateFormatter('clock',loc(),zone,{hour:'2-digit',minute:'2-digit'}).format(d)}catch{return ''}}
+const wd=ds=>dateFormatter('weekday',loc(),'UTC',{weekday:'short'}).format(dateOf(ds));
+const dm=ds=>dateFormatter('date',loc(),'UTC',{day:'numeric',month:'short'}).format(dateOf(ds));
+const full=ds=>dateFormatter('full',loc(),'UTC',{weekday:'long',day:'numeric',month:'long'}).format(dateOf(ds));
 
 // FP569d: «Наступна подія» — як у застосунках-календарях Панчанги (найближча перевірена дата Drik і відлік днів).
 function nextEvent(){const start=todayKey();for(let i=1;i<=45;i++){const ds=addDays(start,i),d=drik(ds);if(d.events.length)return {ds,n:i,events:d.events}}return null}
@@ -152,7 +158,12 @@ function render(){
 }
 let pending=false;const soon=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;try{render()}catch(e){console.warn('week_ahead',e)}})};
 function watch(){for(const id of ['nrRoute-today','nrRoute-forecast']){const r=document.getElementById(id);if(!r){setTimeout(watch,300);return}
- if(r.dataset.weekWatch)continue;r.dataset.weekWatch='1';new MutationObserver(soon).observe(r,{childList:true,subtree:true});}soon()}
+ if(r.dataset.weekWatch)continue;r.dataset.weekWatch='1';new MutationObserver(records=>{
+  // Only rebuild when the insertion point, a weather flag or a whole panel has changed.
+  const anchors='.nr-overview,.nr-o-route-tools,[data-weather-brief],[data-week-strip],[data-week-events]';
+  if(records.some(m=>m.target===r||m.target.matches(anchors)||
+   [...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches(anchors)||n.querySelector(anchors)))))soon();
+ }).observe(r,{childList:true,subtree:true,attributes:true,attributeFilter:['data-g','data-g-forecast']});}soon()}
 document.addEventListener('nr:location',soon);
 document.addEventListener('click',e=>{
  const icsBtn=e.target.closest?.('[data-week-ics]');if(icsBtn){exportIcs(icsBtn.dataset.weekIcs,icsBtn);return}
