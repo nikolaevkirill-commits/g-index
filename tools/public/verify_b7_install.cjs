@@ -237,7 +237,11 @@ async function cachedFingerprints(page, oldVersion) {
         if (file === 'natal.html') {
           await offline.locator('#date').fill('1990-09-30');
           await offline.locator('#calculate').click();
-          await offline.getByText('Козоріг · Водолій', { exact: true }).waitFor();
+          const signs = offline.locator('#result .possible b');
+          await signs.nth(1).waitFor({ state: 'visible' });
+          assert.equal(await signs.first().isVisible(), true);
+          assert.deepEqual(await signs.allInnerTexts(), ['Козоріг', 'Водолій']);
+          assert.equal(await offline.locator('#result ol, #result .wheel').count(), 0);
         }
         if (file === 'index.html') {
           const intervals=await offline.evaluate(()=>new Promise((resolve,reject)=>{
