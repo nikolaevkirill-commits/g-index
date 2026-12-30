@@ -1,3 +1,4 @@
+from urllib.parse import unquote
 import importlib.util,io,tarfile,subprocess,threading,tempfile,os
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -9,12 +10,13 @@ class Handler(BaseHTTPRequestHandler):
  corrupt=False
  def log_message(self,*args):pass
  def do_GET(self):
-  key=self.path.split('?')[0].lstrip('/');body=blobs.get(key)
+  key=unquote(self.path.split('?')[0].lstrip('/'));body=blobs.get(key)
   if self.corrupt and key=='forecast_journal_v1.js':body=b'wrong journal'
   self.send_response(200 if body is not None else 404);self.end_headers();self.wfile.write(body or b'')
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 m.BASE=f'http://127.0.0.1:{server.server_port}/'
+assert 'SkyRhythm horizon.webp' in m.FILES
 assert 'forecast_journal_v1.js' in m.FILES
 try:
  with tempfile.TemporaryDirectory() as d:
