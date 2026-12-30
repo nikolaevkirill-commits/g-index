@@ -420,7 +420,8 @@ function controls(host){
    .sr-time-controls button[data-time-play]{display:inline-grid!important;place-items:center;max-inline-size:100%;overflow-wrap:anywhere}
    .sr-time-controls [data-time-play]>span,.sr-time-controls [data-time-play]::before,.sr-time-controls [data-time-play]::after{grid-area:1/1;font:inherit;pointer-events:none}
    .sr-time-controls [data-time-play]::before,.sr-time-controls [data-time-play]::after{visibility:hidden}
-   .sr-time-controls [data-time-play]>[aria-hidden]::before{content:attr(data-pause-caption);visibility:hidden}
+   .sr-time-controls [data-time-play]>[data-pause-caption]{visibility:hidden}
+   .sr-time-controls [data-time-play]>[data-pause-caption]::before{content:attr(data-pause-caption)}
    .sr-time-controls [data-time-play]::before{content:attr(data-play-caption)}
    .sr-time-controls [data-time-play]::after{content:attr(data-replay-caption)}
   `;
