@@ -272,7 +272,11 @@ const server=http.createServer(async(req,res)=>{
   const initial=await geometry(),x=initial[1]+25,y=initial[2]+initial[4]/2;
   await p.mouse.click(x,y);
   await p.waitForFunction(()=>SRSkyTime.snapshot().mode==='playing');
-  await p.evaluate(()=>document.querySelector('main#mainContent').focus({preventScroll:true}));
+  assert.ok(await p.evaluate(()=>{
+   const main=document.querySelector('main#mainContent');
+   main.focus({preventScroll:true});
+   return document.activeElement===main;
+  }),'The WebKit landmark focus scenario was not exercised');
   await p.waitForTimeout(450);
   assert.deepEqual(await geometry(),initial,'Playback controls moved under a stationary pointer');
   await p.mouse.click(x,y);

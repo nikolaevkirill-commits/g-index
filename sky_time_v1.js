@@ -415,7 +415,8 @@ function controls(host){
   const style=document.createElement('style');
   style.id='srClockActionStyle';
   style.textContent=`
-   .nr-card.nr-sl:hover,.nr-card[data-sky-clock]:hover,.nr-card:hover:has([data-sky-clock]){transform:none}
+   .nr-card.nr-sl:hover,.nr-card[data-sky-clock]:hover{transform:none}
+   .nr-card:hover:has([data-sky-clock]){transform:none}
    .sr-time-controls button[data-time-play]{display:inline-grid!important;place-items:center;max-inline-size:100%;overflow-wrap:anywhere}
    .sr-time-controls [data-time-play]>span,.sr-time-controls [data-time-play]::before,.sr-time-controls [data-time-play]::after{grid-area:1/1;font:inherit;pointer-events:none}
    .sr-time-controls [data-time-play]::before,.sr-time-controls [data-time-play]::after{visibility:hidden}
