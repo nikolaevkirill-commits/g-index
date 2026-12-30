@@ -255,6 +255,32 @@ const server=http.createServer(async(req,res)=>{
   await p.locator('[data-sky-clock] [data-time-open]').click({noWaitAfter:true});
   await p.locator('[data-sky-live] .nr-sl-body[data-body=Sun]').waitFor();
   assert.match(await p.locator('#nrSkyLiveHeading').textContent(),/Києвом/);
+  // A touch on WebKit can focus the main landmark instead of the button.
+  // Keep the same touch point through Play, Pause and the delayed focus check.
+  await p.evaluate(()=>document.fonts.ready);
+  const bar=p.locator('[data-sky-live] .sr-time-controls');
+  await bar.evaluate(el=>{
+   const range=el.querySelector('input');
+   range.value='130';range.dispatchEvent(new Event('input',{bubbles:true}));
+   el.scrollIntoView({block:'center',behavior:'instant'});
+  });
+  await p.waitForTimeout(700);
+  const geometry=()=>bar.evaluate(el=>{
+   const rect=selector=>{const {x,y,width,height}=el.querySelector(selector).getBoundingClientRect();return [x,y,width,height]};
+   return [scrollY,...rect('[data-time-play]'),...rect('[data-time-now]'),...rect('input')];
+  });
+  const initial=await geometry(),x=initial[1]+25,y=initial[2]+initial[4]/2;
+  await p.mouse.click(x,y);
+  await p.waitForFunction(()=>SRSkyTime.snapshot().mode==='playing');
+  await p.evaluate(()=>document.querySelector('main#mainContent').focus({preventScroll:true}));
+  await p.waitForTimeout(450);
+  assert.deepEqual(await geometry(),initial,'Playback controls moved under a stationary pointer');
+  await p.mouse.click(x,y);
+  await p.waitForFunction(()=>SRSkyTime.snapshot().mode==='selected');
+  const pausedAt=await p.evaluate(()=>SRSkyTime.snapshot().at);
+  await p.waitForTimeout(400);
+  assert.equal(await p.evaluate(()=>SRSkyTime.snapshot().at),pausedAt);
+  assert.deepEqual(await geometry(),initial,'Pause changed the control layout');
   await c.close();
   await require('./Verify polar map.cjs')(browser,base);
   assert.equal(results.length,3);

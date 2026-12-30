@@ -405,6 +405,26 @@ function controls(host){
  el.className='sr-time-controls';
  el.innerHTML='<label><span data-time-label></span><input type="range" min="0" max="1000" step="1" value="0"></label><div><button type="button" data-time-play></button><button type="button" data-time-now></button><time></time></div><small data-time-mode></small><small data-time-help hidden></small>';
  const range=el.querySelector('input'),play=el.querySelector('[data-time-play]'),now=el.querySelector('[data-time-now]');
+ // All three captions share a grid cell. Changing mode must not rewrap
+ // the clock and move the next touch onto the range input.
+ const captionNode=document.createElement('span');
+ const reserve=document.createElement('span');
+ reserve.setAttribute('aria-hidden','true');
+ play.append(captionNode,reserve);
+ if(!document.getElementById('srClockActionStyle')){
+  const style=document.createElement('style');
+  style.id='srClockActionStyle';
+  style.textContent=`
+   .nr-card.nr-sl:hover,.nr-card[data-sky-clock]:hover,.nr-card:hover:has([data-sky-clock]){transform:none}
+   .sr-time-controls button[data-time-play]{display:inline-grid!important;place-items:center;max-inline-size:100%;overflow-wrap:anywhere}
+   .sr-time-controls [data-time-play]>span,.sr-time-controls [data-time-play]::before,.sr-time-controls [data-time-play]::after{grid-area:1/1;font:inherit;pointer-events:none}
+   .sr-time-controls [data-time-play]::before,.sr-time-controls [data-time-play]::after{visibility:hidden}
+   .sr-time-controls [data-time-play]>[aria-hidden]::before{content:attr(data-pause-caption);visibility:hidden}
+   .sr-time-controls [data-time-play]::before{content:attr(data-play-caption)}
+   .sr-time-controls [data-time-play]::after{content:attr(data-replay-caption)}
+  `;
+  document.head.append(style);
+ }
  range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
  host.append(el);
  return s=>{
@@ -419,7 +439,10 @@ function controls(host){
   const action=s.mode==='playing'?'pause':replayFromStart(s)?'replay':'play';
   const label=action==='play'?t('playFrom').replace('{time}',time):t(action);
   const caption=(action==='pause'?'Ⅱ ':'▶ ')+t(action);
-  text(play,caption);
+  writeAttribute(play,'data-play-caption','▶ '+t('play'));
+  writeAttribute(play,'data-replay-caption','▶ '+t('replay'));
+  writeAttribute(reserve,'data-pause-caption','Ⅱ '+t('pause'));
+  text(captionNode,caption);
   if(play.getAttribute('aria-label')!==label)play.setAttribute('aria-label',label);
   if(play.disabled===s.allowed)play.disabled=!s.allowed;
   const title=s.allowed?label:t('motion');
