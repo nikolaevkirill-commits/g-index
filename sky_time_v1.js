@@ -557,7 +557,10 @@ function paintNextSky(panel,s,loc){
  if(!next&&!button.dataset.at&&button.textContent===t('open'))return;
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
- const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();time.textContent=timeText(next.at,s.zone);
+ const time=document.createElement('time');time.dateTime=new Date(next.at).toISOString();
+ const hhmm=timeText(next.at,s.zone);
+ const otherDay=NRCivilTime.dayKey(next.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
+ time.textContent=otherDay?dateFormatter.format(next.at)+' · '+hhmm:hhmm;
  const glyph={sunriseEvent:'☀↑',sunsetEvent:'☀↓',evNoon:'☀▲',moonriseEvent:'☾↑',moonsetEvent:'☾↓'}[next.kind]||'';
  const long=document.createElement('span');long.className='sr-time-next-long';long.textContent=' '+t(next.kind);
  const short=document.createElement('span');short.className='sr-time-next-short';short.setAttribute('aria-hidden','true');short.textContent=glyph+' ';
