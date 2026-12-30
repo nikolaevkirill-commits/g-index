@@ -158,6 +158,22 @@ try{await require('./verify local horoscope.cjs')(b,'http://127.0.0.1:'+srv.addr
   assert.equal(await p.locator('#result dt').count(),10);
   const moonText=await p.locator('#result .row').filter({has:p.getByText('Місяць',{exact:true})}).innerText();
   assert(moonText.includes('Водолій')&&moonText.includes('Накшатра 25'));
+  const chart=p.locator('#result article');
+  assert.equal(await chart.locator('.pin').count(),10);
+  const first=chart.locator('li button').first();
+  await first.focus();await p.keyboard.press('Enter');
+  assert.equal(await first.getAttribute('aria-pressed'),'true');
+  assert.equal(await chart.locator('.chosen[data-sector="1"]').count(),1);
+  assert.equal(await chart.locator('.row:visible').count(),await chart.locator('.pin[data-home="1"]').count());
+  await chart.locator('.reset').click();
+  assert.equal(await chart.locator('dt:visible').count(),10);
+  await p.fill('#date','2026-03-29');
+  assert.equal(await chart.count(),0,'editing must clear previous chart');
+  await p.fill('#time','03:30');await p.click('#calculate');
+  assert.equal(await chart.count(),0);assert(await p.locator('#status').innerText());
+  await p.fill('#date','2026-10-25');await p.click('#calculate');
+  assert.equal(await chart.count(),2);
+  assert.deepEqual(await chart.locator('h2').allTextContents(),['2026-10-25 00:30 UTC','2026-10-25 01:30 UTC']);
   console.log('PASS chart entry, blank birthplace, date-only limits and ten calculated positions');
  }
  assert.equal(errs.length,0,errs.join('|'));await c.close();}}

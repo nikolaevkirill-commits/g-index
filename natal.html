@@ -15,8 +15,17 @@
 </head>
 <body><main>
   <a href="./#today" id="back">← Сьогодні</a>
-  <h1 id="title">Натальна карта</h1>
+  <header>
+    <div class="brand" lang="en">SkyRhythm <span aria-hidden="true">✦</span></div>
+    <h1 id="title">Натальна карта</h1>
   <p id="intro">Уведіть дату народження. Для домів потрібні також місце та місцевий час народження.</p>
+    <svg aria-hidden="true" viewBox="-100 -100 200 200" class="emblem">
+      <defs><radialGradient id="pearl" cx=".25" cy=".22" r=".8"><stop stop-color="#fff8d9"/><stop offset=".61" stop-color="#e8c795"/><stop offset="1" stop-color="#95745d"/></radialGradient></defs>
+      <g fill="none" stroke="#92c2ec" stroke-opacity=".47"><circle r="73"/><circle r="64" stroke-dasharray="1 5"/><ellipse rx="98" ry="33" transform="rotate(-32)"/></g>
+      <circle r="45" fill="#15233f"/><path d="M0 -45 A45 45 0 1 0 0 45 A31 45 0 0 1 0 -45" fill="url(#pearl)" transform="rotate(-36)"/>
+      <g fill="#ffe1a5"><circle cx="73" r="4"/><circle cx="-60" cy="-42" r="3"/><path d="M28 -42l3 12 10 3-10 3-3 12-3-12-10-3 10-3z"/></g>
+    </svg>
+  </header>
   <form id="birth" autocomplete="off">
     <label><span id="dateLabel">Дата народження</span><input id="date" type="date" min="1900-01-01" max="2100-12-31" required></label>
     <label><span id="timeLabel">Місцевий час, якщо відомий</span><input id="time" type="time"></label>
