@@ -286,6 +286,36 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(await p.evaluate(()=>SRSkyTime.snapshot().at),pausedAt);
   assert.deepEqual(await geometry(),initial,'Pause changed the control layout');
   await c.close();
+  // The sky heading is lazy. The old route handler focused the secondary
+  // section at 120 ms and the browser followed it several screens down.
+  const phone=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+    locale:'uk-UA',timezoneId:'Europe/Kyiv',serviceWorkers:'block'});
+  try{
+   await phone.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+   await phone.addInitScript(()=>{
+    localStorage.setItem('gidx_onboard_done_v2','1');
+    localStorage.setItem('srPrivacyNoticeDismissed','1');
+   });
+   const page=await phone.newPage();
+   await page.clock.setFixedTime(start);
+   let delayed=false;
+   await page.route('**/sky_live_v1.js*',async r=>{
+    await new Promise(resolve=>setTimeout(resolve,750));
+    delayed=true;await r.continue();
+   });
+   await page.goto(base+'/index.html?channel=play#today',{waitUntil:'domcontentloaded'});
+   await page.locator('[data-sky-clock] [data-time-open]').waitFor();
+   await page.locator('#mnavPanch').tap();
+   await page.waitForFunction(()=>document.activeElement?.id==='nrSkyLiveHeading');
+   await page.waitForTimeout(400);
+   assert.ok(delayed);
+   assert.ok(await page.evaluate(()=>{
+    const heading=document.querySelector('#nrSkyLiveHeading');
+    const box=heading.getBoundingClientRect();
+    return location.hash==='#panch'&&heading===document.activeElement&&box.top>=0&&
+      box.bottom<=document.querySelector('#mobileNav').getBoundingClientRect().top;
+   }),'First entry must keep the live sky heading visible above the bottom bar');
+  }finally{await phone.close()}
   await require('./Verify polar map.cjs')(browser,base);
   assert.equal(results.length,3);
   console.log('PASS first viewport ×3, shared clock round trip ×3, Sun equality, seven bodies, WebGL identity and phase, playback/pause, reduced-motion scrubbing, Kyiv 23/25 h, explicit default');

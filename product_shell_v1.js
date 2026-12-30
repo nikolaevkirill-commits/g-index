@@ -367,8 +367,38 @@
     try{localStorage.setItem('gindex_daily_key_v1',JSON.stringify({date:todayKey(),category:id}))}catch(_e){ window.NRDiagnostics?.record('legacy.catch.253','recoverable'); }
     renderCategories();localizeNewShellCopy();showCategory(id);document.getElementById('nrCategoryDetail')?.scrollIntoView({behavior:'smooth',block:'start'});
   };
-  let skyOpener=null;
+  let skyOpener=null,cancelSkyFocus=null;
+  // The live section loads after the route. Its first placeholder heading
+  // belongs to a different section and will move far below the fold.
+  function focusSky(route,initial,announcer){
+    const events=['pointerdown','keydown','wheel','touchstart','focusin'];
+    let observer,timeout;
+    function cancel(){
+      observer?.disconnect();clearTimeout(timeout);
+      for(const event of events)document.removeEventListener(event,cancel,true);
+      cancelSkyFocus=null;
+    }
+    function ready(){
+      if(!route?.classList.contains('active')||document.hidden||
+         (document.activeElement!==initial&&document.activeElement!==document.body))return cancel();
+      const heading=route.querySelector('#nrSkyLiveHeading');
+      if(!heading)return;
+      cancel();
+      if(announcer)announcer.textContent=heading.textContent.trim();
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+    }
+    cancelSkyFocus=cancel;
+    for(const event of events)document.addEventListener(event,cancel,{capture:true,passive:true});
+    timeout=setTimeout(()=>{
+      observer=new MutationObserver(ready);
+      observer.observe(route,{childList:true});
+      timeout=setTimeout(cancel,10000);
+      ready();
+    },120);
+  }
   window.fp434Go=function(name,scroll,historyMode,opener){
+    cancelSkyFocus?.();
     const previous=document.body.dataset.srRoute;
     const backToEvent=previous==='panch'&&name==='today'&&historyMode==='none'?skyOpener:null;
     if(previous!==name)skyOpener=name==='panch'&&previous==='today'&&opener?.matches?.('[data-time-open],[data-p0-next-sky]')?opener:null;
@@ -388,6 +418,12 @@
     if(name==='forecast'){setTimeout(()=>requestProductRender('forecast'),80);setTimeout(()=>requestProductRender('independent'),120)}
     if(name==='today'){setTimeout(()=>requestProductRender('cover'),80);setTimeout(renderCosmicConcept,120)}
     if(['profile','match','reports','plan'].includes(name))setTimeout(enhanceFunctionalRoutes,80);
+    if(scroll&&name==='panch'){
+      window.scrollTo({top:0,behavior:'instant'});
+      const route=document.getElementById('nrRoute-panch');
+      if(route)focusSky(route,document.activeElement,document.getElementById('fp434RouteAnnouncer'));
+      return;
+    }
     if(scroll){const focusAtNavigation=document.activeElement;if(!backToEvent)window.scrollTo({top:0,behavior:'smooth'});const activeRoute=document.getElementById('nrRoute-'+name);const heading=activeRoute?.querySelector('h1,h2');const announcer=document.getElementById('fp434RouteAnnouncer');if(announcer)announcer.textContent=heading?.textContent?.trim()||name;setTimeout(()=>{if(!activeRoute?.classList.contains('active'))return;if(document.activeElement!==focusAtNavigation&&document.activeElement!==document.body)return;if(backToEvent){
       if(activeRoute.contains(backToEvent)&&!backToEvent.disabled&&backToEvent.getClientRects().length){
         backToEvent.focus({preventScroll:true});
