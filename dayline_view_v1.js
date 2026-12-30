@@ -112,7 +112,9 @@ function renderCivil(){
  const selected=picked!==null&&picked>=start&&picked<end;
  const time=selected?picked:live?now:start;
  const state=civilState(civil,time);
- overview.hidden=false;periods.hidden=false;writeClockText(q('[data-dl-load]'),'');
+ if(overview.hidden)overview.hidden=false;
+ if(periods.hidden)periods.hidden=false;
+ writeClockText(q('[data-dl-load]'),'');
  const mode=selected?timeCopy().selected:live?w(4):civilCopy(0);
  writeClockText(q('[data-dl-civil-mode]'),mode+' · '+fmt(time));
  writeClockText(q('[data-dl-current-tithi]'),name('tithi',state.tithi));
@@ -121,9 +123,13 @@ function renderCivil(){
  writeClockText(q('[data-dl-nak-label]'),civilCopy(16));
  const next=civil.events.filter(e=>Date.parse(e.at)>time).sort(CIVIL_EVENT_ORDER)[0];
  const nextButton=q('[data-dl-next]');
- nextButton.hidden=!next;
+ // A hidden attribute mutation invalidates body:has() rules even on the
+ // inactive Today route. Keep this mutually exclusive pair local instead.
  const noNext=q('[data-dl-no-next]');
- noNext.hidden=!!next;
+ if(nextButton.style.display!==(next?'':'none')){
+  nextButton.style.display=next?'':'none';
+  noNext.style.display=next?'none':'';
+ }
  writeClockText(noNext,live?civilCopy(2):civilCopy(14));
  if(next){
   writeClockText(q('[data-dl-next-time]'),civilCopy(1)+' · '+fmt(next.at));
@@ -562,7 +568,7 @@ function mountDialog(){if(dialog)return;dialog=create('dialog','sr-dl-dialog');d
 function mount(root){if(node)return;rootNode=root;node=create('section','sr-dayline');node.setAttribute('translate','no');node.innerHTML='<div class="sr-dl-head"><h2></h2><button type="button" data-settings></button></div><p data-place class="sr-dl-muted"></p><div class="sr-dl-story"><small data-kicker></small><p data-headline></p><p data-transition-name class="sr-dl-muted"></p><button type="button" data-explain></button></div><p data-status role="status"></p><div data-track></div><div data-axis></div><div class="sr-dl-actions"><button type="button" data-now></button><button type="button" data-share></button></div><label><span data-scrub-label></span><input type="range" min="0" max="999" value="0"></label><p data-moment tabindex="-1"></p><figure hidden><img width="720" height="480" decoding="async" loading="lazy" alt=""><figcaption><small></small><strong></strong><span></span></figcaption></figure><details data-events><summary></summary><ol></ol></details><details data-method><summary></summary><p data-artnote></p><p data-source></p><p data-convention></p></details><p data-scope class="sr-dl-muted"></p>';
 
  const civilSummary=create('section','sr-dl-civil');civilSummary.dataset.dlCivil='';civilSummary.hidden=true;
- civilSummary.innerHTML='<h3 data-dl-civil-mode></h3><dl><div><dt data-dl-tithi-label></dt><dd data-dl-current-tithi></dd></div><div><dt data-dl-nak-label></dt><dd data-dl-current-nak></dd></div></dl><button type="button" data-dl-next aria-haspopup="dialog"><span data-dl-next-time></span><strong data-dl-next-label></strong><span aria-hidden="true">›</span></button><p data-dl-no-next hidden></p>';
+ civilSummary.innerHTML='<h3 data-dl-civil-mode></h3><dl><div><dt data-dl-tithi-label></dt><dd data-dl-current-tithi></dd></div><div><dt data-dl-nak-label></dt><dd data-dl-current-nak></dd></div></dl><button type="button" data-dl-next aria-haspopup="dialog"><span data-dl-next-time></span><strong data-dl-next-label></strong><span aria-hidden="true">›</span></button><p data-dl-no-next style="display:none"></p>';
  const periods=create('details','sr-dl-periods');periods.dataset.dlPeriods='';periods.hidden=true;
  periods.innerHTML='<summary></summary><p data-dl-period-note></p><p data-dl-personal-note></p><ol data-dl-period-list></ol>';
  periods.addEventListener('toggle',renderCivil);

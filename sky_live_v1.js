@@ -203,7 +203,7 @@ function flatNodes(chart){
   for(const dot of chart.querySelectorAll('.nr-sl-body')){
    bodies.set(dot.dataset.body,{dot,line:dot.querySelector('line'),text:dot.querySelector('text')});
   }
-  nodes={bodies,air:chart.querySelector('.nr-sl-air')};
+  nodes={bodies,order:[],air:chart.querySelector('.nr-sl-air')};
   flatMaps.set(chart,nodes);
  }
  return nodes;
@@ -219,39 +219,55 @@ function setSvg(node,key,value){
 }
 // Resolve all label collisions from the same sample before mutating the SVG.
 // Each chart retains one drawing record per body, independent of the clock metadata.
+function fitsFlat(order,rank,y,left,right){
+ if(y<15||y>175)return false;
+ for(let i=0;i<rank;i++){
+  const p=order[i];
+  if(p.up&&left<p.right&&right>p.left&&Math.abs(p.labelYPos-y)<19)return false;
+ }
+ for(let i=0;i<order.length;i++){
+  const p=order[i];
+  if(left<p.x+p.r&&right>p.x-p.r&&y-14<p.y+p.r&&y+4>p.y-p.r)return false;
+ }
+ return true;
+}
 function projectFlat(nodes,c){
- const W=360,H=180;
- // Labels only: shift a label down/up when it would overlap another one; the dot stays at the computed point.
- const placed=[],discs=BODIES.filter(b=>c.hz[b]).map(b=>({
-  x:c.hz[b].azimuth,y:90-c.hz[b].altitude,r:(b==='Saturn'?9:BODY_RADIUS[b])+1
- }));
- for(const b of [...BODIES].sort((p,q)=>(c.hz[p]?.azimuth||0)-(c.hz[q]?.azimuth||0))){const h=c.hz[b];if(!h)continue;
-  const px=h.azimuth,py=90-h.altitude,label=name(b),width=label.length*7.6+10;/* Claude 13.11: 6.5px/char underestimated Cyrillic labels в†’ right-edge clipping (verify_all_routes_reflow) */
+ const W=360,H=180,order=nodes.order,locale=li();
+ // Reuse the seven drawing records. Start in body order on each sample
+ // so equal azimuths never inherit a previous frame's label priority.
+ order.length=0;
+ for(const b of BODIES){
+  const h=c.hz[b];if(!h)continue;
+  const part=nodes.bodies.get(b);
+  part.body=b;part.x=h.azimuth;part.y=90-h.altitude;part.up=h.altitude>0;
+  part.r=(b==='Saturn'?9:BODY_RADIUS[b])+1;
+  let j=order.length;
+  while(j&&order[j-1].x>part.x){order[j]=order[j-1];j--;}
+  order[j]=part;
+ }
+ for(let rank=0;rank<order.length;rank++){
+  const part=order[rank],b=part.body,px=part.x,py=part.y,width=NAMES[b][locale].length*7.6+10;
   let gap=BODY_RADIUS[b]+6,right=px+gap+width>W,left=right?px-gap-width:px+gap;
   // Include the ascent and descent of 12px labels, also near the top of the chart.
   const preferredY=Math.max(15,Math.min(H-5,py+3));
-  const fits=(y,left)=>y>=15&&y<=H-5&&
-   !placed.some(p=>left<p.right&&left+width>p.left&&Math.abs(p.y-y)<19)&&
-   !discs.some(d=>left<d.x+d.r&&left+width>d.x-d.r&&y-14<d.y+d.r&&y+4>d.y-d.r);
   let labelY=preferredY;
-  if(h.altitude>0){
+  if(part.up){
    // If the entire column is occupied, try the other side and then a longer leader.
    search:for(let extra=0;extra<W;extra+=24){
-    for(const end of [right,!right]){
+    for(let side=0;side<2;side++){
+     const end=side?!right:right;
      const distance=BODY_RADIUS[b]+6+extra,edge=end?px-distance-width:px+distance;
      if(edge<0||edge+width>W)continue;
      for(let i=0;i<=H;i+=3){
-      if(fits(preferredY-i,edge))labelY=preferredY-i;
-      else if(i&&fits(preferredY+i,edge))labelY=preferredY+i;
+      if(fitsFlat(order,rank,preferredY-i,edge,edge+width))labelY=preferredY-i;
+      else if(i&&fitsFlat(order,rank,preferredY+i,edge,edge+width))labelY=preferredY+i;
       else continue;
       gap=distance;right=end;left=edge;break search;
      }
     }
    }
-   placed.push({left,right:left+width,y:labelY});
+   part.left=left;part.right=left+width;part.labelYPos=labelY;
   }
-  const part=nodes.bodies.get(b);
-  part.x=px;part.y=py;
   part.dx=right?-gap:gap;part.dy=labelY-py;
  }
 }
@@ -269,8 +285,9 @@ function updateSky(chart,c,motionOnly=false){
   const {dot,line,text}=part;
   // Publish the numeric coordinates together with data-at. Intermediate
   // motion has its own position, including for crossings at north.
+  const az=h.azimuth.toFixed(3);
   if(!motionOnly){
-   const alt=h.altitude.toFixed(3),az=h.azimuth.toFixed(3);
+   const alt=h.altitude.toFixed(3);
    if(dot.dataset.alt!==alt)dot.dataset.alt=alt;
    if(dot.dataset.az!==az)dot.dataset.az=az;
    if(dome)part.previousAz=Number(az);
@@ -278,7 +295,7 @@ function updateSky(chart,c,motionOnly=false){
   if(dome)continue;
   const {x,y,dx,dy}=part;
   const wrap=part.previousAz!==undefined&&Math.abs(part.previousAz-x)>180;
-  part.previousAz=Number(x.toFixed(3));
+  part.previousAz=Number(az);
   if(wrap)dot.style.transition='none';
   const transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';
   if(part.transform!==transform){dot.style.transform=transform;part.transform=transform;}

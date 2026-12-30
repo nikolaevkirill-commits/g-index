@@ -428,8 +428,13 @@ document.addEventListener('toggle',e=>{
   if(detail?.mode==='playing'&&detail.allowed!==false){
    endMs=detail.end-1;scheduleAhead();
   }else{
-   stopMotion();
-   if(held&&!expected)flush();
+   // With no early bitmap, flush owns the redraw of the frozen layer.
+   // Consume only the old data-at notification before reading its latest value.
+   stopMotion(!expected);
+   if(held&&!expected){
+    if(worker&&boxWidth&&boxHeight&&!document.hidden)observer.takeRecords();
+    flush();
+   }
    if(worker&&detail?.mode==='selected'&&visible&&panel.open&&!document.hidden){
     const at=detail.at;
     settleTimer=setTimeout(()=>{

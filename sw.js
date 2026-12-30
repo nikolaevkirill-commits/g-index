@@ -312,9 +312,9 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './sky_time_v1.js': '44228e949bad0966cf463cb75709f39978238ffc72beef2bf0aca34e41d939d9',
-  './sky_live_v1.js': 'b416df7bcccc75556900fa0c16dd99e54305a415e99301e4e6b8b306ad14933a',
-  './sky_live_loader_v1.js': '28bb6c966e4366057f6c5c9fe0bf8a7b467c67acf494ab681e619f8ec0e7f3a6',
+  './sky_time_v1.js': 'cc60f1176e58fc5528b861a50eb63040a15a1a521577784f5cc2820eed307df7',
+  './sky_live_v1.js': 'ba8a65796d2475b08819852f90f21e88c8e6c7cf40ebfdbc140248c192f13058',
+  './sky_live_loader_v1.js': '5b264784814169e75bde337a40919392b2afca88859d08bce64486bfd090a8bb',
 
   './preview-v4/product_shell_v1.js': 'd27029e0b8a4a5837effc0e0eda0cb77098bae7f7319bedcbe0d61a012b9331d',
   './product_shell_v1.js': 'a50a4f8b24b82a6f7644bceb3a219c41faf17da1caeef94cdbfd249f8edbcfe2',

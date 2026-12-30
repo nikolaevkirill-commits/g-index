@@ -410,7 +410,9 @@ function controls(host){
  return s=>{
   const time=timeText(s.at,s.zone);
   text(el.querySelector('[data-time-label]'),t('day'));
-  range.value=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+  const thumb=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
+  const resume=host===today&&s.resuming;
+  if(!resume||range.valueAsNumber!==thumb)range.value=thumb;
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
@@ -425,7 +427,9 @@ function controls(host){
   const pressed=String(s.mode==='playing');
   if(play.getAttribute('aria-pressed')!==pressed)play.setAttribute('aria-pressed',pressed);
   text(now,t('now'));writeAttribute(now,'aria-pressed',s.mode==='now');
-  const stamp=el.querySelector('time');stamp.dateTime=new Date(s.at).toISOString();text(stamp,time);
+  const stamp=el.querySelector('time'),iso=new Date(s.at).toISOString();
+  if(!resume||stamp.dateTime!==iso)stamp.dateTime=iso;
+  text(stamp,time);
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
   text(el.querySelector('[data-time-mode]'),[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
@@ -556,7 +560,12 @@ function paintNextSky(panel,s,loc){
  const city=placeLabel(loc);
  writeAttribute(button,'aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
+// Reuse only the exact solar altitude of the last successful selection.
+// The current-time tick, playback tracks, preview and controls still update.
+let selectedSun;
 function renderToday(s){
+ const prior=selectedSun;
+ selectedSun=null;
  if(!playing||previewLarge===undefined){
   const style=getComputedStyle(document.documentElement);
   previewLarge=parseFloat(style.fontSize)>=24||parseFloat(style.textSizeAdjust||style.webkitTextSizeAdjust)>=150;
@@ -585,17 +594,22 @@ function renderToday(s){
   }
   const sample=(playing||s.playbackStop)&&!solarFailed&&solarEngine?.equator===Astronomy.Equator&&solarEngine.horizon===Astronomy.Horizon&&solarEngine.observer===Astronomy.Observer&&solarFrames.get(s.at);
   if(sample)skySamples.set(s,sample);
-  const alt=sample?sample.sun.alt:sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
-  const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
   const marker=svg.querySelector('[data-time-sun]');
+  const resume=s.resuming&&prior&&prior.at===s.at&&prior.key===key&&prior.marker===marker&&
+   prior.equator===Astronomy.Equator&&prior.horizon===Astronomy.Horizon&&prior.observer===Astronomy.Observer&&!sample;
+  const alt=resume?prior.alt:sample?sample.sun.alt:sun(s.at,loc), fraction=(s.at-s.start)/(s.end-s.start), x=X(fraction), y=Y(alt);
   if(playing)trackSun(marker,s);
   if(!movingTracks.has(marker))marker.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';
-  writeAttribute(marker,'data-alt',alt.toFixed(3));writeAttribute(marker,'data-at',new Date(s.at).toISOString());
-  // Only the scenery receives the changing light. Keep controls and text outside.
-  const backdrop=panel.querySelector('.sr-time-stage');
-  backdrop.style.setProperty('--sr-atmosphere-light',daylight.toFixed(3));
-  backdrop.style.setProperty('--sr-atmosphere-glow',twilight.toFixed(3));
-  backdrop.style.setProperty('--sr-atmosphere-x',(100*x/390).toFixed(2)+'%');
+  if(!resume){
+   const daylight=light(alt), twilight=Math.max(0,1-Math.abs(alt)/12);
+   writeAttribute(marker,'data-alt',alt.toFixed(3));writeAttribute(marker,'data-at',new Date(s.at).toISOString());
+   // Only the scenery receives the changing light. Keep controls and text outside.
+   const backdrop=panel.querySelector('.sr-time-stage');
+   backdrop.style.setProperty('--sr-atmosphere-light',daylight.toFixed(3));
+   backdrop.style.setProperty('--sr-atmosphere-glow',twilight.toFixed(3));
+   backdrop.style.setProperty('--sr-atmosphere-x',(100*x/390).toFixed(2)+'%');
+   svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
+  }
 
   // FP569k (K1): «зараз» is a dashed tick; the played/selected time is the Sun itself. They coincide in «now» mode.
   const nowG=svg.querySelector('[data-time-nowtick]');if(nowG){const n=Date.now(),inDay=n>=s.start&&n<s.end;nowG.style.display=s.mode==='now'||!inDay?'none':'';
@@ -604,9 +618,10 @@ function renderToday(s){
   writeAttribute(panel,'data-sun',alt>=0?'above':'below');
   renderFirstSun(s,alt>=0);
   writeAttribute(panel,'data-clock-mode',s.mode);
-  svg.querySelector('[data-time-progress]').setAttribute('stroke-dasharray',Math.max(0,fraction).toFixed(4)+' 1');
   writeAttribute(svg,'aria-label',t(alt>=0?'sun':'below'));
   text(panel.querySelector('[data-time-alt]'),timeText(s.at,s.zone)+' · '+t(alt>=0?'sun':'below'));
+  if(s.mode==='selected'&&Number.isFinite(alt))selectedSun={at:s.at,key,marker,alt,
+   equator:Astronomy.Equator,horizon:Astronomy.Horizon,observer:Astronomy.Observer};
  }catch{
   chartKey=null;
   for(const path of svg.querySelectorAll('path[data-time-orbit]'))path.removeAttribute('d');
