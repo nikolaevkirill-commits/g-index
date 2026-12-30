@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'web-2026.12.27-engine-2';
+const CACHE_VERSION = 'web-2026.12.30-pilot-1';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -257,6 +257,7 @@ const SHELL_ASSETS = [
   './p0_layout_v1.css',
   './wow_reviewed_v1.css',
   './sky_panorama_v1.webp',
+  './SkyRhythm horizon.webp',
   './fonts_wow/lora.woff',
   './fonts_wow/manrope.woff',
   './fonts_wow/OFL_Lora.txt',
@@ -312,12 +313,12 @@ const SHELL_ASSETS = [
 // These scripts are immutable at their versioned request URLs. The build check
 // verifies their gzip bodies against the public JavaScript sources.
 const PACKED_SHELL_HASHES = Object.freeze({
-  './sky_time_v1.js': 'cc60f1176e58fc5528b861a50eb63040a15a1a521577784f5cc2820eed307df7',
+  './sky_time_v1.js': 'fa1e78c3e6ea8833ba06972e0b9becc42a7a0b14735105a3961bff56de527cd4',
   './sky_live_v1.js': 'ba8a65796d2475b08819852f90f21e88c8e6c7cf40ebfdbc140248c192f13058',
   './sky_live_loader_v1.js': '5b264784814169e75bde337a40919392b2afca88859d08bce64486bfd090a8bb',
 
-  './preview-v4/product_shell_v1.js': 'd27029e0b8a4a5837effc0e0eda0cb77098bae7f7319bedcbe0d61a012b9331d',
-  './product_shell_v1.js': 'a50a4f8b24b82a6f7644bceb3a219c41faf17da1caeef94cdbfd249f8edbcfe2',
+  './preview-v4/product_shell_v1.js': 'ca3fea194a8de632abe260fa07f9eae6c31e27d491198f6ee7463d1ea6db2d74',
+  './product_shell_v1.js': 'cc28e38eb06c8cfe9243a313e90c833b2900ed57124db732df7563025716f60f',
   './core_runtime_v1.js': '086fdd2f2a85f1e00e584368cdcbf965b9116347890d3e672886a3e8964feee2',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': '6158faaebc90717b28053cbe82f071ac03d2c2fa968c8f008ccd271705f26029',

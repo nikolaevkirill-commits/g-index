@@ -491,6 +491,13 @@ function nextSkyEvent(loc,now){
  return event;
 }
 
+// Keep the event name only at its exact instant and observer. A scrub,
+ // another place or a different day must never borrow the old event.
+function selectedSkyEvent(s){
+ if(s.mode!=='selected'||nextSkyCache?.event?.at!==s.at)return null;
+ const loc=s.loc;
+ return loc&&nextSkyCache.key===[loc.lat,loc.lon,loc.elevation].join('|')?nextSkyCache.event:null;
+}
 function renderFirstSky(s,orbit,x,y){
  const hero=today.closest('[data-overview="today"]')?.querySelector(':scope > .nr-o-hero');
  if(!hero||!matchMedia('(max-width:600px)').matches){if(firstSky)firstSky.hidden=true;return;}
@@ -502,7 +509,7 @@ function renderFirstSky(s,orbit,x,y){
   firstSky.innerHTML='<button type="button" data-p0-next-sky><span></span><time></time></button><svg viewBox="0 0 390 106" role="img"><line x1="18" y1="51" x2="372" y2="51"/><path/><circle r="8"/></svg>';
   const button=firstSky.querySelector('button');
   button.onclick=()=>{
-   if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true);
+   if(button.dataset.at&&selectMoment(button.dataset.at))window.fp434Go?.('panch',true,undefined,button);
   };
  }
  const large=previewLarge;
@@ -516,7 +523,7 @@ function renderFirstSky(s,orbit,x,y){
  if(firstSky.hidden)firstSky.hidden=false;
  const lang=window.NRLocale?.locale||'uk-UA';
  const button=firstSky.querySelector('button'),time=button.querySelector('time');
- const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):{at:s.at,kind:'selected'};
+ const event=s.mode==='now'?nextSkyEvent(s.loc,Date.now()):selectedSkyEvent(s)||{at:s.at,kind:'selected'};
  const preview=firstSky.querySelector('svg');
  writeAttribute(preview,'aria-label',t('title'));
  writeAttribute(preview.querySelector('path'),'d',orbit);
@@ -546,7 +553,7 @@ function renderFirstSky(s,orbit,x,y){
 function paintNextSky(panel,s,loc){
  const button=panel.querySelector('[data-time-open]');
  // A moment chosen by the person stays authoritative: the nearest event is offered only in live mode.
- const next=s.mode==='now'?nextSkyEvent(loc,Date.now()):null;
+ const next=s.mode==='now'?nextSkyEvent(loc,Date.now()):selectedSkyEvent(s);
  if(!next&&!button.dataset.at&&button.textContent===t('open'))return;
  button.replaceChildren(document.createTextNode(t('open')));
  if(!next){delete button.dataset.p0NextSky;delete button.dataset.at;button.removeAttribute('aria-label');return;}
@@ -558,7 +565,7 @@ function paintNextSky(panel,s,loc){
  button.append(line);
  button.toggleAttribute('data-p0-next-sky',!matchMedia('(max-width:600px)').matches);writeAttribute(button,'data-at',time.dateTime);
  const city=placeLabel(loc);
- writeAttribute(button,'aria-label',t('open').replace(' →','')+'. '+t('nextSky')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
+ writeAttribute(button,'aria-label',t('open').replace(' →','')+'. '+t(s.mode==='now'?'nextSky':'selected')+(language()===3?' : ':': ')+time.textContent+' '+t(next.kind)+' · '+city);
 }
 // Reuse only the exact solar altitude of the last successful selection.
 // The current-time tick, playback tracks, preview and controls still update.
@@ -645,7 +652,7 @@ function mount(){
  today=document.createElement('section');today.className='sr-time-sun';today.dataset.skyClock='';today.dataset.placement='after-hero';
  today.setAttribute('translate','no');today.setAttribute('aria-labelledby','srTimeSunTitle');
  today.innerHTML='<div class="sr-time-stage"><div class="sr-time-title"><div><h2 id="srTimeSunTitle"></h2><small data-time-place></small></div><button type="button" data-time-open></button></div><svg viewBox="0 0 390 106" role="img"><defs><clipPath id="srTimeAbove"><rect width="390" height="51"/></clipPath><radialGradient id="srTimeGlow"><stop stop-color="#fff3bd" stop-opacity=".95"/><stop offset=".38" stop-color="#ffbd56" stop-opacity=".65"/><stop offset="1" stop-color="#ff8d36" stop-opacity="0"/></radialGradient><radialGradient id="srTimeDisc" cx="34%" cy="32%"><stop stop-color="#fffdf0"/><stop offset=".64" stop-color="#ffe691"/><stop offset="1" stop-color="#ffa840"/></radialGradient></defs><line x1="18" y1="51" x2="372" y2="51"/><path data-time-orbit class="sr-time-orbit-night"/><path data-time-orbit clip-path="url(#srTimeAbove)" class="sr-time-orbit-day"/><path data-time-orbit data-time-progress pathLength="1" clip-path="url(#srTimeAbove)" class="sr-time-orbit-progress"/><g data-time-nowtick style="display:none"><line y1="-4" y2="58" class="sr-time-now-line"/><text y="-8" text-anchor="middle" class="sr-time-now-label"></text></g><g data-time-sun><circle r="28" class="sr-time-halo" fill="url(#srTimeGlow)"/><circle r="11" class="sr-time-disc"/><circle r="4" class="sr-time-night-cursor"/></g></svg><p data-time-alt></p></div>';
- today.querySelector('[data-time-open]').onclick=e=>{if(!place())exampleChosen=true;const at=e.currentTarget.dataset.at;if(at)selectMoment(at);window.fp434Go('panch',true);};
+ today.querySelector('[data-time-open]').onclick=e=>{if(!place())exampleChosen=true;const at=e.currentTarget.dataset.at;if(at)selectMoment(at);window.fp434Go('panch',true,undefined,e.currentTarget);};
  updateControls=controls(today);
  // FP569d: verdict and score come first (owner decision 01.11); the Sun clock follows the day overview card.
  const hero=overview.querySelector(':scope > .nr-o-hero');
