@@ -231,11 +231,21 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(await p.locator('#headerSub').isVisible(),false);
 
   const next=preview.locator('[data-p0-next-sky]');
+  const eventName=await next.innerText();
+  await p.evaluate(async()=>{const image=new Image();image.src='./SkyRhythm horizon.webp';await image.decode();});
   const eventTime=await next.getAttribute('data-at');
   assert.equal(await next.locator('time').getAttribute('datetime'),eventTime);
   await next.click();
   await p.waitForFunction(at=>location.hash==='#panch'&&SRSkyTime.snapshot().at===Date.parse(at),eventTime);
   await p.evaluate(()=>fp434Go('today',false));
+  // Check native history separately from the programmatic return above.
+  await next.focus();
+  await next.press('Enter');
+  await p.waitForFunction(at=>location.hash==='#panch'&&document.querySelector('[data-sky-live]')?.dataset.time===at,eventTime);
+  await p.goBack({waitUntil:'commit'});
+  await p.waitForFunction(()=>location.hash==='#today'&&document.activeElement?.matches('[data-p0-next-sky]'));
+  assert.equal(await next.innerText(),eventName);
+  assert.equal(await next.getAttribute('data-at'),eventTime);
   const chosen=new Date(Date.parse(eventTime)-3600000).toISOString();
   await p.evaluate(at=>SRSkyTime.selectMoment(at),chosen);
   await p.waitForFunction(at=>document.querySelector('#nrRoute-today .sr-p0-sky-preview time')?.dateTime===at,chosen);
