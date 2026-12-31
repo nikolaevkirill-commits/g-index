@@ -796,6 +796,7 @@ html body #nrRoute-panch > .sr-pulse .sr-pu-bars small{opacity:.75;font-size:11p
 @keyframes srPuGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @keyframes srPuNow{0%,100%{box-shadow:0 0 0 rgba(143,240,196,0)}50%{box-shadow:0 0 14px rgba(143,240,196,.7)}}
 html body #nrRoute-panch > .sr-pulse .sr-pu-bars li:nth-child(3) .sr-pu-col i{animation:srPuGrow .9s cubic-bezier(.2,.8,.2,1) both,srPuNow 2.4s ease-in-out 1s infinite;animation-delay:140ms,1s;}
+html body #nrRoute-panch > .sr-pulse .sr-pu-bars[data-offscreen] li:nth-child(3) .sr-pu-col i{animation-play-state:running,paused}
 @media (prefers-reduced-motion:reduce){html body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation:none!important;}}
 html.nr-design-motion-off body #nrRoute-panch > .sr-pulse .sr-pu-col i{animation:none!important;}
 .sr-ds-you{margin:4px 0 0;}

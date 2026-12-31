@@ -1198,7 +1198,20 @@ function mount(){
  const mapTime=pick.now?Date.now():pick.start+SLOT/2;
  const target=kp;if(!introAt)introAt=performance.now();
  cancelAnimationFrame(raf);
- if(!host.srSeen){host.srSeen=true;host.srVisible=false;new IntersectionObserver(e=>{host.srVisible=e[0].isIntersecting;if(host.srVisible)soon();}).observe(canvas);}
+ if(!host.srSeen&&window.IntersectionObserver){
+  host.srSeen=true;host.srVisible=false;
+  // Bars and canvas can cross the viewport edge at different times.
+  const observer=new IntersectionObserver(entries=>{
+   for(const entry of entries){
+    if(entry.target===ol)ol.toggleAttribute('data-offscreen',!entry.isIntersecting);
+    else if(entry.target===canvas){
+     host.srVisible=entry.isIntersecting;
+     if(host.srVisible)soon();
+    }
+   }
+  });
+  observer.observe(canvas);observer.observe(ol);
+ }else if(!window.IntersectionObserver)host.srVisible=true;
  let lastPaint=0;
  const frame=now=>{raf=0;if(!host.isConnected||!route.classList.contains('active')||document.hidden||!host.srVisible)return;
   if(now-lastPaint<45){raf=requestAnimationFrame(frame);return;}lastPaint=now;
