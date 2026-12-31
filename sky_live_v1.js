@@ -798,6 +798,9 @@ function render(state){
  if(!moving){showOvation(s,c);writeText(host.querySelector('.nr-sl-sources span'),tr('Джерела'));}
  const sig=[lang(),Boolean(c.loc),Boolean(c.loc?.example)].join(':');
  if(content.dataset.sig!==sig){
+  // A locale or location change rebuilds the map, but the clock is shared.
+  const dockedClock=content.querySelector('.nr-sl-chart > .sr-time-controls');
+  if(dockedClock)summary.after(dockedClock);
   const horizonWasOpen=content.querySelector('.nr-sl-positions')?.open??true;
  content.innerHTML=`
  <div class="nr-sl-top"><span aria-hidden="true" class="nr-sl-light"></span>

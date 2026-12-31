@@ -277,13 +277,21 @@ document.addEventListener('toggle',e=>{
  const copy=note?.matches('.nr-sl-chart-note')?note:null;
  bar.dataset.dome='';bar.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0';
  mode.type='button';mode.style.cssText='min-width:64px;min-height:44px';mode.textContent='3D';mode.setAttribute('aria-label','3D · '+words[0]);
- select.style.cssText='flex:1 1 9em;min-width:0;max-width:100%;min-height:44px;border:1px solid #6f91b6;border-radius:12px;background:#101e37;color:#effaff;padding:4px 10px;font:inherit';
+ select.style.cssText='flex:1 1 10.5em;min-width:0;max-width:100%;min-height:44px;border:1px solid #6f91b6;border-radius:12px;background:#101e37;color:#effaff;padding:5px 10px;font:inherit;font-size:max(1em,16px)';
  select.setAttribute('aria-label',words[1]);select.add(new Option(words[5],''));
  for(const p of points)select.add(new Option(p.querySelector('text').textContent,p.dataset.body));
- select.hidden=true;bar.append(mode,select);chart.prepend(bar);
+ const controls=document.createElement('style');
+ controls.textContent=`
+.nr-sl-chart [data-dome] button{flex:0 0 auto;box-sizing:border-box;padding:6px 14px;border:1px solid #87bcde;border-radius:12px;background:#142b47;color:#e7f6ff;font:inherit;font-weight:700;font-variant-numeric:tabular-nums}
+.nr-sl-chart [data-dome] button[aria-pressed=true]{background:#99defd;border-color:#99defd;color:#09233e}
+.nr-sl-chart [data-dome] select{box-sizing:border-box;color-scheme:dark}
+.nr-sl-chart [data-dome] button:focus-visible,.nr-sl-chart [data-dome] select:focus-visible,.nr-sl-chart canvas[role=img]:focus-visible{outline:3px solid #ffcd77;outline-offset:2px}
+@media(forced-colors:active){.nr-sl-chart [data-dome] button[aria-pressed=true]{border:3px double ButtonText}}`;
+ select.hidden=true;bar.append(mode,select,controls);chart.prepend(bar);
  canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',words[0]+'. '+words[4]);
  canvas.style.cssText='display:block;position:relative;z-index:1;width:100%;height:clamp(240px,40vh,390px);touch-action:none;border-radius:14px;will-change:transform;cursor:grab';
- out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums';help.className='nr-sl-chart-note';help.textContent=words[4];
+ out.style.cssText='margin-top:8px;font:inherit;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.45';help.className='nr-sl-chart-note';help.textContent=words[4];
+ for(const el of [mode,select,out,help])el.style.setProperty('font-size','max(1em,1rem,16px)','important');
  let yaw=180,pitch=18,active=false,visible=true,raf=0,drag=null;
  const request=()=>{if(!chart.isConnected)return;if(!raf&&active&&visible&&panel.open&&!document.hidden)raf=requestAnimationFrame(draw);};
  let boxWidth=0,boxHeight=0,worker=null,pending=null,dirty=false,timer=0,failed=false;
@@ -727,7 +735,18 @@ document.addEventListener('toggle',e=>{
   stopMotion();dropTerminal();boxWidth=width;boxHeight=height;
   if(width&&height)flush();
  }),view=new IntersectionObserver(rows=>{visible=rows.at(-1).isIntersecting;if(!visible)stopMotion();request();});
+ // Keep one shared clock. Return it before the details become inaccessible.
+ const host=panel.closest('[data-sky-live]');
+ const dockClock=()=>{
+  const clock=host?.querySelector('.sr-time-controls');
+  if(!clock||!host.contains(chart))return;
+  if(active&&panel.open){
+   if(clock.parentElement===host)stage.after(clock);
+  }else if(clock.parentElement===chart)host.querySelector(':scope > .nr-sl-summary')?.after(clock);
+ };
  function off(){
+  panel.removeEventListener('toggle',dockClock);
+  active=false;dockClock();
   clearTimeout(settleTimer);settleTimer=0;
   if(window.SRPresentTerminal===presentTerminal)delete window.SRPresentTerminal;
   window.removeEventListener('resize',dropTerminal);
@@ -764,7 +783,7 @@ document.addEventListener('toggle',e=>{
   panel.addEventListener('toggle',stopMotion);
   window.addEventListener('sr:sky-motion-sample',scheduleAhead);
   window.addEventListener('sr:sky-time',onClock);reduced.addEventListener('change',stopMotion);
-  openWorker();warmMotion();stage.append(out);chart.append(stage,help);size.observe(canvas);view.observe(canvas);
+  openWorker();warmMotion();stage.append(out);chart.append(stage,help);dockClock();panel.addEventListener('toggle',dockClock);size.observe(canvas);view.observe(canvas);
   if(!select.value){
    const first=points.find(p=>+p.dataset.alt>0);
    if(first)select.value=first.dataset.body;
