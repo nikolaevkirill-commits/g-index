@@ -494,7 +494,13 @@
     if(!panchGuideRequest)panchGuideRequest=fetch('panchanga_shadow_feed_v1.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>panchGuideFeed=d).finally(()=>panchGuideRequest=null);
     return panchGuideRequest;
   }
+  let guideClock=null;
+  function tickGuide(){
+    if(document.hidden)return;
+    if(!guideClock?.(Date.now()))return renderPanchGuide();
+  }
   async function renderPanchGuide(){
+    guideClock=null;
     const box=document.getElementById('nrPanchNow');if(!box)return;
     const guide=document.getElementById('nrPanchGuide'),practice=guide?.querySelector('.nr-panch-practice')?.closest('section');
     let help=guide?.querySelector('[data-panch-help]');if(practice&&!help){help=document.createElement('details');help.className='nr-panch-section';help.dataset.panchHelp='';help.append(document.createElement('summary'));practice.before(help);help.append(practice);for(const e of guide.querySelectorAll(':scope > .nr-panch-boundary,:scope > .nr-panch-actions'))help.append(e);}
@@ -507,8 +513,16 @@
       const feed=await loadPanchGuideFeed();const ds=todayKyivStr();const day=feed.days&&feed.days[ds];if(!day)throw new Error('немає дня '+ds);
       const now=Date.now(),zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Kyiv',localDate=d=>NRCivilTime.dayKey(new Date(d),zone),localDay=localDate(now);
       const localComponents={};
+      // The set of segments changes at a start/end or at the edge of the open three-day search window.
+      let until=Infinity;
+      const limit=t=>{if(t>now&&t<until)until=t;};
+      function inWindow(s){
+        const a=Date.parse(s.start_utc),b=Date.parse(s.end_utc),span=3*86400000;
+        limit(a);limit(b);limit(b+span);limit(a-span+1);
+        return b>now-span&&a<now+span;
+      }
       for(const key of ['tithi','nakshatra','yoga','karana']){
-        const source=Object.values(feed.days).flatMap(d=>d.components?.[key]?.segments||[]).filter(s=>Date.parse(s.end_utc)>now-3*86400000&&Date.parse(s.start_utc)<now+3*86400000).sort((a,b)=>Date.parse(a.start_utc)-Date.parse(b.start_utc)),merged=[];
+        const source=Object.values(feed.days).flatMap(d=>d.components?.[key]?.segments||[]).filter(inWindow).sort((a,b)=>Date.parse(a.start_utc)-Date.parse(b.start_utc)),merged=[];
         for(const s of source){const last=merged.at(-1);if(last&&last.value===s.value&&Date.parse(s.start_utc)<=Date.parse(last.end_utc)){if(Date.parse(s.end_utc)>Date.parse(last.end_utc))last.end_utc=s.end_utc;}else merged.push({...s});}
         localComponents[key]={segments:merged};
       }
@@ -526,8 +540,7 @@
       const cards=rows.map(([name,x])=>`<article class="nr-panch-component"><b>${kindLabel(name)}</b><strong>${escapeHtml(String(x.value))}</strong><small>${escapeHtml(meanings[name])}</small>${(u=>u?`<small class="nr-panch-until">${u}</small>`:'')(x.missing?'Немає даних для поточного моменту':x.hasNext?`до ${fmtTime(x.end)}, далі ${escapeHtml(String(x.next))}`:x.end&&localDate(x.end)===localDay?'Наступний перехід не підтверджено':'')}</article>`).join('');
       const timeline=events.length?events.map(e=>`<div class="nr-panch-event${Date.parse(e.at)<=now?' is-past':''}"><time datetime="${escapeHtml(e.at)}">${fmtTime(e.at)}</time><b>${kindLabel(e.label)}</b><span>починається <strong>${escapeHtml(e.value)}</strong></span></div>`).join(''):`<div class="nr-panch-empty">${incomplete?'Недостатньо даних, щоб перелічити переходи цієї доби.':'Переходів до завершення календарної доби немає.'}</div>`;
       const next=events.find(e=>Date.parse(e.at)>now);
-      const minutes=next?Math.max(1,Math.ceil((Date.parse(next.at)-now)/60000)):null;
-      const remaining=next?new Intl.RelativeTimeFormat(window.NRLocale?.locale||'uk-UA',{numeric:'always'}).format(minutes>=90?Math.ceil(minutes/60):minutes,minutes>=90?'hour':'minute'):null;
+
       box.innerHTML=`<section class="nr-panch-summary"><div class="nr-panch-summary-head"><div><span class="nr-chip">ПАНЧАНГА ДНЯ</span><h3>Що діє зараз</h3><div class="nr-panch-date">${escapeHtml(dateText)} · ${escapeHtml(zoneLabel)}</div></div><span class="nr-panch-live">${next?`НАСТУПНА ЗМІНА О ${fmtTime(next.at)}`:incomplete?'ДАНІ ПЕРЕХОДІВ НЕПОВНІ':'ПЕРЕХОДИ ДНЯ ЗАВЕРШЕНО'}</span></div><div class="nr-panch-components">${cards}</div></section><section class="nr-panch-section"><span class="nr-chip">ШКАЛА ДОБИ</span><h3>Усі переходи сьогодні</h3><div class="nr-panch-timeline">${timeline}</div></section>`;
       // Presentation uses the already computed transition, never a mockup time.
       if(next){
@@ -541,14 +554,35 @@
       const timelineSection=box.querySelector('.nr-panch-timeline')?.closest('section');
       if(timelineSection){const details=document.createElement('details');details.className='nr-panch-section sr-panch-transitions';details.dataset.panchTransitions='';const summary=document.createElement('summary');summary.textContent=({uk:'Усі переходи сьогодні',en:'All transitions today',es:'Todas las transiciones de hoy',fr:'Toutes les transitions du jour'})[lang];details.append(summary);timelineSection.before(details);details.append(timelineSection.querySelector('.nr-panch-timeline'));timelineSection.remove();}
       const note=document.createElement('p');note.className='nr-panch-boundary';note.textContent='Час переходів і календарна доба — за часовим поясом пристрою. Схід Сонця — в окремому блоці за координатами. Оцінка дня й час планів залишаються за Києвом.';box.append(note);
-      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(s=>localDate(s.start_utc)<=localDay&&localDate(Date.parse(s.end_utc)-1)>=localDay)));
+      // Any UTC offset is under one day, so instants over 3 days from today's UTC midnight
+      // compare the same without formatting. Invalid, missing or out-of-range values use localDate.
+      const pgDay=864e5,pgMid=Date.parse(localDay+'T00:00:00Z'),pgLo=Date.parse('0001-01-04T00:00:00Z'),pgHi=Date.parse('9999-12-28T00:00:00Z');
+      const pgNear=(v,before,after)=>{const t=new Date(v).getTime();return t>=pgLo&&t<=pgHi&&Number.isFinite(pgMid)?(t<pgMid-3*pgDay?before:t>pgMid+3*pgDay?after:null):null;};
+      const pgStart=v=>{const r=pgNear(v,true,false);return r===null?localDate(v)<=localDay:r;};
+      const pgEnd=v=>{const r=pgNear(v,false,true);return r===null?localDate(v)>=localDay:r;};
+      const provenanceDays=Object.values(feed.days).filter(d=>Object.values(d.components||{}).some(c=>(c.segments||[]).some(s=>pgStart(s.start_utc)&&pgEnd(Date.parse(s.end_utc)-1))));
       box.append(window.NRPanchProvenance.element(feed,provenanceDays.length?provenanceDays:[day]));
-      const live=box.querySelector('.nr-panch-live');if(next){live.setAttribute('translate','no');live.textContent=kindLabel(next.label)+' · '+remaining+' · '+fmtTime(next.at);live.dataset.nextUtc=next.at;}
-      const today=document.querySelector('[data-overview="today"] .nr-o-hero');if(today){let hint=today.closest('[data-overview]').querySelector('[data-panch-countdown]');if(!hint){hint=document.createElement('button');hint.type='button';hint.dataset.panchCountdown='';hint.setAttribute('translate','no');hint.className='nr-btn secondary';hint.style.cssText='grid-column:1 / -1;width:100%;margin-top:6px;padding:8px 10px;text-align:left;font:inherit;font-size:13px;line-height:1.4';hint.onclick=()=>window.fp434Go('panch',true);(today.closest('[data-overview]').querySelector('.sr-dayline details')||today).append(hint)}hint.hidden=!next;if(next){hint.textContent=(window.NRLocale?.text('Найближча зміна панчанги: ')||'Найближча зміна панчанги: ')+kindLabel(next.label)+' · '+remaining;hint.dataset.nextUtc=next.at}}
+      const locale=window.NRLocale?.locale,offset=new Date(now).getTimezoneOffset();
+      const summary=box.querySelector('.nr-panch-live');
+      function countdown(now){
+        const minutes=next?Math.max(1,Math.ceil((Date.parse(next.at)-now)/60000)):null;
+        const remaining=next?new Intl.RelativeTimeFormat(window.NRLocale?.locale||'uk-UA',{numeric:'always'}).format(minutes>=90?Math.ceil(minutes/60):minutes,minutes>=90?'hour':'minute'):null;
+        const live=box.querySelector('.nr-panch-live');if(next){live.setAttribute('translate','no');const label=kindLabel(next.label)+' · '+remaining+' · '+fmtTime(next.at);if(live.textContent!==label)live.textContent=label;live.dataset.nextUtc=next.at;}
+        const today=document.querySelector('[data-overview="today"] .nr-o-hero');if(today){let hint=today.closest('[data-overview]').querySelector('[data-panch-countdown]');if(!hint){hint=document.createElement('button');hint.type='button';hint.dataset.panchCountdown='';hint.setAttribute('translate','no');hint.className='nr-btn secondary';hint.style.cssText='grid-column:1 / -1;width:100%;margin-top:6px;padding:8px 10px;text-align:left;font:inherit;font-size:13px;line-height:1.4';hint.onclick=()=>window.fp434Go('panch',true);(today.closest('[data-overview]').querySelector('.sr-dayline details')||today).append(hint)}hint.hidden=!next;if(next){const label=(window.NRLocale?.text('Найближча зміна панчанги: ')||'Найближча зміна панчанги: ')+kindLabel(next.label)+' · '+remaining;if(hint.textContent!==label)hint.textContent=label;hint.dataset.nextUtc=next.at}}
+      }
+      countdown(now);
+      guideClock=t=>{
+        if(t<now||t>=until||feed!==panchGuideFeed||!summary?.isConnected||!box.contains(summary)||
+           box!==document.getElementById('nrPanchNow')||lang!==(window.NRLocale?.language||'uk')||
+           locale!==window.NRLocale?.locale||ds!==todayKyivStr()||new Date(t).getTimezoneOffset()!==offset||
+           zone!==(Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Kyiv')||localDate(t)!==localDay)return false;
+        countdown(t);
+        return true;
+      };
     }catch(error){ const hint=document.querySelector('[data-panch-countdown]');if(hint)hint.hidden=true;globalThis.NRDiagnostics?.record('catch.292','recoverable'); box.innerHTML='<div class="nr-row"><span>UNVERIFIED</span><span>Переходи Панчанги недоступні: '+escapeHtml(error.message)+'</span></div>'}
   }
   window.nrRefreshPanchGuide=renderPanchGuide;
-  setInterval(()=>{if(!document.hidden)renderPanchGuide()},60000);
+  setInterval(tickGuide,60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderPanchGuide()});
   window.addEventListener('nr:locale',renderPanchGuide);
   async function renderDataTruthGate(){
