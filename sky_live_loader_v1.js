@@ -268,7 +268,8 @@ document.addEventListener('toggle',e=>{
  }catch{}
  const ctx=(bitmap?local:canvas).getContext('2d');
  if(!ctx||!window.ResizeObserver||!window.IntersectionObserver)return;
- const note=chart.nextElementSibling,bar=document.createElement('div'),mode=document.createElement('button');
+ // The source credit can sit between the flat chart and its caption.
+ const note=chart.parentElement?.querySelector(':scope > p.nr-sl-chart-note'),bar=document.createElement('div'),mode=document.createElement('button');
  const select=document.createElement('select'),out=document.createElement('div'),help=document.createElement('p');
  const points=[...svg.querySelectorAll('.nr-sl-body')],directions=[...svg.querySelectorAll('.nr-sl-tick')];
  const locale=window.NRLocale?.language||document.documentElement.lang.split('-')[0]||'uk';
