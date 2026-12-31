@@ -215,11 +215,11 @@ function updateTrack(t){
 }
 function moment(){renderCivil();updateSolarMoment();if(data?.status!=='available'){writeClockText(q('[data-moment]'),'');q('figure:not([data-solar-profile])').hidden=true;return;}
  const t0=at(),mode=followNow?(inLiveDay()?w(4):timeCopy().start):timeCopy().selected;
- q('input[type=range]').setAttribute('aria-valuetext',mode+' · '+stamp(t0));
+ const slider=q('input[type=range]'),title=mode+' · '+stamp(t0);
+ if(slider.getAttribute('aria-valuetext')!==title)slider.setAttribute('aria-valuetext',title);
  updateTrack(t0);
  const p=window.SkyRhythmLunar?.available?.()?window.SkyRhythmLunar.at(t0):MeeusCore.panchangaAt(t0+69184),key=({"1": "ashwini", "2": "bharani", "3": "krittika", "4": "rohini", "5": "mrigashira", "6": "ardra", "7": "punarvasu", "8": "pushya", "9": "ashlesha", "10": "magha", "11": "purvaphalguni", "12": "uttaraphalguni", "13": "hasta", "14": "chitra", "15": "swati", "16": "vishakha", "17": "anuradha", "18": "jyeshtha", "19": "mula", "20": "purvaashadha", "21": "uttaraashadha", "22": "shravana", "23": "dhanishta", "24": "water", "25": "fire", "26": "depth", "27": "nourish"})[p.nakshatra],target=key&&pref.style!=='none'&&(pref.style==='engraving'||p.nakshatra>=24)?key+'-'+pref.style:'';
  const summary=q('[data-moment]');
- const title=mode+' · '+stamp(t0);
  const labels=['tithi','nakshatra'].map(k=>shortKind(k)+': '+name(k,p[k]));
  const detail=labels.join(' · ');
  if(summary.childElementCount===2&&summary.firstElementChild.tagName==='STRONG'&&summary.lastElementChild.tagName==='SPAN'){
@@ -342,21 +342,23 @@ function markers(){renderStory();const bar=q('[data-track]'),axis=q('[data-axis]
  }
  updateTrack(at());
 }
-function headline(){renderCivil();if(data?.status!=='available'){renderStory();q('[data-transition-mean]')?.remove();q('[data-headline]').textContent=tr('tlNoInterval');q('[data-transition-name]').textContent='';q('[data-explain]').disabled=true;q('[data-now]').disabled=true;return;}
+function headline(withCivil=true){if(withCivil)renderCivil();if(data?.status!=='available'){renderStory();q('[data-transition-mean]')?.remove();q('[data-headline]').textContent=tr('tlNoInterval');q('[data-transition-name]').textContent='';q('[data-explain]').disabled=true;q('[data-now]').disabled=true;return;}
  const a=Date.parse(data.start),b=Date.parse(data.end),now=Date.now(),inDay=now>=a&&now<b;
- q('[data-kicker]').textContent=labelSet().next;
+ writeClockText(q('[data-kicker]'),labelSet().next);
  const ix=data.events.findIndex(e=>Date.parse(e.at)>(inDay?now:a-1));currentEvent=ix;
   const event=data.events[ix];
- q('[data-headline]').textContent=event?markerTime(event)+' · '+labelSet().kinds[event.kind]:w(7);
- q('[data-transition-name]').textContent=event?name(event.kind,event.from)+' → '+name(event.kind,event.to):'';
+ writeClockText(q('[data-headline]'),event?markerTime(event)+' · '+labelSet().kinds[event.kind]:w(7));
+ writeClockText(q('[data-transition-name]'),event?name(event.kind,event.from)+' → '+name(event.kind,event.to):'');
  const meaning=q('[data-transition-mean]')||create('p','sr-dl-trans-mean');
- meaning.dataset.transitionMean='';
+ if(!meaning.hasAttribute('data-transition-mean'))meaning.dataset.transitionMean='';
  if(!meaning.isConnected)q('[data-transition-name]').after(meaning);
- meaning.textContent=event?(plainMeaning(event.kind,event.to)||(event.kind==='karana'
+ writeClockText(meaning,event?(plainMeaning(event.kind,event.to)||(event.kind==='karana'
   ?(lang==='uk'?'Карана — половина місячного дня.':'A karana is half a lunar day.')
-  :(lang==='uk'?'Йога — окремий календарний показник.':'Yoga is a separate calendar measure.'))):'';
- q('[data-explain]').disabled=!event;
- q('[data-now]').disabled=!inDay;q('[data-now]').title=inDay?w(5):w(30);
+  :(lang==='uk'?'Йога — окремий календарний показник.':'Yoga is a separate calendar measure.'))):'');
+ const explainButton=q('[data-explain]'),nowButton=q('[data-now]'),title=inDay?w(5):w(30);
+ if(explainButton.disabled!==!event)explainButton.disabled=!event;
+ if(nowButton.disabled!==!inDay)nowButton.disabled=!inDay;
+ if(nowButton.title!==title)nowButton.title=title;
 }
 function openDialog(title,origin=document.activeElement){mountDialog();const wasOpen=dialog.open;if(!wasOpen)returnFocus=origin;dialog.replaceChildren();const h=create('h2','',title);h.id='sr-dl-dialog-title';dialog.append(button(w(14),()=>dialog.close()),h);if(!wasOpen)dialog.showModal();return dialog;}
 const GROUP_COPY={
@@ -661,7 +663,32 @@ function updateSolarMoment(){
  const pos={uk:['Сонце над горизонтом','Сонце під горизонтом'],en:['Sun above the horizon','Sun below the horizon'],es:['Sol sobre el horizonte','Sol bajo el horizonte'],fr:['Soleil au-dessus de l’horizon','Soleil sous l’horizon']}[lang];writeClockText(label,titles[marker.dataset.mode==='live'?0:1]+' · '+fmt(t)+' · '+pos[alt<0?1:0]+', '+new Intl.NumberFormat(window.NRLocale?.locale||'uk-UA',{maximumFractionDigits:1}).format(alt)+'°');
  }catch(_){marker.setAttribute('hidden','');if(label)label.textContent='';}
 }
-function tick(){if(!node||document.hidden)return;headline();markers();if(data?.status==='available'&&followNow){minute=nowMinute();q('input[type=range]').value=minute;moment();}}
+// Data and ResizeObserver rebuild the track. A clock tick moves only its live marker.
+function moveNow(){
+ const bar=q('[data-track]'),cursor=bar.querySelector('.sr-dl-preview-cursor');
+ if(!cursor)return;
+ const a=Date.parse(data.start),b=Date.parse(data.end),now=Date.now();
+ let n=bar.querySelector('.sr-dl-now');
+ if(!(now>=a&&now<b)){n?.remove();return;}
+ if(!n){n=create('i','sr-dl-now');n.append(create('span','',w(4)));cursor.before(n);}
+ const f=(now-a)/(b-a);
+ n.style.left='calc('+100*f+'% + '+(1-2*f)*MARKER_INSET+'px)';
+ const label=w(4)+' '+fmt(now);
+ if(n.getAttribute('aria-label')!==label)n.setAttribute('aria-label',label);
+}
+function tick(){
+ if(!node||document.hidden||node.dataset.dlState==='loading')return;
+ const available=data?.status==='available';
+ headline(!(available&&followNow));
+ if(!available)return;
+ moveNow();
+ if(followNow){
+  minute=nowMinute();
+  const range=q('input[type=range]');
+  if(range.valueAsNumber!==minute)range.value=minute;
+  moment();
+ }
+}
 
 function notify(){window.dispatchEvent(new Event('sr:dayline-ready'));}
 // FP569k: one time per screen. «Переглянути момент» and «Шлях Сонця» share SRSkyTime: moving either moves both.
@@ -699,7 +726,9 @@ function selectPreview(time){
  if(!(time>=start&&time<end))return;
  followNow=false;previewAt=time;
  minute=Math.max(0,Math.min(999,Math.round((time-start)/(end-start)*1000)));
- q('input[type=range]').value=minute;moment();
+ const range=q('input[type=range]');
+ if(range.valueAsNumber!==minute)range.value=minute;
+ moment();
 }
 window.SRDayLineView=Object.freeze({render,snapshot,solarProfile,openPlace(origin){settings(origin);},openEvent(index){if(Number.isInteger(index)&&data?.events[index])explain(index);}});
 function initial(){const r=document.querySelector('[data-overview="today"]');const select=r?.querySelector('select');if(select)render(r,select.value);}

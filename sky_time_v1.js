@@ -456,8 +456,7 @@ function controls(host){
   const time=timeText(s.at,s.zone);
   text(el.querySelector('[data-time-label]'),t('day'));
   const thumb=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
-  const resume=host===today&&s.resuming;
-  if(!resume||range.valueAsNumber!==thumb)range.value=thumb;
+  if(range.valueAsNumber!==thumb)range.value=thumb;
   // The same local clock reading occurs twice when the UTC offset moves back.
   const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
@@ -476,7 +475,7 @@ function controls(host){
   if(play.getAttribute('aria-pressed')!==pressed)play.setAttribute('aria-pressed',pressed);
   text(now,t('now'));writeAttribute(now,'aria-pressed',s.mode==='now');
   const stamp=el.querySelector('time'),iso=new Date(s.at).toISOString();
-  if(!resume||stamp.dateTime!==iso)stamp.dateTime=iso;
+  if(stamp.dateTime!==iso)stamp.dateTime=iso;
   text(stamp,time);
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
   const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
