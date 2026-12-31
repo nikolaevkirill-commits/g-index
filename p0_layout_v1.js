@@ -437,6 +437,14 @@ function expertCaution(root,ds,resolved){
   :root.querySelector(newStarts&&route==='forecast'?'[data-forecast-verdict]':'.nr-o-hero');
  if(anchor&&anchor.nextElementSibling!==box)anchor.after(box);
 }
+function refreshMoon(visual,ds){
+ const now=new Date(),today=NRCivilTime.dayKey(now),at=ds===today?now:noonKyiv(ds);visual.innerHTML=tr(moon(at));atmosphere(at,ds);visual.dataset.source='astronomy';visual.title='Геоцентричний розрахунок освітленої частки · '+at.toISOString();
+}
+function refreshClock(root,ds,resolved){
+ const visual=root.querySelector('[data-p0-moon]');
+ if(visual)refreshMoon(visual,ds);
+ renderSignals(root,ds,resolved);
+}
 function apply(root,ds,resolved){
  const newStarts=!!adviceFor(ds);
  if(!newStarts)expertCaution(root,ds,resolved);
@@ -453,7 +461,7 @@ function apply(root,ds,resolved){
  lead.after(signals);}
  window.NRThreeDayForecast?.mountHourly(signals,hero.querySelector('.nr-o-verdict'));
  let visual=hero.querySelector('[data-p0-moon]');if(!visual){visual=make('div','sr-p0-moon');visual.dataset.p0Moon='';hero.append(visual);}
- const now=new Date(),today=NRCivilTime.dayKey(now),at=ds===today?now:noonKyiv(ds);visual.innerHTML=tr(moon(at));atmosphere(at,ds);visual.dataset.source='astronomy';visual.title='Геоцентричний розрахунок освітленої частки · '+at.toISOString();
+ refreshMoon(visual,ds);
  let sentence=hero.querySelector('[data-p0-sentence]');if(!sentence){sentence=make('p','sr-p0-sentence');sentence.dataset.p0Sentence='';hero.append(sentence);}
  const topic=root.querySelector('.nr-o-practical h2')?.textContent;
  // FP542 (D2): name what moves the score on the first screen instead of a generic topic line.
@@ -686,5 +694,5 @@ window.addEventListener('storage',e=>{
 });
 motionQuery.addEventListener('change',updateMotion);dataQuery.addEventListener('change',updateMotion);navigator.connection?.addEventListener('change',updateMotion);document.addEventListener('visibilitychange',updateMotion);
 updateMotion();
-window.SRP0Layout=Object.freeze({hasNewStartAdvice:ds=>!!adviceFor(ds),apply,noonKyiv,moon,cosmosCredit,dataState,signalData,currentSignal,forecastPoints,horizonText});
+window.SRP0Layout=Object.freeze({hasNewStartAdvice:ds=>!!adviceFor(ds),apply,refreshClock,noonKyiv,moon,cosmosCredit,dataState,signalData,currentSignal,forecastPoints,horizonText});
 })();

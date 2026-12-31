@@ -46,8 +46,9 @@ let panchFeedPromise,panchFeedSha='',panchProofPromise;
 function panchProof(){return panchProofPromise||(panchProofPromise=fetch('panchanga_reference_check_v1.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null));}
 
 function panchFeed(){return panchFeedPromise||(panchFeedPromise=fetch('panchanga_shadow_feed_v1.json',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);const bytes=await r.arrayBuffer();panchFeedSha=globalThis.crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(new TextDecoder().decode(bytes).replace(/\r\n/g,'\n')))),v=>v.toString(16).padStart(2,'0')).join(''):'';return JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/,''))}).catch(e=>{panchFeedPromise=null;throw e}));}
+const previewRanges=new WeakMap();
 async function renderPanchPreview(root,ds){
- const box=root.querySelector('.nr-o-panch-values');if(!box)return;box.dataset.date=ds;box.textContent='Завантаження календарних складових…';
+ const box=root.querySelector('.nr-o-panch-values');if(!box)return;previewRanges.delete(box);box.dataset.date=ds;box.textContent='Завантаження календарних складових…';
  try{
   const feed=await panchFeed();if(box.dataset.date!==ds)return;
   const proof=await panchProof();if(box.dataset.date!==ds)return;const checked=proof&&panchFeedSha&&proof.feed_sha256===panchFeedSha?proof.days?.[ds]:null;
@@ -60,12 +61,13 @@ async function renderPanchPreview(root,ds){
   if(starts.some(x=>!Number.isFinite(x)))throw Error('incomplete components');
   const at=ds===today()?Date.now():Math.max(...starts);
   const labels={tithi:'Тітхі · місячний день',nakshatra:'Накшатра · стоянка Місяця',yoga:'Йога · сума довгот',karana:'Карана · півтітхі'};
-  const values=keys.map(k=>{const segs=day.components[k].segments;const seg=segs.find(s=>Date.parse(s.start_utc)<=at&&at<Date.parse(s.end_utc));if(!seg)throw Error('uncovered instant');return {key:k,value:seg.value,segs};});
+  const values=keys.map(k=>{const segs=day.components[k].segments;const seg=segs.find(s=>Date.parse(s.start_utc)<=at&&at<Date.parse(s.end_utc));if(!seg)throw Error('uncovered instant');return {key:k,value:seg.value,segs,from:Date.parse(seg.start_utc),until:Date.parse(seg.end_utc)};});
   const weekday=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',weekday:'long'}).format(new Date(ds+'T12:00:00Z'));
   const transitions=values.flatMap(x=>x.segs.slice(1).map(s=>({at:Date.parse(s.start_utc),key:x.key}))).filter(e=>e.at>at).sort((a,b)=>a.at-b.at);
   const next=transitions[0],when=next?new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit'}).format(new Date(next.at)):null;
   box.innerHTML='<p class="nr-o-panch-date">'+esc(dateLabel(ds))+' · '+(ds===today()?'зараз':'на початок календарної доби')+' · Київ</p><dl>'+values.map(x=>'<div><dt>'+labels[x.key]+'</dt><dd>'+esc(x.key==='nakshatra'?NAK[Number(x.value)-1]||x.value:x.key==='yoga'?YOGA[Number(x.value)-1]||x.value:x.value)+'</dd></div>').join('')+'<div><dt>Вара · день тижня</dt><dd>'+esc(weekday)+'</dd></div></dl><p>'+(next?'Найближчий перехід: '+esc(labels[next.key].split(' · ')[0])+' о '+esc(when)+'.':'Подальших переходів у цій добі немає.')+'</p><small class="nr-panch-provenance">'+provenance+'</small>';
   if(window.NRPanchProvenance)box.append(window.NRPanchProvenance.element(feed,[day]));
+  previewRanges.set(box,{ds,from:Math.max(...values.map(v=>v.from)),until:Math.min(...values.map(v=>v.until))});
  }catch(e){if(box.dataset.date===ds)box.textContent='Для обраної дати повні складові недоступні. Значення іншого дня не підставляються.';}
 }
 
@@ -185,7 +187,7 @@ const dateLabel=ds=>{const locale=window.NRLocale?.locale||'uk-UA';let formatter
 const time=s=>Number.isFinite(Date.parse(s))?timeFormatter.format(new Date(s)):'не вказано';
 const stateLabel=(r,ds)=>r.state==='fresh'&&rows[ds]?.channels?.source_formula?.kp_source==='NOAA_27day_outlook'?'Орієнтир · outlook NOAA від '+String(rows[ds].channels.source_formula.kp_input?.issued_at||'').slice(0,10):states[r.state];
 const states={expert:'Оцінка експерта (має пріоритет над формулою)',fresh:'Дані актуальні',offline:'Офлайн · збережені дані',stale:'Дані застаріли',missing:'Недостатньо даних',invalid:'Час джерела не підтверджено'};
-const dayRange=()=>Array.from({length:27},(_,i)=>{const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10)});
+const dayRange=()=>{const base=Date.parse(today()+'T12:00:00Z');return Array.from({length:27},(_,i)=>new Date(base+i*86400000).toISOString().slice(0,10));};
 function resolve(ds){return NRConsumerAuthority.resolveFinal(rows[ds],ds,Date.now(),!navigator.onLine||window.__nrConsumerCached===true);}
 function factorName(f){if(f==='Kp')return 'Геомагнітна складова (2 − Kp максимум)';if(f==='Moon')return 'Пурніма (за календарем)';if(f==='Eclipse')return 'Складова затемнення';const reviewedLegend={"Серце":["позначка підтримки нових починань у трактуванні джерела",15],"Екадаші":["традиційний день пожертви й посту; не рекомендація обмежувати харчування",14],"Пітру Пакша":["період вшанування предків; джерело застерігає від нових матеріальних справ",17],"Наваратрі":["свято вшанування Богині-Матері",17],"1 місячний день":["планування й постановка цілей",14],"Мішень":["планування й постановка цілей",14],"Амавасья, день мертвих":["30-й місячний день; вшанування померлих родичів",14],"День порожні руки, несприятливий":["застереження джерела щодо нових справ; тема прибирання й очищення",14],"Сурья Санкранті Перехід Сонця із знаку в інший":["перехід Сонця між знаками; застереження джерела щодо нових проєктів",14],"Тричі  трикутник":["застереження джерела про повторення роботи тричі",15],"Ромб":["застереження джерела про повторення роботи",15],"Зелена печатка":["позначка нових починань у трактуванні джерела",15],"День Божого провидіння":["позначка нових починань у трактуванні джерела; заявлену ним імовірність успіху не підтверджено",15],"Рука":["увага до подій дня",15],"Гучномовець":["реклама й маркетингові проєкти",15],"Віджая дашамі":["свято, пов’язане в джерелі з починаннями",14],"Акаша трітья":["позначка починань у трактуванні джерела",14],"Гуру Пурніма":["вшанування вчителів і вдячність",16],"Прадош врат":["традиційний піст і вшанування Шиви",16],"Санкашті":["традиційне вшанування Ганеші",16],"Ганеша чатуртхі":["свято народження Ганеші",16],"Вінаяка":["традиційне вшанування Ганеші",17],"Діпавалі":["свято світла й добра",17],"Махашиваратрі":["ніч вшанування Шиви",16],"Масік Шиваратрі":["традиційний піст на честь Шиви",16],"Савана Сомвара":["цикл шістнадцяти понеділків; назву зіставлено з Солах Сомвара Врат",16],"Шприц":["позначка хірургічних втручань у джерелі; не медична рекомендація",16]};if(Object.hasOwn(reviewedLegend,f)){const [text,page]=reviewedLegend[f];return f+' — '+text+' (легенда джерела, с. '+page+')';}const legend={'Хрест':'відвідування лікаря й початок лікування; позначка календаря, не медична рекомендація','Книги':'початок навчання','Сукня':'перше вдягання нового одягу','Таблетка':'лікування; позначка календаря, не обіцянка одужання'};if(Object.hasOwn(legend,f))return f+' — '+legend[f]+' (легенда джерела, с. '+(f==='Книги'?'15':'16')+')';return f;}
 
@@ -395,13 +397,21 @@ function renderScopedOpinion(root,ds){
  note.textContent=(window.NRConsumerAuthority.registryStatus().status==='stale'?w[6]:'')+(opinion.state==='expert_conflict'?w[5]:w[0]+w[opinion.score<0?1:opinion.score===0?2:3]+w[4]);
  if(opinion.source_sha256){note.dataset.sourceSha=opinion.source_sha256;note.dataset.sourcePage=opinion.source_page;}
 }
+function updateLiveText(root,ds,r,own){
+ const live=ds===today()&&typeof currentKpAuthority==='function'?currentKpAuthority():null;
+ const el=root.querySelector('.nr-o-weather'),message=live?(navigator.onLine&&live.usable&&Number.isFinite(live.kp)&&live.kp>=0&&live.kp<=9&&Number.isFinite(live.expiresAt)&&Date.now()<=live.expiresAt?'Зараз Kp '+live.kp.toFixed(1)+' · '+live.label:'Поточний Kp недоступний — запасне число не показуємо.'):(r.available&&typeof own.kp_daily_max==='number'?'Прогноз добового максимуму Kp '+own.kp_daily_max+' · '+(own.kp_timezone||'часовий пояс не вказано'):'Немає актуального фізичного прогнозу для цієї дати.');
+ if(el.textContent!==message)el.textContent=message;
+}
+function updateCalendarClock(root,ds){
+ window.NRCalendarContext?.render(root.querySelector('.nr-o-context'),window.nrRetroEphemeris?.(),ds,'general',Date.now(),rows[ds]?.channels?.source_formula?.expert_model||window.__nrExpertModels?.[ds]);
+}
 function render(root){
  const route=root.dataset.overview,dates=dayRange(),ds=dates.includes(selected[route])?selected[route]:today();selected[route]=ds;
  weatherPanel(root);
  renderPanchPreview(root,ds);
  renderFeedback(root,ds);
  const select=root.querySelector('select');if([...select.options].map(x=>x.value).join()!==dates.join())select.replaceChildren(...dates.map(d=>new Option(dateLabel(d),d)));select.value=ds;
- window.NRCalendarContext?.render(root.querySelector('.nr-o-context'),window.nrRetroEphemeris?.(),ds,'general',Date.now(),rows[ds]?.channels?.source_formula?.expert_model||window.__nrExpertModels?.[ds]);
+ updateCalendarClock(root,ds);
  renderScopedOpinion(root,ds);
  const r=resolve(ds),source=rows[ds]?.channels?.source_formula,own=r.lastScore===null?{}:source||{};{/* Audit FP549: the boundary note names the authority actually shown (expert decision or source formula). */const note=root.querySelector('[data-authority-boundary]');if(note){const text=r.authority==='expert_pdf'?'Експертна оцінка має пріоритет над формулою джерела. Прогностичну точність щодо подій ще не підтверджено.':'Оцінка за формулою джерела. Прогностичну точність щодо подій ще не підтверджено.';if(note.dataset.authoritySource!==text){note.dataset.authoritySource=text;note.textContent=text;}}}
  const status=root.querySelector('.nr-o-state'),transport=window.__nrConsumerLoadState;
@@ -456,8 +466,7 @@ function render(root){
  caution.textContent=caution.hidden?'':'Оцінка додатна, але в календарі є позначки з мінусом: '+minus.map(x=>factorName(x.factor)+' '+fmt(x.value)).join('; ')+'.';
  const topics=practical(factors,own,ds),card=root.querySelector('.nr-o-practical');
  card.querySelector('h2').textContent=topics.title;card.querySelector('p').textContent=topics.body;card.querySelector('small').textContent=topics.limit;
- const live=ds===today()&&typeof currentKpAuthority==='function'?currentKpAuthority():null;
- root.querySelector('.nr-o-weather').textContent=live?(navigator.onLine&&live.usable&&Number.isFinite(live.kp)&&live.kp>=0&&live.kp<=9&&Number.isFinite(live.expiresAt)&&Date.now()<=live.expiresAt?'Зараз Kp '+live.kp.toFixed(1)+' · '+live.label:'Поточний Kp недоступний — запасне число не показуємо.'):(r.available&&typeof own.kp_daily_max==='number'?'Прогноз добового максимуму Kp '+own.kp_daily_max+' · '+(own.kp_timezone||'часовий пояс не вказано'):'Немає актуального фізичного прогнозу для цієї дати.');
+ updateLiveText(root,ds,r,own);
  root.querySelector('.nr-o-factors div').innerHTML=factors.length?`<h4>Календарні складові</h4>${calendar.map(x=>`<p>${esc(factorName(x.factor))} <strong>${esc(fmt(x.value))}</strong></p>`).join('')||'<p>Ненульових внесків немає.</p>'}<h4>Внесок прогнозного Kp</h4><p>Добовий максимум: ${esc(own.kp_daily_max??'—')} · доба ${esc(own.kp_timezone||'не уточнена')}. ${own.kp_input?.fallback?'Резерв: 27-денний прогноз за добу UTC; це не максимум локальної доби.':own.kp_source==='NOAA_3day_slots'?'Повне покриття тригодинними NOAA-слотами.':''}</p><p>Внесок у формулу: ${esc(fmt(kp?.value))}. Сума до перетворення: ${esc(fmt(own.raw))}.</p><p>Фізичний показник і календарні складові поєднані правилом моделі; причинний вплив на події не підтверджено.</p>`:'Розклад складових у цьому знімку недоступний.';
  let save=root.querySelector('[data-save-calculation]');if(!save){save=document.createElement('button');save.type='button';save.dataset.saveCalculation='';root.querySelector('.nr-o-provenance').after(save);}
  save.textContent='Зберегти прогноз у журнал';save.disabled=!rows[ds];
@@ -481,14 +490,59 @@ function snapshot(ds){
   factors:(own.factors||[]).map(f=>pick(f,['factor','value'])),
   scope:'Saved calculation inputs; not verified predictive accuracy. No personal notes or plans.'};
 }
-function update(next){if(next){rows=next;rememberForecast();}if(!mount())return;document.querySelectorAll('[data-overview]').forEach(render);window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));}
+// Compare decisions, not elapsed ages. The authority owns the expiry rules.
+let lastOverviewKey=null;
+function overviewKey(){
+ const dates=dayRange(),zone=NRCivilTime.localZone();
+ for(const ds of Object.values(selected))if(ds&&!dates.includes(ds))dates.push(ds);
+ const states=dates.map(ds=>{
+  const r=resolve(ds);
+  return [ds,r.state,r.authority,r.score,r.lastScore,r.formula?.state,r.formula?.lastScore];
+ });
+ return JSON.stringify([dates[0],zone,NRCivilTime.dayKey(Date.now(),zone),window.NRLocale?.language,
+  navigator.onLine,window.__nrConsumerCached,window.__nrConsumerLoadState,!!window.__nrConsumerRetry?.pending,NRConsumerAuthority.registryStatus?.()?.status,states]);
+}
+function minuteTick(){
+ if(document.hidden)return;
+ if(!mounted||!lastOverviewKey||lastOverviewKey!==overviewKey()){
+  update();
+  window.SRWeekAhead?.render();
+  return;
+ }
+ // weatherPanel has its own minute timer, including NOAA expiry and retrieval.
+ const day=today();
+ for(const root of document.querySelectorAll('[data-overview]')){
+  const ds=selected[root.dataset.overview];
+  if(!ds)continue;
+  const box=root.querySelector('.nr-o-panch-values'),range=box&&previewRanges.get(box),now=Date.now();
+  if(box&&(!range||range.ds!==ds||(ds===day&&(now<range.from||now>=range.until))))renderPanchPreview(root,ds);
+  if(ds!==day)continue;
+  const r=resolve(ds);
+  updateLiveText(root,ds,r,r.lastScore===null?{}:rows[ds]?.channels?.source_formula||{});
+  updateCalendarClock(root,ds);
+  if(root.dataset.overview==='today'){
+   window.SRP0Layout?.refreshClock?.(root,ds,r);
+   renderFeedback(root,ds);
+  }
+ }
+ window.nrRefreshCategoryContext?.();
+ window.NRDayVerdict?.render();
+}
+function update(next){if(next){rows=next;rememberForecast();}if(!mount())return;const key=overviewKey();document.querySelectorAll('[data-overview]').forEach(render);window.NRLocalContext?.render();window.nrRefreshCategoryContext?.();document.dispatchEvent(new Event('nr:overview-rendered'));lastOverviewKey=key;}
 window.NRConsumerOverview={update,category,openOutcome,snapshot,factorName};
 window.addEventListener('nr:locale',()=>update());
 window.addEventListener('nr:outcome',()=>update());
 window.addEventListener('storage',e=>{if([changeKey,'gindex_day_plan_v1','gindex_plan_outcomes_v1'].includes(e.key)||e.key===null)update();});
 window.addEventListener('online',()=>update());window.addEventListener('offline',()=>update());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)update();});
-setInterval(()=>update(),60000);
+function resumeOverview(){
+ if(document.hidden)return;
+ const before=lastOverviewKey;
+ update();
+ if(before!==lastOverviewKey)window.SRWeekAhead?.render();
+}
+document.addEventListener('visibilitychange',resumeOverview);
+window.addEventListener('pageshow',e=>{if(e.persisted)resumeOverview();});
+setInterval(minuteTick,60000);
 })();
 
 (function(){
