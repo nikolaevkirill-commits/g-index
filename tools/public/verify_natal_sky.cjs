@@ -74,17 +74,26 @@ try{await require('./verify local horoscope.cjs')(b,'http://127.0.0.1:'+srv.addr
  for(const day of sky.daily.slice(0,10)){if(!dates.includes(day.date))continue;
   const g=day.date===todayKey?currentGrahas:day.grahas,grp=((g.Moon.nakshatra-NATAL_NAK)%27+27)%27%9+1;
   const expectedTara=(lang==='uk'?TARA_UK:TARA)[grp-1];
-  await p.evaluate(ds=>{const sel=document.querySelector('#nrRoute-today [data-overview="today"] select');sel.value=ds;sel.dispatchEvent(new Event('change',{bubbles:true}));},day.date);
-  // Consumer refresh and rAF can rebuild this card after 350 ms. Read one atomic snapshot
-  // only when the selected day's expected Tara is present; incorrect/missing output still fails.
+  // Consecutive dates can share Tara but have different lunar signs. The
+  // selector changes before the card. day_verdict_v1 replaces the summary
+  // after updating the personal card, even if the card HTML stays identical.
+  const previous=await p.evaluateHandle(ds=>{
+   const root=document.querySelector('#nrRoute-today [data-overview="today"]');
+   const summary=root.querySelector('[data-day-why] > summary');
+   if(!summary)throw Error('Missing initial day verdict');
+   const sel=root.querySelector('select');sel.value=ds;sel.dispatchEvent(new Event('change',{bubbles:true}));
+   return summary;
+  },day.date);
   let handle;
-  try{handle=await p.waitForFunction(({ds,tara})=>{
+  try{handle=await p.waitForFunction(({ds,tara,previous})=>{
+   if(previous.isConnected||!document.querySelector('#nrRoute-today [data-overview="today"] [data-day-why] > summary'))return false;
    const sel=document.querySelector('#nrRoute-today [data-overview="today"] select');
    const y=document.querySelector('#nrRoute-today [data-day-you] .nr-dv-you'),text=y?.innerText||'';
    if(sel?.value!==ds||!y?.querySelector('li')||!text.includes(tara))return false;
    return {text,signals:[...y.querySelectorAll('[data-signal]')].map(el=>({name:el.querySelector('.nr-you-signal-head strong').innerText,glyph:el.querySelector('.nr-you-glyph').innerText,tone:el.querySelector('.nr-you-tone').innerText,explanation:el.querySelector('.nr-you-signal-content > p').innerText})),score:document.querySelector('#nrRoute-today .nr-o-score').textContent,ref:String(fp469ConsumerForDate({ds}).consumer.score)};
-  },{ds:day.date,tara:expectedTara},{timeout:10000,polling:50});}
+  },{ds:day.date,tara:expectedTara,previous},{timeout:10000,polling:50});}
   catch(e){throw Error(entry+' '+lang+' '+day.date+' natal readiness: '+await p.locator('#nrRoute-today [data-day-you]').textContent().catch(()=>'(card missing)')+'; '+e.message);}
+  finally{await previous.dispose();}
   const r=await handle.jsonValue();await handle.dispose();
   assert.ok(r.signals.every(x=>x.name&&x.glyph&&/^[▲▼●]/.test(x.tone)&&x.explanation.length>15),'each signal must visibly carry a glyph, name, status and explanation');
   assert.ok(r.text.includes(expectedTara),day.date+' Tara '+expectedTara+' in '+r.text);

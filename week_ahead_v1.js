@@ -122,7 +122,7 @@ function weekEvents(){
   if(!items.length)continue;
   rows.push(`<li data-week-event="${ds}"><div class="sr-we-date"><strong>${esc(dm(ds))}</strong><span>${esc(i===0?t('today'):wd(ds))}</span></div>${reference?`<span class="sr-we-score" data-score-tone="${tone(s)}" aria-label="${esc(describe(s))}">${icon(s)} ${esc(fmt(s))}</span>`:''}<ul>${items.join('')}</ul>${d.events.length?`<div class="sr-we-ics"><button type="button" data-week-ics="${ds}">${esc(t('ics'))}</button><small role="status" data-week-ics-status></small></div>`:''}</li>`)}
  const body=rows.length?`<ol class="sr-we-list">${rows.join('')}</ol>`:`<p class="sr-week-note">${esc(reference?(verified?t('none'):t('noData')):(moons?t('noMoon'):t('noData')))}</p>`;
- return `<section class="sr-week-events" data-week-events data-week-zone="${esc(zone)}" aria-labelledby="srWeekEventsTitle"><h2 id="srWeekEventsTitle">${esc(t('events'))}</h2>${body}<p class="sr-week-note">${esc(reference?t('eventsNote'):t('localEventsNote'))} · <span title="${esc(zone)}">${esc((new Intl.DateTimeFormat('en',{timeZone:zone,timeZoneName:'shortOffset'}).formatToParts(Date.now()).find(p=>p.type==='timeZoneName')?.value||zone).replace(/^GMT/,'UTC'))}</span></p></section>`}
+ return `<section class="sr-week-events" data-week-events data-week-zone="${esc(zone)}" aria-labelledby="srWeekEventsTitle"><h2 id="srWeekEventsTitle">${esc(t('events'))}</h2>${body}<p class="sr-week-note">${esc(reference?t('eventsNote'):t('localEventsNote'))} · <span title="${esc(zone)}">${esc((offsetLabel(zone)).replace(/^GMT/,'UTC'))}</span></p></section>`}
 
 // FP569o: the forecast level is marked on the same scale («прогноз»), so «зараз» and «можливо» are told apart.
 function gScale(g,fc){
@@ -148,13 +148,23 @@ function put(host,ref,sel,html,where='after'){
  if(el&&sig.get(el)===html){el.remove();}else{const tmp=document.createElement('div');tmp.innerHTML=html;const fresh=tmp.firstElementChild;sig.set(fresh,html);if(el)el.remove();el=fresh;}
  if(where==='end'||!ref||ref.parentElement!==host)host.append(el);else ref.after(el);
 }
+function offsetLabel(zone,now=Date.now()){
+ return dateFormatter('offset','en',zone,{timeZoneName:'shortOffset'}).formatToParts(now).find(p=>p.type==='timeZoneName')?.value||zone;
+}
+function dateSignature(){
+ if(!window.NRCivilTime)return '';
+ const zone=NRCivilTime.localZone(),now=Date.now();
+ return [NRCivilTime.dayKey(now,ZONE),zone,NRCivilTime.dayKey(now,zone),offsetLabel(zone,now)].join('|');
+}
 function render(){
+ const signature=dateSignature();
  const tr=document.querySelector('#nrRoute-today'),ov=tr?.querySelector('.nr-overview');
  if(ov){const ref=ov.querySelector(':scope > .sr-dayline')||ov.querySelector(':scope > [data-p0-signals]');if(ref)put(ov,ref,'[data-week-strip]',weekStrip(),'free');}
  if(tr)put(tr,null,'[data-today-end]',endHtml(),'end');
  for(const b of document.querySelectorAll('[data-weather-brief]'))put(b,null,'.sr-g-scale',gScale(b.dataset.g,b.dataset.gForecast),'end');
  const tools=document.querySelector('#nrRoute-forecast .nr-o-route-tools'),list=tools?.querySelector(':scope > .nr-o-horizon-list');
  if(list)put(tools,list,'[data-week-events]',weekEvents());
+ if(list&&ov?.querySelector('[data-week-strip]'))renderedDate=signature;
 }
 let pending=false;const soon=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;try{render()}catch(e){console.warn('week_ahead',e)}})};
 function watch(){for(const id of ['nrRoute-today','nrRoute-forecast']){const r=document.getElementById(id);if(!r){setTimeout(watch,300);return}
@@ -183,8 +193,7 @@ document.addEventListener('click',e=>{
 let renderedDate='';
 function checkDate(){
  if(document.hidden||!window.NRCivilTime)return;
- const zone=NRCivilTime.localZone(),signature=[todayKey(),zone,todayKey(zone)].join('|');
- if(signature!==renderedDate){renderedDate=signature;soon();}
+ if(dateSignature()!==renderedDate)soon();
 }
 document.addEventListener('visibilitychange',checkDate);
 setInterval(checkDate,60000);
