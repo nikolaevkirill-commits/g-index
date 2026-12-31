@@ -427,7 +427,30 @@ function controls(host){
   `;
   document.head.append(style);
  }
- range.addEventListener('input',()=>seek(range.value));play.onclick=toggle;now.onclick=live;
+ range.addEventListener('input',()=>seek(range.value));
+ // Pause and Replay use the same native button. A press begun as Pause
+ // must never restart the day or stop another session on release.
+ let press=null;
+ const clearPress=()=>{press=null;};
+ play.addEventListener('pointerdown',e=>{
+  if(e.isPrimary&&e.button===0)press=playing?{session:playback,id:e.pointerId}:null;
+ });
+ play.addEventListener('pointercancel',clearPress);
+ play.addEventListener('blur',clearPress);
+ play.addEventListener('keydown',e=>{
+  if(e.key!==' '&&e.key!=='Enter')return;
+  if(e.repeat){e.preventDefault();return;}
+  press=playing?{session:playback,key:e.key}:null;
+ });
+ play.onclick=e=>{
+  const prior=press;clearPress();
+  if(prior&&prior.session!==playback){
+   if(prior.key&&e.detail===0)return;
+   if(prior.id!==undefined&&(e.pointerId===prior.id||e.detail>0))return;
+  }
+  toggle();
+ };
+ now.onclick=live;
  host.append(el);
  return s=>{
   const time=timeText(s.at,s.zone);
