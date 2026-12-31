@@ -19,6 +19,10 @@ function weatherStatus(data,now=Date.now()){
  return {state:'available',stamp,current:currentLevels,forecasts};
 }
 window.NRSpaceWeather={status:weatherStatus};
+const weatherContents=new WeakMap();
+function setBriefFlag(brief,key,value){
+ if(brief.dataset[key]!==value)brief.dataset[key]=value;
+}
 function weatherPanel(root){
  let box=root.querySelector('.nr-o-spaceweather');if(!box){box=document.createElement('section');box.className='nr-o-spaceweather nr-o-practical';box.setAttribute('aria-live','polite');root.querySelector('.nr-o-layers').before(box);}
  box.style.display='block';
@@ -27,12 +31,18 @@ function weatherPanel(root){
  const label=tr('Попередження NOAA · найближчі три доби');
  renderWeatherBrief(root,status,box);
  box.style.borderInlineStart=status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0))?'4px solid #d99e36':'';
- if(status.state!=='available')box.innerHTML='<h2>'+esc(label)+'</h2><p>'+esc(tr(weatherRequest?'Перевіряємо попередження…':'Попередження недоступні або застарілі. Це не означає відсутності бурі.'))+'</p>';
+ let content;
+ if(status.state!=='available')content='<h2>'+esc(label)+'</h2><p>'+esc(tr(weatherRequest?'Перевіряємо попередження…':'Попередження недоступні або застарілі. Це не означає відсутності бурі.'))+'</p>';
  else{
   const current=['G','S','R'].map(k=>k+status.current[k]).join(' · ');
-  box.innerHTML='<h2>'+esc(label)+'</h2><p><strong>'+esc(tr('Спостерігається: '))+esc(current)+'</strong></p><p>'+esc(tr('G — геомагнітна буря; S — радіаційна буря; R — радіозатемнення. 0 — нижче порога шкали.'))+'</p>'+status.forecasts.map(f=>'<p><strong>'+esc(f.date+' · '+tr('доба UTC')+' · '+tr('Очікується: ')+'G'+f.g)+'</strong><br>'+esc(tr('Імовірність: ')+'S1+: '+(f.s===null?'—':f.s+'%')+' · R1–R2: '+(f.rMinor===null?'—':f.rMinor+'%')+' · R3+: '+(f.rMajor===null?'—':f.rMajor+'%'))+'</p>').join('')+(status.forecasts.length?'':'<p>'+esc(tr('Прогноз попереджень недоступний.'))+'</p>')+'<small>'+esc(tr('Оновлено NOAA: ')+time(new Date(status.stamp).toISOString())+' · '+(window.NRLocale?.text('за київським часом')||'за київським часом'))+'</small>';
+  content='<h2>'+esc(label)+'</h2><p><strong>'+esc(tr('Спостерігається: '))+esc(current)+'</strong></p><p>'+esc(tr('G — геомагнітна буря; S — радіаційна буря; R — радіозатемнення. 0 — нижче порога шкали.'))+'</p>'+status.forecasts.map(f=>'<p><strong>'+esc(f.date+' · '+tr('доба UTC')+' · '+tr('Очікується: ')+'G'+f.g)+'</strong><br>'+esc(tr('Імовірність: ')+'S1+: '+(f.s===null?'—':f.s+'%')+' · R1–R2: '+(f.rMinor===null?'—':f.rMinor+'%')+' · R3+: '+(f.rMajor===null?'—':f.rMajor+'%'))+'</p>').join('')+(status.forecasts.length?'':'<p>'+esc(tr('Прогноз попереджень недоступний.'))+'</p>')+'<small>'+esc(tr('Оновлено NOAA: ')+time(new Date(status.stamp).toISOString())+' · '+(window.NRLocale?.text('за київським часом')||'за київським часом'))+'</small>';
  }
- box.innerHTML+='<p>'+esc(tr('Очікувана буря не означає, що вона вже почалася. Ці показники не змінюють бал дня.'))+'</p><a href="https://www.swpc.noaa.gov/products/alerts-watches-and-warnings" target="_blank" rel="noopener noreferrer">'+esc(tr('Офіційні повідомлення NOAA'))+'</a>';
+ content+='<p>'+esc(tr('Очікувана буря не означає, що вона вже почалася. Ці показники не змінюють бал дня.'))+'</p><a href="https://www.swpc.noaa.gov/products/alerts-watches-and-warnings" target="_blank" rel="noopener noreferrer">'+esc(tr('Офіційні повідомлення NOAA'))+'</a>';
+ // Keep the forecast and its focused link intact while the rendered bulletin is unchanged.
+ if(weatherContents.get(box)!==content||!box.firstElementChild){
+  box.innerHTML=content;
+  weatherContents.set(box,content);
+ }
  if(navigator.onLine&&!weatherRequest&&Date.now()-weatherAttempt>5*60000){
   weatherAttempt=Date.now();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   weatherRequest=fetch(WEATHER_URL,{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('NOAA '+r.status);return r.json()}).then(data=>{weatherData=data;weatherError=false;}).catch(()=>{weatherError=true;}).finally(()=>{clearTimeout(timer);weatherRequest=null;document.querySelectorAll('[data-overview]').forEach(weatherPanel);});
@@ -101,9 +111,9 @@ function renderWeatherBrief(root,status,full){
  const reading=stormReading(root,status);
  brief.setAttribute('aria-live','polite');
  brief.setAttribute('aria-atomic','true');
- brief.dataset.signal=reading?'kp':status.current?.G>0?'storm':'none';
- brief.dataset.g=status.current?.G>0?String(status.current.G):'';
- brief.dataset.gForecast=status.forecasts?.some(f=>f.g>0)?String(Math.max(...status.forecasts.map(f=>f.g))):'';
+ setBriefFlag(brief,'signal',reading?'kp':status.current?.G>0?'storm':'none');
+ setBriefFlag(brief,'g',status.current?.G>0?String(status.current.G):'');
+ setBriefFlag(brief,'gForecast',status.forecasts?.some(f=>f.g>0)?String(Math.max(...status.forecasts.map(f=>f.g))):'');
  const showStorm=!!reading||status.state==='available'&&status.current?.G>0;
  if(showStorm)brief.dataset.placement='after-hero';else delete brief.dataset.placement;
  if(showStorm){
@@ -111,7 +121,7 @@ function renderWeatherBrief(root,status,full){
   brief.classList.remove('sr-folded');brief.removeAttribute('inert');
   if(!hero.contains(brief))hero.prepend(brief);
  }
- brief.dataset.active=String(!!reading||status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0)));
+ setBriefFlag(brief,'active',String(!!reading||status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0))));
  const html='<strong>'+esc(reading?reading.title:tr('NOAA · попередження та ймовірності'))+' →</strong>'+body;
  if(brief.innerHTML!==html)brief.innerHTML=html;
 }

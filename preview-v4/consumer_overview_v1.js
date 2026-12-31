@@ -20,6 +20,10 @@ function weatherStatus(data,now=Date.now()){
  return {state:'available',stamp,current:currentLevels,forecasts};
 }
 window.NRSpaceWeather={status:weatherStatus};
+const weatherContents=new WeakMap();
+function setBriefFlag(brief,key,value){
+ if(brief.dataset[key]!==value)brief.dataset[key]=value;
+}
 function weatherPanel(root){
  let box=root.querySelector('.nr-o-spaceweather');if(!box){box=document.createElement('section');box.className='nr-o-spaceweather nr-o-practical';box.setAttribute('aria-live','polite');root.querySelector('.nr-o-layers').before(box);}
  box.style.display='block';
@@ -28,12 +32,18 @@ function weatherPanel(root){
  const label=tr('Попередження NOAA · найближчі три доби');
  renderWeatherBrief(root,status,box);
  box.style.borderInlineStart=status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0))?'4px solid #d99e36':'';
- if(status.state!=='available')box.innerHTML='<h2>'+esc(label)+'</h2><p>'+esc(tr(weatherRequest?'Перевіряємо попередження…':'Свіжих попереджень NOAA зараз немає, тож про бурю не можемо сказати ні «так», ні «ні». Оновимо автоматично.'))+'</p>';
+ let content;
+ if(status.state!=='available')content='<h2>'+esc(label)+'</h2><p>'+esc(tr(weatherRequest?'Перевіряємо попередження…':'Свіжих попереджень NOAA зараз немає, тож про бурю не можемо сказати ні «так», ні «ні». Оновимо автоматично.'))+'</p>';
  else{
   const current=['G','S','R'].map(k=>k+status.current[k]).join(' · ');
-  box.innerHTML='<h2>'+esc(label)+'</h2><p><strong>'+esc(tr('Спостерігається: '))+esc(current)+'</strong></p><p>'+esc(tr('G — геомагнітна буря; S — радіаційна буря; R — радіозатемнення. 0 — нижче порога шкали.'))+'</p>'+status.forecasts.map(f=>'<p><strong>'+esc(f.date+' · '+tr('доба UTC')+' · '+tr('Очікується: ')+'G'+f.g)+'</strong><br>'+esc(tr('Імовірність: ')+'S1+: '+(f.s===null?'—':f.s+'%')+' · R1–R2: '+(f.rMinor===null?'—':f.rMinor+'%')+' · R3+: '+(f.rMajor===null?'—':f.rMajor+'%'))+'</p>').join('')+(status.forecasts.length?'':'<p>'+esc(tr('Прогноз попереджень недоступний.'))+'</p>')+'<small>'+esc(tr('Оновлено NOAA: ')+time(new Date(status.stamp).toISOString())+' · '+(window.NRLocale?.text('за київським часом')||'за київським часом'))+'</small>';
+  content='<h2>'+esc(label)+'</h2><p><strong>'+esc(tr('Спостерігається: '))+esc(current)+'</strong></p><p>'+esc(tr('G — геомагнітна буря; S — радіаційна буря; R — радіозатемнення. 0 — нижче порога шкали.'))+'</p>'+status.forecasts.map(f=>'<p><strong>'+esc(f.date+' · '+tr('доба UTC')+' · '+tr('Очікується: ')+'G'+f.g)+'</strong><br>'+esc(tr('Імовірність: ')+'S1+: '+(f.s===null?'—':f.s+'%')+' · R1–R2: '+(f.rMinor===null?'—':f.rMinor+'%')+' · R3+: '+(f.rMajor===null?'—':f.rMajor+'%'))+'</p>').join('')+(status.forecasts.length?'':'<p>'+esc(tr('Прогноз попереджень недоступний.'))+'</p>')+'<small>'+esc(tr('Оновлено NOAA: ')+time(new Date(status.stamp).toISOString())+' · '+(window.NRLocale?.text('за київським часом')||'за київським часом'))+'</small>';
  }
- box.innerHTML+='<p>'+esc(tr('Очікувана буря не означає, що вона вже почалася. Ці показники не змінюють бал дня.'))+'</p><a href="https://www.swpc.noaa.gov/products/alerts-watches-and-warnings" target="_blank" rel="noopener noreferrer">'+esc(tr('Офіційні повідомлення NOAA'))+'</a>';
+ content+='<p>'+esc(tr('Очікувана буря не означає, що вона вже почалася. Ці показники не змінюють бал дня.'))+'</p><a href="https://www.swpc.noaa.gov/products/alerts-watches-and-warnings" target="_blank" rel="noopener noreferrer">'+esc(tr('Офіційні повідомлення NOAA'))+'</a>';
+ // Keep the forecast and its focused link intact while the rendered bulletin is unchanged.
+ if(weatherContents.get(box)!==content||!box.firstElementChild){
+  box.innerHTML=content;
+  weatherContents.set(box,content);
+ }
  if(navigator.onLine&&!weatherRequest&&Date.now()-weatherAttempt>5*60000){
   weatherAttempt=Date.now();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   weatherRequest=fetch(WEATHER_URL,{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('NOAA '+r.status);return r.json()}).then(data=>{weatherData=data;weatherError=false;}).catch(()=>{weatherError=true;}).finally(()=>{clearTimeout(timer);weatherRequest=null;document.querySelectorAll('[data-overview]').forEach(weatherPanel);});
@@ -120,16 +130,16 @@ function renderWeatherBrief(root,status,full){
  if(reading)body='<span>'+esc(reading.text)+'</span>'+(status.state==='available'?body:'');
  brief.setAttribute('aria-live','polite');
  brief.setAttribute('aria-atomic','true');
- brief.dataset.g=status.state==='available'&&Number.isInteger(status.current?.G)?String(status.current.G):'';
- brief.dataset.active=String(!!reading||status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0)));
+ setBriefFlag(brief,'g',status.state==='available'&&Number.isInteger(status.current?.G)?String(status.current.G):'');
+ setBriefFlag(brief,'active',String(!!reading||status.state==='available'&&(Object.values(status.current).some(v=>v>0)||status.forecasts.some(f=>f.g>0))));
  if(brief.dataset.active==='true'){brief.classList.remove('sr-folded');brief.removeAttribute('inert');if(hero.firstElementChild!==brief)hero.prepend(brief)}else if(hero.nextElementSibling!==brief)hero.after(brief);
  /* v5 NR-01: в активному стані заголовок називає сигнал і рівень за шкалою NOAA (G1…G5: слабка…екстремальна); без нових порогів */
  const gNames=['','слабка','помірна','сильна','дуже сильна','екстремальна'],cur=status.current||{},fmax=(status.forecasts||[]).reduce((a,f)=>Math.max(a,Number(f.g)||0),0);
  const title=reading?reading.title:brief.dataset.active!=='true'?tr('NOAA · попередження та ймовірності'):
   cur.G>0&&gNames[cur.G]?tr('Геомагнітна буря')+' G'+cur.G+' · '+tr(gNames[cur.G])+' '+tr('(шкала NOAA)'):
   (cur.S>0||cur.R>0)?tr('Активне попередження NOAA'):forecastSummary;
- brief.dataset.gForecast=status.state==='available'&&fmax>0&&fmax!==cur.G?String(fmax):'';
- brief.dataset.signal=brief.dataset.active!=='true'?'none':reading?'kp':cur.G>0?'storm':(cur.S>0||cur.R>0)?'alert':'forecast';
+ setBriefFlag(brief,'gForecast',status.state==='available'&&fmax>0&&fmax!==cur.G?String(fmax):'');
+ setBriefFlag(brief,'signal',brief.dataset.active!=='true'?'none':reading?'kp':cur.G>0?'storm':(cur.S>0||cur.R>0)?'alert':'forecast');
  const html='<strong>'+esc(title)+' →</strong>'+body;
  if(weatherBriefContent.get(brief)!==html){
   const scale=brief.querySelector('.sr-g-scale');
