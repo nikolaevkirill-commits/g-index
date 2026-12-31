@@ -583,6 +583,7 @@
   }
   window.nrRefreshPanchGuide=renderPanchGuide;
   setInterval(tickGuide,60000);
+  window.addEventListener('pageshow',e=>{if(e.persisted)tickGuide();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderPanchGuide()});
   window.addEventListener('nr:locale',renderPanchGuide);
   async function renderDataTruthGate(){

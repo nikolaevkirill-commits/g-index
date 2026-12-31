@@ -2,7 +2,7 @@ importScripts('./runtime_diagnostics_v1.js','./civil_time_v1.js?v=fp569f-global'
 // G-Index service worker. Navigations, HTML, JS and data (.json/.jsonl/.csv) are network-first with a
 // cached fallback. Versioned packed scripts and other static assets are cache-first.
 // Bump CACHE_VERSION whenever index.html or a cached shell asset changes.
-const CACHE_VERSION = 'web-2026.12.31-minute-3';
+const CACHE_VERSION = 'web-2026.12.31-minute-4';
 const CACHE_PREFIX = 'gindex-'; // G-Index cache namespace; do not remove the prefix.
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -317,8 +317,8 @@ const PACKED_SHELL_HASHES = Object.freeze({
   './sky_live_v1.js': 'b7bce6215f0406786cb90c96aba586810b934fd7f13c2af5ac5b8a2258dc4e43',
   './sky_live_loader_v1.js': '7ea93a77a7949063d9a816d3e1062b3ffa1331f8793fa320487ab74b3903719e',
 
-  './preview-v4/product_shell_v1.js': 'c3beca10f767a6db76da5be3132522d9f3a2f0dd11f17eff8ecf33dfe5ae1aea',
-  './product_shell_v1.js': '6eac7821d6e2765a0a4423b58a0bf2e75845d6e45ee5036ea4ca36cfe51b2dcc',
+  './preview-v4/product_shell_v1.js': '886a68532b6d4eee37413e96b78a77d5f54fdd981946e37002a2c7c0f58bd87d',
+  './product_shell_v1.js': '375c79314a2a222e057789db775d2d6cfbedd0fcffbf9cb785272d663d18dbd0',
   './core_runtime_v1.js': '086fdd2f2a85f1e00e584368cdcbf965b9116347890d3e672886a3e8964feee2',
   './locale_overview_v1.js': '857f453be8e60f1a765f0f840c64e95383a108d42370ed7f2f6f8276e35534cd',
   './preview-v4/core_runtime_v1.js': '6158faaebc90717b28053cbe82f071ac03d2c2fa968c8f008ccd271705f26029',
