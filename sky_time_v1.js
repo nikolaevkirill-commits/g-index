@@ -121,6 +121,8 @@ function snapshot(){
  const loc=place(true), zone=loc.zone, at=selected??Date.now();
  return {...localDay(at,zone),at,loc,mode:playing?'playing':selected===null?'now':'selected',allowed:allowed()};
 }
+// Several labels share the same exact instant. Never key by local HH:mm (DST overlap).
+let formattedAt,formattedClock;
 function timeText(at,zone){
  const locale=window.NRLocale?.locale||'uk-UA',key=locale+'|'+zone;
  if(formatterKey!==key){
@@ -128,8 +130,11 @@ function timeText(at,zone){
   dateFormatter=new Intl.DateTimeFormat(locale,{timeZone:zone,day:'numeric',month:'short'});
   offsetFormatter=new Intl.DateTimeFormat(locale,{timeZone:zone,timeZoneName:'shortOffset'});
   formatterKey=key;
+  formattedAt=undefined;
  }
- return formatter.format(at);
+ if(!Number.isFinite(at))return formatter.format(at);
+ if(formattedAt!==at){formattedClock=formatter.format(at);formattedAt=at;}
+ return formattedClock;
 }
 function sun(at,loc){
  const obs=new Astronomy.Observer(loc.lat,loc.lon,loc.elevation||0);
@@ -452,13 +457,16 @@ function controls(host){
  };
  now.onclick=live;
  host.append(el);
+ const dayLabel=el.querySelector('[data-time-label]'),stamp=el.querySelector('time');
+ const modeLabel=el.querySelector('[data-time-mode]'),hint=el.querySelector('[data-time-help]');
  return s=>{
   const time=timeText(s.at,s.zone);
-  text(el.querySelector('[data-time-label]'),t('day'));
+  text(dayLabel,t('day'));
   const thumb=Math.floor((s.at-s.start)/(s.end-s.start-1)*1000);
   if(range.valueAsNumber!==thumb)range.value=thumb;
   // The same local clock reading occurs twice when the UTC offset moves back.
-  const offset=s.end-s.start===DAY?'':offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
+  const zoneName=offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value;
+  const offset=s.end-s.start===DAY?'':zoneName;
   writeAttribute(range,'aria-valuetext',[time,offset,s.zone].filter(Boolean).join(' · '));
   const action=s.mode==='playing'?'pause':replayFromStart(s)?'replay':'play';
   const label=action==='play'?t('playFrom').replace('{time}',time):t(action);
@@ -474,13 +482,13 @@ function controls(host){
   const pressed=String(s.mode==='playing');
   if(play.getAttribute('aria-pressed')!==pressed)play.setAttribute('aria-pressed',pressed);
   text(now,t('now'));writeAttribute(now,'aria-pressed',s.mode==='now');
-  const stamp=el.querySelector('time'),iso=new Date(s.at).toISOString();
+  const iso=new Date(s.at).toISOString();
   if(stamp.dateTime!==iso)stamp.dateTime=iso;
   text(stamp,time);
   // Human offset (UTC+2) instead of the raw IANA id; it also disambiguates repeated DST hours.
-  const human=(offsetFormatter.formatToParts(s.at).find(p=>p.type==='timeZoneName')?.value||'').replace(/^GMT/,'UTC')||s.zone;
-  text(el.querySelector('[data-time-mode]'),[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
-  const hint=el.querySelector('[data-time-help]');if(hint.hidden!==s.allowed)hint.hidden=s.allowed;text(hint,s.allowed?'':t('motion'));
+  const human=(zoneName||'').replace(/^GMT/,'UTC')||s.zone;
+  text(modeLabel,[t(s.mode==='playing'?'running':s.mode==='selected'?'selected':'now'),dateFormatter.format(s.at),human].filter(Boolean).join(' · '));
+  if(hint.hidden!==s.allowed)hint.hidden=s.allowed;text(hint,s.allowed?'':t('motion'));
   writeAttribute(el,'data-mode',s.mode);
  };
 }
@@ -513,7 +521,7 @@ function showFirstSun(show){
  const subtitle=document.getElementById('headerSub');
  if(subtitle&&subtitle.hidden!==show)subtitle.hidden=show;
 }
-let firstSky=null,nextSkyCache=null;
+let firstSky=null,nextSkyCache=null,previewDateFormat,previewDateKey;
 function nextSkyEvent(loc,now){
  const key=[loc.lat,loc.lon,loc.elevation].join('|');
  if(nextSkyCache?.key===key&&nextSkyCache.time<=now&&nextSkyCache.until>now)return nextSkyCache.event;
@@ -589,10 +597,16 @@ function renderFirstSky(s,orbit,x,y){
  }
  const name=event.sector&&typeof window.SkyRhythmI18n?.name==='function'?window.SkyRhythmI18n.name('nakshatra',event.sector,window.NRLocale?.language):null;
  const moment=new Date(event.at),newDay=NRCivilTime.dayKey(event.at,s.zone)!==NRCivilTime.dayKey(Date.now(),s.zone);
- const format=!newDay?null:new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(newDay?{month:'short',day:'numeric'}:{})});
+ if(newDay){
+  const key=lang+'|'+s.zone;
+  if(key!==previewDateKey){
+   previewDateFormat=new Intl.DateTimeFormat(lang,{timeZone:s.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',month:'short',day:'numeric'});
+   previewDateKey=key;
+  }
+ }
  writeAttribute(button,'data-at',moment.toISOString());
  writeAttribute(time,'datetime',button.dataset.at);
- text(time,newDay?format.format(moment):timeText(event.at,s.zone));
+ text(time,newDay?previewDateFormat.format(moment):timeText(event.at,s.zone));
  text(button.firstElementChild,(name?t(event.kind)+' → '+name:t(event.kind))+' · '+placeLabel(s.loc));
  writeAttribute(button,'aria-label',button.firstElementChild.textContent+' · '+time.textContent+' · '+t('open'));
 }

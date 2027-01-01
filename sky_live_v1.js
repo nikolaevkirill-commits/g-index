@@ -470,14 +470,17 @@ function extendRun(sample=last){
  cancelRun();
  const begin=clock.playbackTime(at);
  if(!Number.isFinite(begin))return;
- const points=[[0,sample.hz.Sun.altitude]];
+ // Walk the sorted index once. This synchronous read never publishes or copies dome frames.
+ if(bufferPlace!==observerKey(sample.loc))return;
  let until=at,ms=0;
- for(let i=0;i<8;i++){
-  const f=nextFrame(sample.loc,until);
-  if(!f)break;
-  const t=clock.playbackTime(f.at);
+ const first=afterFrame(at),limit=Math.min(first+8,frameTimes.length);
+ const points=[[0,sample.hz.Sun.altitude]];
+ for(let i=first;i<limit;i++){
+  const next=frameTimes[i];
+  if(next-until>stepLimit)break;
+  const t=clock.playbackTime(next);
   if(!Number.isFinite(t)||t<=begin+ms)break;
-  ms=t-begin;until=f.at;points.push([ms,f.hz.Sun.altitude]);
+  ms=t-begin;until=next;points.push([ms,frames.get(next).hz.Sun.altitude]);
  }
  if(!ms||begin+ms<=performance.now())return;
  const timing={duration:ms,fill:'both',easing:'linear'};
@@ -790,7 +793,7 @@ function render(state){
  let content=reuse?frameNodes.content:host.querySelector('[data-live-content]');
  if(!reuse){
  if(!content){content=document.createElement('div');content.dataset.liveContent='';host.append(content);const links=document.createElement('p');links.className='nr-sl-sources';links.innerHTML='<span></span>: <a href="https://www.spaceweather.gov/noaa-scales-explanation" target="_blank" rel="noopener noreferrer">NOAA G</a> · <a href="https://www.spaceweather.gov/products/aurora-30-minute-forecast" target="_blank" rel="noopener noreferrer">OVATION</a> · <a href="https://wdc.kugi.kyoto-u.ac.jp/poles/polesexp.html" target="_blank" rel="noopener noreferrer">IGRF-14</a>';host.append(links);}
- let ovation=host.querySelector('[data-local-ovation]');
+ let ovation=reuse?frameNodes.ovation:host.querySelector('[data-local-ovation]');
  if(!ovation){
   ovation=document.createElement('section');ovation.dataset.localOvation='';ovation.className='nr-sl-aurora';
   ovation.setAttribute('aria-live','polite');content.after(ovation);
